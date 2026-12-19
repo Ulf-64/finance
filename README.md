@@ -14,6 +14,8 @@ no aggregator in between, and keeps everything in a single SQLite file.
 > Finance handles real bank access and real money. It comes without any
 > warranty (see [LICENSE](LICENSE)); test transfers with small amounts first.
 
+![Dashboard with net worth, balance forecast, accounts and latest bookings](docs/screenshots/dashboard.png)
+
 ## Features
 
 - **Banking:** native FinTS/HBCI client (PIN/TAN with decoupled app approval,
@@ -32,6 +34,23 @@ no aggregator in between, and keeps everything in a single SQLite file.
 - **Runs as** a Docker container (linux/amd64) or a self-contained macOS app.
 
 The app's user interface is in German.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/transactions.png" alt="Transactions grouped by day, with categories and saved filters"><br><sub>Transactions grouped by day, with categories and saved filters</sub></td>
+    <td width="50%"><img src="docs/screenshots/reports.png" alt="Monthly report: spending by category, last 12 months"><br><sub>Monthly report: spending by category, last 12 months</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/liquidity.png" alt="Liquidity forecast from contracts, subscriptions and usual spending"><br><sub>Liquidity forecast from contracts, subscriptions and usual spending</sub></td>
+    <td width="50%"><img src="docs/screenshots/tax.png" alt="Capital gains tax estimate with exemption order per depot"><br><sub>Capital gains tax estimate with exemption order per depot</sub></td>
+  </tr>
+</table>
+
+<img src="docs/screenshots/dashboard-dark.png" alt="Dark mode">
+
+All screenshots use the demo data from `scripts/demo_data.exs`.
 
 ## Quick start
 

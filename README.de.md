@@ -16,6 +16,8 @@ einzigen SQLite-Datei.
 > Gewährleistung (siehe [LICENSE](LICENSE)); Überweisungen zuerst mit kleinen
 > Beträgen testen.
 
+![Übersicht mit Gesamtvermögen, Kontostand-Prognose, Konten und letzten Buchungen](docs/screenshots/dashboard.png)
+
 ## Funktionen
 
 - **Banking:** nativer FinTS/HBCI-Client (PIN/TAN mit Freigabe in der
@@ -34,6 +36,23 @@ einzigen SQLite-Datei.
   Verschlüsselung mit SQLCipher, automatische Sitzungssperre, nächtliche
   Backups.
 - **Läuft als** Docker-Container (linux/amd64) oder eigenständige macOS-App.
+
+## Bilder
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/transactions.png" alt="Transaktionen nach Tagen, mit Kategorien und gespeicherten Filtern"><br><sub>Transaktionen nach Tagen, mit Kategorien und gespeicherten Filtern</sub></td>
+    <td width="50%"><img src="docs/screenshots/reports.png" alt="Monatsauswertung: Ausgaben nach Kategorie, letzte 12 Monate"><br><sub>Monatsauswertung: Ausgaben nach Kategorie, letzte 12 Monate</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/liquidity.png" alt="Liquiditätsprognose aus Verträgen, Abos und üblichen Ausgaben"><br><sub>Liquiditätsprognose aus Verträgen, Abos und üblichen Ausgaben</sub></td>
+    <td width="50%"><img src="docs/screenshots/tax.png" alt="Geschätzte Abgeltungsteuer mit Freistellungsauftrag je Depot"><br><sub>Geschätzte Abgeltungsteuer mit Freistellungsauftrag je Depot</sub></td>
+  </tr>
+</table>
+
+<img src="docs/screenshots/dashboard-dark.png" alt="Dunkles Design">
+
+Alle Bilder zeigen die Demo-Daten aus `scripts/demo_data.exs`.
 
 ## Schnellstart
 

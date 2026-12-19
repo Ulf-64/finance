@@ -5,6 +5,10 @@ business transaction (Geschäftsvorfall). `FinTS.Statements` (statement PDFs
 with `HKKAU`/`HKEKA`) serves as the worked example; every snippet below is
 taken from it or from its test.
 
+Work in a clone of the [repository](https://gitlab.com/elixir7442752/finance)
+(library in `apps/fints`): tests, fixtures and the anonymization scripts are
+not part of the Hex package.
+
 ## Where does my change go?
 
 | You want to … | Change |

@@ -27,15 +27,17 @@ segment versions, TAN methods and formats from the bank parameters (BPD).
 
 ## Installation
 
-The package is not on Hex yet. Add it as a path or Git dependency:
-
 ```elixir
 def deps do
   [
-    {:fints, path: "../fints"}
+    {:fints, "~> 0.1"}
   ]
 end
 ```
+
+Register your product ID at
+[fints.org](https://www.fints.org/de/hersteller/produktregistrierung) before
+the first login.
 
 ## Usage
 

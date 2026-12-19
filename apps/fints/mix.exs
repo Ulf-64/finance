@@ -2,7 +2,10 @@ defmodule FinTS.MixProject do
   use Mix.Project
 
   @version "0.1.0"
-  @source_url "https://gitlab.com/elixir7442752/finance/-/tree/main/apps/fints"
+  @repo_url "https://gitlab.com/elixir7442752/finance"
+  @source_url "#{@repo_url}/-/tree/main/apps/fints"
+  # Library releases are tagged separately from the app: fints-v<version>.
+  @source_ref "fints-v#{@version}"
 
   def project do
     [
@@ -25,8 +28,10 @@ defmodule FinTS.MixProject do
 
   # Inside the umbrella the library shares build, deps and lockfile with the
   # other apps; extracted into its own repository it builds on its own.
+  # Checks the parent directory name, so a Hex dependency inside some other
+  # umbrella (deps/fints) does not pick up that project's paths.
   defp umbrella_paths do
-    if File.exists?(Path.expand("../../apps", __DIR__)) do
+    if Path.basename(Path.dirname(__DIR__)) == "apps" do
       [
         build_path: "../../_build",
         config_path: "../../config/config.exs",
@@ -52,16 +57,21 @@ defmodule FinTS.MixProject do
   defp package do
     [
       licenses: ["MIT"],
-      links: %{"Source" => @source_url},
-      files: ~w(lib priv scripts mix.exs README.md CONTRIBUTING.md LICENSE)
+      links: %{
+        "Source" => @source_url,
+        "Changelog" => "#{@repo_url}/-/blob/main/apps/fints/CHANGELOG.md"
+      },
+      files: ~w(lib priv scripts mix.exs README.md CHANGELOG.md CONTRIBUTING.md LICENSE)
     ]
   end
 
   defp docs do
     [
       main: "readme",
-      source_ref: "main",
-      extras: ["README.md", "CONTRIBUTING.md", "LICENSE"],
+      source_ref: @source_ref,
+      # The library lives in a subdirectory of the repository.
+      source_url_pattern: "#{@repo_url}/-/blob/#{@source_ref}/apps/fints/%{path}#L%{line}",
+      extras: ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE"],
       # Internal modules stay out of the docs; references to them are plain text.
       skip_code_autolink_to: [
         "FinTS.Wire",

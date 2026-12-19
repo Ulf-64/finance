@@ -61,7 +61,7 @@ defmodule FinTS.MixProject do
         "Source" => @source_url,
         "Changelog" => "#{@repo_url}/-/blob/main/apps/fints/CHANGELOG.md"
       },
-      files: ~w(lib priv scripts mix.exs README.md CHANGELOG.md CONTRIBUTING.md LICENSE)
+      files: ~w(lib priv mix.exs README.md CHANGELOG.md CONTRIBUTING.md LICENSE)
     ]
   end
 

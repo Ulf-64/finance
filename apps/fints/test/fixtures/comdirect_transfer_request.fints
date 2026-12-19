@@ -1,0 +1,61 @@
+HNHBK:1:3+000000001775+300+XXX9X9XX_XXXXXXXXXX9XXXXXXXX+2'HNVSK:998:3+PIN:2+998+1+1::XXXXX9X/9XXXXXXXX/XX?+XXXXXXX+1:20261120:102814+2:2:13:@8@XXXXXXXX:5:1+280:20041111:99999999:V:0:0+0'HNVSD:999:1+@1558@HNSHK:2:4+PIN:2+901+20261120102814+1+1+1::XXXXX9X/9XXXXXXXX/XX?+XXXXXXX+1+1:20261120:102814+1:999:1+6:10:16+280:20041111:99999999:S:0:0'HKCCM:3:1+XX99999999999999999999:COBADEHDXXX+99,:EUR+N+urn?:iso?:std?:iso?:20022?:tech?:xsd?:pain.001.003.03+@1255@<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.003.03" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:iso:std:iso:20022:tech:xsd:pain.001.003.03 pain.001.003.03.xsd">
+<CstmrCdtTrfInitn>
+<GrpHdr>
+<MsgId>99999999-99:99:99-99999999</MsgId>
+<CreDtTm>9999-99-99X99:99:99.999X</CreDtTm>
+<NbOfTxs>9</NbOfTxs>
+<CtrlSum>99.99</CtrlSum>
+<InitgPty>
+<Nm>XXX XXXXXXXXX</Nm>
+</InitgPty>
+</GrpHdr>
+<PmtInf>
+<PmtInfId>99999999-99:99:99-99999999-9</PmtInfId>
+<PmtMtd>XXX</PmtMtd>
+<BtchBookg>XXXXX</BtchBookg>
+<NbOfTxs>9</NbOfTxs>
+<CtrlSum>99.99</CtrlSum>
+<PmtTpInf>
+<SvcLvl>
+<Cd>XXXX</Cd>
+</SvcLvl>
+</PmtTpInf>
+<ReqdExctnDt>9999-99-99</ReqdExctnDt>
+<Dbtr>
+<Nm>XXX XXXXXXXXX</Nm>
+</Dbtr>
+<DbtrAcct>
+<Id>
+<IBAN>XX99999999999999999999</IBAN>
+</Id>
+</DbtrAcct>
+<DbtrAgt>
+<FinInstnId>
+<BIC>XXXXXXXXXXX</BIC>
+</FinInstnId>
+</DbtrAgt>
+<ChrgBr>XXXX</ChrgBr>
+<CdtTrfTxInf>
+<PmtId>
+<EndToEndId>XXXXXXXXXXX</EndToEndId>
+</PmtId>
+<Amt>
+<InstdAmt Ccy="EUR">99.99</InstdAmt>
+</Amt>
+<Cdtr>
+<Nm>XXX XXXXXXXXX XXXXXX XX. X.X.X.</Nm>
+</Cdtr>
+<CdtrAcct>
+<Id>
+<IBAN>XX999999999999999999</IBAN>
+</Id>
+</CdtrAcct>
+<RmtInf>
+<Ustrd>XXXXXXXX</Ustrd>
+</RmtInf>
+</CdtTrfTxInf>
+</PmtInf>
+</CstmrCdtTrfInitn>
+</Document>
+'HKTAN:4:6+4+HKCCM'HNSHA:5:2+20261120102814++******''HNHBS:6:1+2'

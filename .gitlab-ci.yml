@@ -1,0 +1,38 @@
+# Checks merge requests and main the same way `mix precommit` does, except
+# that formatting is only checked, never rewritten. CI does not build or
+# deploy the Docker image: that stays a manual step on the Mac.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+check:
+  # Same Elixir/Erlang/Debian as the Dockerfile builder (see .tool-versions).
+  image: hexpm/elixir:1.19.5-erlang-28.4-debian-trixie-20260610-slim
+  variables:
+    MIX_ENV: test
+    LANG: C.UTF-8
+  cache:
+    key:
+      files:
+        - mix.lock
+    paths:
+      - deps/
+      - _build/
+  before_script:
+    # build-essential for NIFs (exqlite), git for the git dependencies.
+    - apt-get update -y
+    - apt-get install -y --no-install-recommends build-essential git ca-certificates
+    - mix local.hex --force
+    - mix local.rebar --force
+    - mix deps.get
+  script:
+    # --force: a cached _build must not hide warnings in our own apps.
+    - mix compile --warnings-as-errors --force
+    - mix deps.unlock --check-unused
+    - mix format --check-formatted
+    # The fints tests start the finance app but their test alias does not
+    # migrate, and they run first: create the fresh test DB up front.
+    - mix do ecto.create --quiet, ecto.migrate --quiet
+    - mix test

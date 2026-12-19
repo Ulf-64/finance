@@ -1,0 +1,594 @@
+defmodule FinanceWeb.DashboardLive do
+  use FinanceWeb, :live_view
+
+  alias Finance.Banking
+  alias Finance.Dashboard
+  alias Finance.Transactions
+  alias FinanceWeb.MerchantIcon
+
+  # Geometry of the forecast chart (SVG user units).
+  @chart_width 600
+  @chart_height 150
+
+  # "vor N Min." would go stale on an open page, so the clock ticks.
+  @tick_ms 60_000
+
+  @weekdays ~w(Montag Dienstag Mittwoch Donnerstag Freitag Samstag Sonntag)
+  @months ~w(Januar Februar März April Mai Juni Juli August September Oktober November Dezember)
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket) do
+      Transactions.subscribe(socket.assigns.current_scope)
+      Banking.subscribe(socket.assigns.current_scope)
+      :timer.send_interval(@tick_ms, :tick)
+    end
+
+    {:ok, socket |> assign(:now, DateTime.utc_now()) |> load_data()}
+  end
+
+  @impl true
+  def handle_info({:transactions_imported, _count}, socket), do: {:noreply, load_data(socket)}
+  def handle_info({:transactions_bulk_updated, _count}, socket), do: {:noreply, load_data(socket)}
+  def handle_info({:transaction_updated, _transaction}, socket), do: {:noreply, load_data(socket)}
+  def handle_info({:banking_synced, _connection_id}, socket), do: {:noreply, load_data(socket)}
+  def handle_info(:tick, socket), do: {:noreply, assign(socket, :now, DateTime.utc_now())}
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp load_data(socket) do
+    scope = socket.assigns.current_scope
+    summary = Dashboard.summary(scope)
+
+    socket
+    |> assign(:summary, summary)
+    |> assign(:now, DateTime.utc_now())
+    |> assign(:chart, chart(summary.liquidity))
+    |> assign(:hero, hero_amount(summary.wealth_balances))
+    |> assign(:month_net, Decimal.sub(summary.month_income, summary.month_expenses))
+    |> assign(:merchant_icons, Finance.Merchants.list(scope))
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app flash={@flash} current_view={__MODULE__} wide>
+      <div class="flex flex-wrap items-end justify-between gap-4 pb-2">
+        <div>
+          <p class="text-[13px] text-muted">{long_date(Date.utc_today())}</p>
+          <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-strong">Übersicht</h1>
+        </div>
+        <div class="flex items-center gap-4">
+          <.link
+            :if={@summary.last_synced_at}
+            id="dashboard-last-sync"
+            navigate={~p"/accounts"}
+            title={"Zuletzt abgerufen am #{format_datetime(@summary.last_synced_at)}"}
+            class="text-xs text-muted transition hover:text-strong"
+          >
+            Zuletzt abgerufen {time_ago(@summary.last_synced_at, @now)}
+          </.link>
+          <.link
+            id="dashboard-import"
+            navigate={~p"/transactions/import"}
+            class={[
+              "inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-1.5 text-[13px] font-medium",
+              "text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)] active:scale-[0.98]"
+            ]}
+          >
+            <.icon name="hero-arrow-down-tray-mini" class="size-4" /> Importieren
+          </.link>
+        </div>
+      </div>
+
+      <section
+        id="dashboard-wealth"
+        class="surface-panel grid gap-8 p-6 sm:p-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
+      >
+        <div>
+          <p class="text-xs font-medium text-muted">Gesamtvermögen</p>
+          <p class="mt-2 text-5xl font-semibold leading-none tracking-tighter tabular-nums text-strong sm:text-6xl">
+            {elem(@hero, 0)}<span class="text-2xl font-medium tracking-tight text-muted sm:text-3xl">{elem(
+              @hero,
+              1
+            )}</span>
+          </p>
+          <dl class="mt-8 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
+            <div>
+              <dt class="text-xs font-medium text-muted">Konten</dt>
+              <dd class="mt-0.5 text-[15px] font-semibold text-strong">
+                {Format.sums(@summary.cash_balances)}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs font-medium text-muted">Depots</dt>
+              <dd class="mt-0.5 text-[15px] font-semibold text-strong">
+                {Format.sums(@summary.depot_balances)}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <.link navigate={~p"/liquiditaet"} id="dashboard-liquidity-chart" class="group block min-w-0">
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="text-xs font-medium text-muted">
+              Kontostand · nächste {@summary.liquidity_days} Tage
+            </p>
+            <span class="text-xs text-[var(--accent)] opacity-0 transition group-hover:opacity-100">
+              Liquidität <.icon name="hero-chevron-right-mini" class="size-3.5" />
+            </span>
+          </div>
+          <svg
+            viewBox={"0 0 #{@chart.width} #{@chart.height}"}
+            class="mt-3 h-auto w-full overflow-visible"
+            role="img"
+            aria-label="Prognose des Kontostands"
+          >
+            <defs>
+              <linearGradient id="dashboard-liquidity-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--accent)" stop-opacity="0.18" />
+                <stop offset="1" stop-color="var(--accent)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={@chart.area} fill="url(#dashboard-liquidity-fill)" />
+            <path
+              d={@chart.line}
+              fill="none"
+              stroke="var(--accent)"
+              stroke-width="2"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            />
+            <circle
+              cx={elem(@chart.low, 0)}
+              cy={elem(@chart.low, 1)}
+              r="4.5"
+              fill="var(--bg-elevated)"
+              stroke={if(@summary.liquidity_tight?, do: "var(--negative)", else: "var(--accent)")}
+              stroke-width="2"
+            />
+          </svg>
+          <div class="mt-2 flex justify-between text-[11px] text-muted">
+            <span>Heute</span>
+            <span>{short_date(@summary.liquidity.end_date)}</span>
+          </div>
+        </.link>
+      </section>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section id="dashboard-month" class="surface-panel p-6">
+          <p class="text-xs font-medium text-muted">{month_name(Date.utc_today())} bisher</p>
+          <p class={[
+            "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+            if(Decimal.negative?(@month_net), do: "text-strong", else: "text-[var(--positive)]")
+          ]}>
+            {Format.signed_amount(@month_net)}
+          </p>
+          <div class="mt-4 flex h-1.5 overflow-hidden rounded-full bg-[var(--bg-soft)]">
+            <span
+              class="bg-[var(--positive)] transition-[width] duration-500"
+              style={"width: #{income_share(@summary)}%"}
+            />
+            <span class="flex-1 bg-[var(--text-muted)] opacity-40" />
+          </div>
+          <div class="mt-2.5 flex flex-wrap justify-between gap-2 text-xs tabular-nums text-muted">
+            <span>Einnahmen {Format.amount(@summary.month_income)}</span>
+            <span>Ausgaben {Format.amount(@summary.month_expenses)}</span>
+          </div>
+        </section>
+
+        <.link
+          navigate={~p"/liquiditaet"}
+          id="dashboard-liquidity"
+          class="surface-panel block p-6 transition hover:-translate-y-px"
+        >
+          <p class="text-xs font-medium text-muted">
+            Tiefster Stand · nächste {@summary.liquidity_days} Tage
+          </p>
+          <p class={[
+            "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+            if(@summary.liquidity_tight?, do: "text-[var(--negative)]", else: "text-strong")
+          ]}>
+            {Format.amount(@summary.liquidity.low_point.balance)}
+          </p>
+          <p class="mt-4 text-xs text-muted">
+            am {long_short_date(@summary.liquidity.low_point.date)} · Reserve {Format.amount(
+              @summary.liquidity_threshold
+            )}
+          </p>
+        </.link>
+
+        <section id="dashboard-upcoming" class="surface-panel p-6">
+          <p class="text-xs font-medium text-muted">Demnächst</p>
+          <p :if={@summary.liquidity.events == []} class="mt-3 text-[13px] text-muted">
+            Keine erwarteten Buchungen.
+          </p>
+          <ul class="mt-1.5 divide-y divide-[var(--border-faint)]">
+            <li
+              :for={event <- Enum.take(@summary.liquidity.events, 3)}
+              class="flex items-center justify-between gap-3 py-2 text-[13px]"
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <span class="truncate font-medium text-strong">{event.label}</span>
+                <span class={[
+                  "shrink-0 rounded-md px-1.5 py-0.5 text-[11px]",
+                  if(event.overdue,
+                    do: "bg-[var(--negative-soft)] text-[var(--negative)]",
+                    else: "bg-[var(--bg-soft)] text-muted"
+                  )
+                ]}>
+                  {relative_day(event.date)}
+                </span>
+              </span>
+              <span class={[
+                "shrink-0 font-medium tabular-nums",
+                amount_class(event.amount)
+              ]}>
+                {Format.signed_amount(event.amount)}
+              </span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <section id="dashboard-accounts" class="surface-panel self-start px-6 py-5">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-[15px] font-semibold tracking-tight text-strong">Konten & Depots</h2>
+            <.link navigate={~p"/accounts"} class="text-[13px] text-[var(--accent)] hover:underline">
+              Verwalten
+            </.link>
+          </div>
+
+          <p :if={@summary.accounts == []} class="mt-3 text-[13px] text-muted">
+            Noch keine Konten angelegt.
+            <.link navigate={~p"/accounts"} class="font-medium text-[var(--accent)] hover:underline">
+              Jetzt anlegen
+            </.link>
+          </p>
+
+          <ul class="mt-2 divide-y divide-[var(--border-faint)]">
+            <li :for={account <- @summary.accounts} id={"dashboard-account-#{account.id}"}>
+              <.link
+                navigate={~p"/transactions?account_id=#{account.id}"}
+                class="flex items-center gap-3 py-2.5"
+              >
+                <MerchantIcon.bank_tile name={account.bank || account.name} icons={@merchant_icons} />
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[13.5px] font-medium text-strong">{account.name}</div>
+                  <div class="truncate text-xs text-muted">
+                    {account.bank || "—"} · {account.transaction_count}
+                    {ngettext("Buchung", "Buchungen", account.transaction_count)}
+                  </div>
+                </div>
+                <div class={[
+                  "shrink-0 text-[13.5px] font-medium tabular-nums",
+                  if(Decimal.negative?(account.current_balance),
+                    do: "text-[var(--negative)]",
+                    else: "text-strong"
+                  )
+                ]}>
+                  {Format.sums(account.balances)}
+                </div>
+              </.link>
+            </li>
+
+            <li
+              :for={depot <- @summary.depots}
+              id={"dashboard-depot-#{depot.id}"}
+              class="flex items-center gap-3 py-2.5"
+            >
+              <MerchantIcon.bank_tile name={depot.bank || depot.name} icons={@merchant_icons} />
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-[13.5px] font-medium text-strong">{depot.name}</div>
+                <div class="truncate text-xs text-muted">
+                  Depot · {length(depot.holdings)}
+                  {ngettext("Position", "Positionen", length(depot.holdings))}
+                </div>
+              </div>
+              <div class="shrink-0 text-[13.5px] font-medium tabular-nums text-strong">
+                {Format.amount(depot.total)}
+              </div>
+            </li>
+          </ul>
+
+          <.link
+            :if={@summary.depots != []}
+            navigate={~p"/depots/steuern"}
+            id="dashboard-allowance"
+            class="mt-2 block rounded-lg bg-[var(--bg-soft)] px-3 py-2.5 transition hover:-translate-y-px"
+          >
+            <div class="flex items-baseline justify-between gap-3 text-xs">
+              <span class="font-medium text-strong">
+                Sparer-Pauschbetrag {@summary.allowance.year}
+              </span>
+              <span class="tabular-nums text-muted">
+                {Format.amount(@summary.allowance.used)} von {Format.amount(
+                  @summary.allowance.allowance
+                )}
+              </span>
+            </div>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border-faint)]">
+              <span
+                class="block h-full rounded-full bg-[var(--accent)] transition-[width] duration-500"
+                style={"width: #{allowance_share(@summary.allowance)}%"}
+              />
+            </div>
+            <p class="mt-1.5 text-[11px] text-muted">
+              Verkäufe, Dividenden und Zinsen aus deinen Depots und Konten.
+            </p>
+          </.link>
+
+          <p :if={@summary.depots == []} class="mt-3 text-[13px] text-muted">
+            Noch keine Depots angelegt.
+            <.link navigate={~p"/depots"} class="font-medium text-[var(--accent)] hover:underline">
+              Jetzt anlegen
+            </.link>
+          </p>
+        </section>
+
+        <section id="dashboard-recent" class="surface-panel self-start px-6 py-5">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-[15px] font-semibold tracking-tight text-strong">Letzte Buchungen</h2>
+            <.link
+              navigate={~p"/transactions"}
+              class="text-[13px] text-[var(--accent)] hover:underline"
+            >
+              Alle anzeigen
+            </.link>
+          </div>
+
+          <p :if={@summary.recent == []} class="mt-3 text-[13px] text-muted">
+            Noch keine Buchungen. Über den Import oder eine Bankverbindung kommen die ersten.
+          </p>
+
+          <ul class="mt-2 divide-y divide-[var(--border-faint)]">
+            <li
+              :for={transaction <- @summary.recent}
+              id={"dashboard-transaction-#{transaction.id}"}
+              class="flex items-center gap-3 py-2.5"
+            >
+              <MerchantIcon.avatar transaction={transaction} icons={@merchant_icons} />
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-[13.5px] font-medium text-strong">
+                  {counterparty(transaction)}
+                </div>
+                <div class="truncate text-xs text-muted">
+                  <span :if={transaction.group}>{transaction.group.name} · </span>{relative_day(
+                    transaction.booking_date
+                  )}
+                </div>
+              </div>
+              <div class={[
+                "shrink-0 whitespace-nowrap text-[13.5px] font-medium tabular-nums",
+                amount_class(transaction.amount)
+              ]}>
+                {Format.signed_amount(transaction.amount, transaction.currency)}
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <section
+        :if={
+          @summary.budgets != [] or @summary.anomalies != [] or
+            @summary.booking_anomalies != [] or @summary.liquidity_tight? or
+            @summary.expiring_consents != [] or @summary.unassigned_count > 0 or
+            Enum.any?(@summary.allowance.depots, & &1.over?)
+        }
+        id="dashboard-alerts"
+        class="surface-panel px-6 py-2"
+      >
+        <h2 class="sr-only">Hinweise</h2>
+        <ul class="divide-y divide-[var(--border-faint)] text-[13px] text-strong">
+          <.hint :if={@summary.liquidity_tight?} icon="hero-arrow-trending-down" tone="warning">
+            Liquidität fällt am {format_date(@summary.liquidity.low_point.date)} auf
+            <strong>{Format.amount(@summary.liquidity.low_point.balance)}</strong>
+            <span class="text-muted">(Reserve {Format.amount(@summary.liquidity_threshold)})</span>
+            <:action navigate={~p"/liquiditaet"}>Liquidität</:action>
+          </.hint>
+
+          <.hint :for={budget <- @summary.budgets} icon="hero-chart-pie" tone="warning">
+            Budget <strong>{budget.group.name}</strong>
+            überschritten
+            <span class="text-muted">
+              ({Format.amount(budget.current_spend, budget.group.currency)} von {Format.amount(
+                budget.budget_amount,
+                budget.group.currency
+              )})
+            </span>
+            <:action navigate={~p"/categories"}>Kategorien</:action>
+          </.hint>
+
+          <.hint
+            :for={row <- Enum.filter(@summary.allowance.depots, & &1.over?)}
+            icon="hero-receipt-percent"
+            tone="warning"
+          >
+            Gewinne bei <strong>{row.depot.name}</strong>
+            über dem Freistellungsauftrag
+            <span class="text-muted">
+              ({Format.amount(row.income)} von {Format.amount(row.exemption_order || Decimal.new(0))})
+            </span>
+            <:action navigate={~p"/depots/steuern"}>Steuern</:action>
+          </.hint>
+
+          <.hint :for={anomaly <- @summary.anomalies} icon="hero-sparkles">
+            Ungewöhnlich hohe Ausgaben in <strong>{anomaly.group.name}</strong>
+            <span class="text-muted">
+              ({Format.amount(anomaly.comparison_spend)} statt Ø {Format.amount(anomaly.baseline_avg)})
+            </span>
+            <:action navigate={~p"/reports"}>Auswertungen</:action>
+          </.hint>
+
+          <.hint :for={anomaly <- @summary.booking_anomalies} icon="hero-sparkles">
+            <strong>{anomaly.counterparty}</strong>
+            ungewöhnlich teuer
+            <span class="text-muted">
+              ({Format.amount(anomaly.amount, Map.get(anomaly.transaction, :currency))} statt Ø {Format.amount(
+                anomaly.median_amount,
+                Map.get(anomaly.transaction, :currency)
+              )})
+            </span>
+            <:action navigate={~p"/reports"}>Auswertungen</:action>
+          </.hint>
+
+          <.hint :for={connection <- @summary.expiring_consents} icon="hero-key" tone="warning">
+            Einwilligung für <strong>{connection.aspsp_name}</strong>
+            läuft am {format_datetime(connection.consent_valid_until)} ab
+            <:action navigate={~p"/accounts"}>Erneut verbinden</:action>
+          </.hint>
+
+          <.hint :if={@summary.unassigned_count > 0} icon="hero-inbox-arrow-down">
+            {@summary.unassigned_count}
+            {ngettext("Buchung ist", "Buchungen sind", @summary.unassigned_count)} noch keinem Konto zugeordnet.
+            <:action navigate={~p"/transactions?account_id=unassigned"}>Zuordnen</:action>
+          </.hint>
+        </ul>
+      </section>
+    </Layouts.app>
+    """
+  end
+
+  # One calm row of the hints panel: a tinted icon, the message and a link.
+  attr :icon, :string, required: true
+  attr :tone, :string, default: "info", values: ~w(info warning)
+  slot :inner_block, required: true
+
+  slot :action, required: true do
+    attr :navigate, :string, required: true
+  end
+
+  defp hint(assigns) do
+    ~H"""
+    <li class="flex items-center gap-3 py-3">
+      <span class={[
+        "grid size-7 shrink-0 place-items-center rounded-lg",
+        if(@tone == "warning",
+          do: "bg-warning/15 text-warning",
+          else: "bg-[var(--accent-soft)] text-[var(--accent)]"
+        )
+      ]}>
+        <.icon name={@icon} class="size-4" />
+      </span>
+      <span class="min-w-0 flex-1">{render_slot(@inner_block)}</span>
+      <.link
+        :for={action <- @action}
+        navigate={action.navigate}
+        class="shrink-0 text-[13px] font-medium text-[var(--accent)] hover:underline"
+      >
+        {render_slot(action)}
+      </.link>
+    </li>
+    """
+  end
+
+  defp counterparty(%{payee: payee, payer: payer}), do: payee || payer || "—"
+
+  defp amount_class(%Decimal{} = amount) do
+    if Decimal.negative?(amount), do: "text-strong", else: "text-[var(--positive)]"
+  end
+
+  # Splits "184.620,35 €" into "184.620" and ",35 €" so the cents can be set
+  # smaller. Several currencies are shown as they come.
+  defp hero_amount(balances) do
+    text = Format.sums(balances)
+
+    case Regex.run(~r/^(.*?)(,\d{2}\s*€)$/u, text) do
+      [_, main, rest] -> {main, rest}
+      _ -> {text, ""}
+    end
+  end
+
+  # Share of income in the month's money flow, as a percentage for the bar.
+  defp income_share(%{month_income: income, month_expenses: expenses}) do
+    total = Decimal.add(income, expenses)
+
+    if Decimal.gt?(total, 0),
+      do: income |> Decimal.div(total) |> Decimal.mult(100) |> Decimal.round(1),
+      else: 0
+  end
+
+  # Line and area paths of the daily forecast plus the position of its low
+  # point, in SVG user units.
+  defp chart(%{daily: daily, low_point: low_point}) do
+    values = Enum.map(daily, &Decimal.to_float(&1.balance))
+    {min, max} = Enum.min_max(values, fn -> {0.0, 0.0} end)
+    span = max(max - min, 1.0)
+    steps = max(length(values) - 1, 1)
+    pad = 8
+
+    points =
+      values
+      |> Enum.with_index()
+      |> Enum.map(fn {value, index} ->
+        {round1(index * @chart_width / steps),
+         round1(pad + (@chart_height - 2 * pad) * (1 - (value - min) / span))}
+      end)
+
+    line =
+      points
+      |> Enum.with_index()
+      |> Enum.map_join(" ", fn
+        {{x, y}, 0} -> "M#{x},#{y}"
+        {{x, y}, _} -> "L#{x},#{y}"
+      end)
+
+    {last_x, _} = List.last(points, {0, 0})
+    low_index = Enum.find_index(daily, &(&1.date == low_point.date)) || 0
+
+    %{
+      width: @chart_width,
+      height: @chart_height,
+      line: line,
+      area: "#{line} L#{last_x},#{@chart_height} L0,#{@chart_height} Z",
+      low: Enum.at(points, low_index, {0, @chart_height})
+    }
+  end
+
+  defp round1(number), do: Float.round(number * 1.0, 1)
+
+  defp time_ago(%DateTime{} = then, %DateTime{} = now) do
+    minutes = div(max(DateTime.diff(now, then), 0), 60)
+
+    cond do
+      minutes < 1 -> "gerade eben"
+      minutes < 60 -> "vor #{minutes} Min."
+      minutes < 24 * 60 -> "vor #{div(minutes, 60)} Std."
+      true -> "am #{format_datetime(then)}"
+    end
+  end
+
+  defp relative_day(%Date{} = date) do
+    case Date.diff(date, Date.utc_today()) do
+      0 -> "heute"
+      1 -> "morgen"
+      -1 -> "gestern"
+      days when days > 1 and days < 7 -> "in #{days} Tagen"
+      _ -> short_date(date)
+    end
+  end
+
+  defp relative_day(_), do: "—"
+
+  defp long_date(%Date{} = date) do
+    weekday = Enum.at(@weekdays, Date.day_of_week(date) - 1)
+    "#{weekday}, #{date.day}. #{month_name(date)}"
+  end
+
+  defp long_short_date(%Date{} = date), do: "#{date.day}. #{month_name(date)}"
+
+  defp short_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.")
+
+  defp month_name(%Date{month: month}), do: Enum.at(@months, month - 1)
+
+  defp format_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.%Y")
+  defp format_date(_), do: "—"
+
+  defp format_datetime(%DateTime{} = datetime), do: Calendar.strftime(datetime, "%d.%m.%Y %H:%M")
+  defp format_datetime(_), do: "—"
+
+  defp allowance_share(%{used: used, allowance: allowance}) do
+    used |> Decimal.div(allowance) |> Decimal.mult(100) |> Decimal.min(100) |> Decimal.round(1)
+  end
+end

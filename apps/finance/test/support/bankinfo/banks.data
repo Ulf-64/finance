@@ -1,0 +1,105 @@
+# Test excerpt of bankinfo/de/banks.data
+bankId="20041133"
+bic="COBADEHD001"
+bankName="Commerzbank - GF comdirect"
+location="Quickborn"
+zipcode="25449"
+city="Quickborn"
+services {
+  element {
+    type="HBCI"
+    address="https%3A%2F%2Ffints.comdirect.de%2Ffints"
+    pversion=""
+    mode="PINTAN"
+    userFlags="0"
+  }
+}
+
+bankId="25050180"
+bic="SPKHDE2HXXX"
+bankName="Sparkasse Hannover"
+location="Hannover"
+zipcode="30001"
+city="Hannover"
+services {
+  element {
+    type="HBCI"
+    address="banking-ni4.s-fints-pt-ni.de"
+    pversion="300"
+    mode="RDH10"
+    userFlags="0"
+  }
+  element {
+    type="HBCI"
+    address="https%3A%2F%2Fbanking-ni4.s-fints-pt-ni.de%2Ffints30"
+    pversion=""
+    mode="PINTAN"
+    userFlags="0"
+  }
+}
+
+bankId="25050180"
+bic=""
+bankName="Sparkasse Hannover"
+location="Burgdorf"
+zipcode="31303"
+city="Burgdorf"
+services {
+}
+
+bankId="60069673"
+bic="GENODES1ABR"
+bankName="Abtsgm%C3%BCnder Bank -Raiffeisen-"
+location="Abtsgm%C3%BCnd"
+zipcode="73453"
+city="Abtsgm%C3%BCnd"
+services {
+  element {
+    type="HBCI"
+    address="https%3A%2F%2Ffints2.atruvia.de%2Fcgi-bin%2Fhbciservlet"
+    pversion=""
+    mode="PINTAN"
+    userFlags="0"
+  }
+}
+
+bankId="60069674"
+bic=""
+bankName="Abtsgm%C3%BCnder Bank -Raiffeisen-"
+location="Abtsgm%C3%BCnd"
+zipcode="73453"
+city="Abtsgm%C3%BCnd"
+services {
+  element {
+    type="HBCI"
+    address="https%3A%2F%2Ffints2.atruvia.de%2Fcgi-bin%2Fhbciservlet"
+    pversion=""
+    mode="PINTAN"
+    userFlags="0"
+  }
+}
+
+bankId="12030000"
+bic="BYLADEM1001"
+bankName="Deutsche Kreditbank Berlin"
+location="Berlin"
+zipcode="10117"
+city="Berlin"
+services {
+}
+
+bankId="10000000"
+bic="MARKDEF1100"
+bankName="Bundesbank"
+location="Berlin"
+zipcode="10591"
+city="Berlin"
+services {
+  element {
+    type="HBCI"
+    address="hbci.example.de"
+    pversion="300"
+    mode="RDH10"
+    userFlags="0"
+  }
+}

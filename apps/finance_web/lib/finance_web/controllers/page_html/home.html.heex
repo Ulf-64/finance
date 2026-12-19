@@ -1,0 +1,327 @@
+<Layouts.marketing flash={@flash}>
+  <section class="relative overflow-hidden bg-page">
+    <div class="bg-mesh pointer-events-none absolute inset-0 opacity-90" aria-hidden="true" />
+    <div class="relative mx-auto max-w-6xl px-6 pt-20 pb-24 sm:pt-28 sm:pb-32 lg:px-8 lg:pt-32 lg:pb-40">
+      <div class="mx-auto max-w-3xl text-center">
+        <.ui_eyebrow class="justify-center">
+          Self-hosted · Lokal · Open Source
+        </.ui_eyebrow>
+        <h1 class="mt-6 text-balance text-5xl font-bold tracking-tight text-strong sm:text-6xl lg:text-7xl">
+          Verstehe, wohin
+          <span class="bg-gradient-to-tr from-[var(--accent)] to-[var(--accent-hover)] bg-clip-text text-transparent">
+            dein Geld
+          </span>
+          eigentlich fließt.
+        </h1>
+        <p class="mt-6 text-pretty text-lg leading-8 text-muted sm:text-xl">
+          Finance holt deine Umsätze von der Bank oder aus Exportdateien, ordnet sie nach deinen
+          Regeln, erkennt Abos und Ausreißer und zeigt dir dein ganzes Vermögen — Konten, Depots,
+          Sparziele und Verträge an einem Ort. Überweisungen und Lastschriften erledigst du
+          gleich mit. Alles läuft auf deinem eigenen Rechner.
+        </p>
+        <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <.ui_button navigate={~p"/users/register"} size="lg">
+            Kostenlos starten <.icon name="hero-arrow-right-mini" class="size-4" />
+          </.ui_button>
+          <.ui_button href="#features" variant="secondary" size="lg">
+            Features ansehen
+          </.ui_button>
+        </div>
+        <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted">
+          <span class="inline-flex items-center gap-1.5">
+            <.icon name="hero-lock-closed-mini" class="size-4 text-[var(--accent)]" />
+            Deine Daten bleiben bei dir
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <.icon name="hero-bolt-mini" class="size-4 text-[var(--accent)]" />
+            Kategorisierung per Regeln
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <.icon name="hero-building-library-mini" class="size-4 text-[var(--accent)]" />
+            FinTS, comdirect &amp; Trade Republic
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <.icon name="hero-arrow-up-tray-mini" class="size-4 text-[var(--accent)]" />
+            Import aus MoneyMoney
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <.ui_section id="features">
+    <div class="mx-auto max-w-2xl text-center">
+      <.ui_eyebrow class="justify-center">Features</.ui_eyebrow>
+      <h2 class="mt-4 text-balance text-3xl font-bold tracking-tight text-strong sm:text-4xl">
+        Alles, was du brauchst — nichts, was du nicht willst.
+      </h2>
+      <p class="mt-4 text-pretty text-muted">
+        Ein fokussierter Werkzeugkasten für private Finanzen: vom Kontoabruf über die
+        Auswertung bis zur Überweisung. Kein SaaS-Bloat, kein Vendor-Lock-in, keine Telemetrie.
+      </p>
+      <nav
+        id="feature-nav"
+        aria-label="Feature-Bereiche"
+        class="mt-8 flex flex-wrap justify-center gap-2"
+      >
+        <a
+          :for={
+            {id, label} <- [
+              {"features-banks", "Banken & Import"},
+              {"features-organize", "Ordnen"},
+              {"features-insights", "Auswerten"},
+              {"features-payments", "Zahlungsverkehr"},
+              {"features-wealth", "Vermögen & Verträge"}
+            ]
+          }
+          href={"##{id}"}
+          class="rounded-full border border-faint bg-[var(--bg-elevated)] px-4 py-1.5 text-sm text-muted transition hover:border-[var(--accent)]/40 hover:text-[var(--accent)]"
+        >
+          {label}
+        </a>
+      </nav>
+    </div>
+
+    <div class="mt-20">
+      <.feature_group
+        id="features-banks"
+        eyebrow="Banken & Import"
+        title="Deine Umsätze kommen von selbst."
+        intro="Bank direkt anbinden oder Exportdateien einlesen — Finance führt alles in einem Buchungsbestand zusammen und überspringt Duplikate."
+      >
+        <.feature_card icon="hero-building-office-2" title="Banken direkt anbinden">
+          Konten über FinTS/HBCI anbinden und Umsätze auf Knopfdruck abrufen.
+          Für Banken ohne FinTS stehen Direktanbindungen und Dateiimporte bereit.
+        </.feature_card>
+
+        <.feature_card icon="hero-building-library" title="comdirect & Trade Republic">
+          Konten, Salden, Buchungen und Depots über die comdirect-REST-API mit photoTAN
+          synchronisieren; bei Trade Republic Depot und Transaktionen mit
+          Zwei-Faktor-Bestätigung. Zugangsdaten werden nicht gespeichert.
+        </.feature_card>
+
+        <.feature_card icon="hero-key" title="Hanseatic Bank">
+          Die Hanseatic Bank bietet kein FinTS — Finance ruft Konten und Umsätze deshalb über
+          den Web-Login ab, inklusive Freigabe des zweiten Faktors.
+        </.feature_card>
+
+        <.feature_card icon="hero-arrow-up-tray" title="Dateiimporte">
+          CSV (inkl. DKB, Hibiscus und MoneyMoney), QIF, OFX/QFX, MT940 und camt.053 einlesen.
+          Duplikate werden automatisch übersprungen, auch bei überlappenden Exporten.
+        </.feature_card>
+
+        <.feature_card icon="hero-arrows-right-left" title="Umzug von MoneyMoney">
+          Buchungen, Konten, Kategorien samt Budgets und Wertpapiere aus MoneyMoney übernehmen —
+          mit stabilen IDs, SEPA-Referenzen und verschachtelten Kategorien. Auch die
+          Regel-Syntax ist dieselbe.
+        </.feature_card>
+
+        <.feature_card icon="hero-wallet" title="Konten & Gruppen">
+          Giro, Spar, Kreditkarte, Gemeinschaftskonto — in beliebig verschachtelten Kontogruppen.
+        </.feature_card>
+      </.feature_group>
+
+      <.feature_group
+        id="features-organize"
+        eyebrow="Ordnen"
+        title="Ordnung, die sich selbst pflegt."
+        intro="Regeln kategorisieren neue Buchungen sofort. Für alles andere gibt es Splits, Tags, Notizen und schnelle Massenbearbeitung."
+      >
+        <.feature_card icon="hero-funnel" title="Regeln, die immer greifen">
+          Regeln in MoneyMoney-Syntax: „name:AMAZON OR *AMZN* → Shopping, Tag online“.
+          Mit UND/ODER/NICHT, Platzhaltern und regulären Ausdrücken — vorhersagbar, mit einem
+          Klick rückwirkend anwendbar und ohne Datenleitung nach außen.
+        </.feature_card>
+
+        <.feature_card icon="hero-tag" title="Kategorien & Budgets">
+          12 Standardkategorien für deutsche Bankumsätze, beliebig erweiter- und
+          verschachtelbar. Budgets pro Kategorie (monatlich, quartalsweise, jährlich) zeigen
+          live, wie viel noch übrig ist — grün, gelb, rot.
+        </.feature_card>
+
+        <.feature_card icon="hero-squares-2x2" title="Splits">
+          Eine Buchung auf mehrere Kategorien aufteilen — der Supermarkt-Einkauf ist eben
+          nicht nur Lebensmittel. Die Summe wird geprüft, und alle Auswertungen rechnen mit
+          den Teilbeträgen.
+        </.feature_card>
+
+        <.feature_card icon="hero-hashtag" title="Tags, Notizen & Prüfhaken">
+          Jede Buchung mit freien Tags und einer persönlichen Notiz versehen, direkt in der
+          Liste. Ein Prüfhaken zeigt, was du schon abgeglichen hast; nach beidem lässt sich
+          filtern.
+        </.feature_card>
+
+        <.feature_card icon="hero-magnifying-glass" title="Suche, Filter & Bulk-Aktionen">
+          Volltext über Empfänger und Verwendungszweck, Filter nach Konto, Kontogruppe,
+          Betrag und Status — als eigene Sichten speicherbar. Mehrere Buchungen auf einmal
+          kategorisieren oder abhaken; auch lange Listen bleiben flüssig.
+        </.feature_card>
+
+        <.feature_card icon="hero-building-storefront" title="Händler-Logos">
+          Finance erkennt Händler aus dem Empfängertext, lädt bekannte Logos und erlaubt
+          eigene Uploads für den Rest — die Buchungsliste bekommt Gesichter statt kryptischer
+          Referenzen.
+        </.feature_card>
+      </.feature_group>
+
+      <.feature_group
+        id="features-insights"
+        eyebrow="Auswerten"
+        title="Vom Tracking zur echten Erkenntnis."
+        intro="Diagramme, Vergleiche und Prognosen beantworten die eigentliche Frage: Wofür geht das Geld drauf — und reicht es bis zum Monatsende?"
+      >
+        <.feature_card icon="hero-presentation-chart-line" title="Alles auf einen Blick">
+          Das Dashboard bündelt Kontostände und Depotwert zum Gesamtvermögen und zeigt die
+          letzten Buchungen, Budget-Überschreitungen, Anomalien, ablaufende Bank-Zustimmungen
+          und die Liquidität der nächsten 30 Tage.
+        </.feature_card>
+
+        <.feature_card icon="hero-chart-bar" title="Auswertungen, die erzählen">
+          Ausgaben nach Kategorie als Donut mit Drill-down, Cashflow-Trend, Periodenvergleich
+          mit Delta-Prozenten und Top-Empfänger — für alle Konten, eine Kontogruppe oder ein
+          einzelnes Konto.
+        </.feature_card>
+
+        <.feature_card icon="hero-scale" title="Kontobericht mit Saldo-Stützpunkten">
+          Der Saldoverlauf jedes Kontos als Tageskurve. Gib bekannte Kontostände zu
+          beliebigen Stichtagen ein, und die Kurve rechnet von dort weiter — auch wenn
+          ältere Umsätze fehlen.
+        </.feature_card>
+
+        <.feature_card icon="hero-arrow-trending-up" title="Liquidität vorausschauen">
+          Prognose über 30, 60 oder 90 Tage aus aktuellem Saldo und wiederkehrenden
+          Buchungen. Du siehst den tiefsten Punkt und wirst gewarnt, wenn er
+          unter deine Schwelle fällt.
+        </.feature_card>
+
+        <.feature_card icon="hero-arrow-path-rounded-square" title="Abos & Anomalien">
+          Monatliche bis jährliche Abos werden automatisch erkannt, aktive und gekündigte
+          getrennt. Zusätzlich vergleicht Finance den letzten Monat mit dem
+          3-Monats-Mittel jeder Kategorie und meldet Ausreißer.
+        </.feature_card>
+
+        <.feature_card icon="hero-printer" title="Drucken & Exportieren">
+          Buchungslisten, Berichte, Depots und Kontoauszüge haben eine saubere Druckansicht.
+          Exportiert wird nach CSV, Excel, OFX, MT940 und camt.053 — mit denselben Filtern
+          wie in der Liste.
+        </.feature_card>
+      </.feature_group>
+
+      <.feature_group
+        id="features-payments"
+        eyebrow="Zahlungsverkehr"
+        title="Überweisen, ohne die App zu wechseln."
+        intro="Zahlungen werden lokal vorbereitet und landen im Postausgang. Geld fließt erst, wenn du die Zahlung bei deiner Bank freigibst."
+      >
+        <.feature_card icon="hero-paper-airplane" title="Überweisungen mit Bankfreigabe">
+          Überweisungen erfassen, im Postausgang sammeln und per TAN freigeben.
+          Der Ausführungsstatus wird automatisch nachverfolgt.
+        </.feature_card>
+
+        <.feature_card icon="hero-document-duplicate" title="Vorlagen & Empfänger">
+          Wiederkehrende Zahlungen als Vorlage in Gruppen ablegen und von jedem Konto aus
+          nutzen. Empfänger mit Name, IBAN und BIC werden gemerkt und beim Tippen
+          vorgeschlagen.
+        </.feature_card>
+
+        <.feature_card icon="hero-calendar-days" title="Daueraufträge">
+          Daueraufträge mit Intervall und Laufzeit verwaltet Finance selbst. Ist eine Zahlung
+          fällig, liegt sie als Entwurf im Postausgang — nichts geht ohne deine Freigabe raus.
+        </.feature_card>
+
+        <.feature_card icon="hero-banknotes" title="Lastschriften & Mandate">
+          Als Zahlungsempfänger SEPA-Mandate pflegen, Lastschriften anlegen und als
+          pain.008-Datei für deine Bank exportieren. Bestehende pain.008-Dateien lassen sich
+          importieren.
+        </.feature_card>
+      </.feature_group>
+
+      <.feature_group
+        id="features-wealth"
+        eyebrow="Vermögen & Verträge"
+        title="Das ganze Vermögen, nicht nur das Girokonto."
+        intro="Depots, Sparziele, Verträge und Kontoauszüge gehören dazu — und wichtige Ereignisse kommen per Push zu dir."
+      >
+        <.feature_card icon="hero-chart-pie" title="Wertpapierdepots">
+          Aktien, ETFs und Fonds mit Stückzahl und Einstand. Kurse werden per Ticker abgerufen,
+          Fremdwährungen in Euro umgerechnet; dazu Aufteilung als Donut und der Wertverlauf
+          über die Zeit.
+        </.feature_card>
+
+        <.feature_card icon="hero-flag" title="Sparziele">
+          Ziele mit Zielbetrag, aktuellem Stand und Wunschdatum anlegen — vom Notgroschen
+          bis zur nächsten Reise. Der Fortschritt ist auf einen Blick sichtbar.
+        </.feature_card>
+
+        <.feature_card icon="hero-receipt-percent" title="Verträge im Blick">
+          Verträge anlegen, Buchungen zuordnen und den Preisverlauf sehen. Steigt ein Preis,
+          kommt ein Alert — ohne dass du jede Erhöhung selbst nachpflegen musst.
+        </.feature_card>
+
+        <.feature_card icon="hero-document-text" title="Kontoauszüge archiviert">
+          PDF-Kontoauszüge hochladen, Konto und Datum zuordnen und direkt in der App
+          ansehen. Dein Archiv bleibt lokal — ohne Cloud-Speicher und ohne Papierstapel.
+        </.feature_card>
+
+        <.feature_card icon="hero-bell-alert" title="Alerts per Telegram">
+          Budget überschritten, Ausgaben-Anomalie, neues Abo oder Liquidität unter Schwelle: Finance schickt die Meldung per Telegram — dedupliziert, damit
+          dieselbe Warnung nicht täglich kommt.
+        </.feature_card>
+
+        <.feature_card icon="hero-server" title="Self-hosted">
+          Eine Elixir/Phoenix-Anwendung, eine SQLite-Datei — als Server auf NAS oder VPS oder
+          als fertige macOS-App mit eingebettetem Runtime. Volle Kontrolle, null Abo.
+        </.feature_card>
+      </.feature_group>
+    </div>
+  </.ui_section>
+
+  <section id="how-it-works" class="bg-[var(--bg-soft)] border-y border-faint">
+    <div class="mx-auto max-w-6xl px-6 py-20 sm:py-24 lg:px-8 lg:py-28">
+      <div class="grid gap-12 lg:grid-cols-12 lg:gap-16">
+        <div class="lg:col-span-5">
+          <.ui_eyebrow>Zahlen, kein Marketing</.ui_eyebrow>
+          <h2 class="mt-4 text-balance text-3xl font-bold tracking-tight text-strong sm:text-4xl">
+            Volle Kontrolle. Lokal-first.
+          </h2>
+          <p class="mt-4 text-muted">
+            Phoenix, SQLite und die Regel-Engine laufen in einem Prozess auf deinem Rechner.
+            Kategorisiert wird mit deinen eigenen Regeln — kein Modell, kein Cloud-Dienst.
+            Nach außen geht nur, was du einschaltest: Bankabruf, Kursabruf und Telegram.
+          </p>
+        </div>
+        <dl class="grid grid-cols-2 gap-8 lg:col-span-7 lg:grid-cols-3">
+          <.ui_stat value="3" label="Erkennungs-Engines: Regeln, Abos, Anomalien" />
+          <.ui_stat value="0" label="Cloud-Calls fürs Klassifizieren" />
+          <.ui_stat value="12" label="Kategorien out of the box" />
+          <.ui_stat value="6" label="Importformate inkl. MoneyMoney" />
+          <.ui_stat value="100%" label="Lokale Datenhaltung" />
+          <.ui_stat value="∞" label="Buchungen importierbar" />
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <.ui_section>
+    <div class="relative overflow-hidden rounded-3xl border border-faint bg-[var(--bg-elevated)] px-6 py-16 text-center sm:px-12 sm:py-20 lg:py-24">
+      <div class="bg-mesh pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+      <div class="relative mx-auto max-w-2xl">
+        <h2 class="text-balance text-3xl font-bold tracking-tight text-strong sm:text-4xl">
+          Bereit, deinen Kontoauszug endlich zu verstehen?
+        </h2>
+        <p class="mt-4 text-pretty text-muted">
+          Verbinde deine Bank oder lade deine erste Datei hoch — die Kategorisierung läuft
+          sofort, lokal und ohne Setup-Zeremoniell.
+        </p>
+        <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <.ui_button navigate={~p"/users/register"} size="lg">
+            Kostenlos starten <.icon name="hero-arrow-right-mini" class="size-4" />
+          </.ui_button>
+          <.ui_button navigate={~p"/users/log-in"} variant="ghost" size="lg">
+            Anmelden
+          </.ui_button>
+        </div>
+      </div>
+    </div>
+  </.ui_section>
+</Layouts.marketing>

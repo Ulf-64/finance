@@ -1,0 +1,7 @@
+# Used when the library is built on its own, outside the umbrella.
+/_build/
+/deps/
+/doc/
+/cover/
+erl_crash.dump
+*.ez

@@ -1,0 +1,21 @@
+# Example compose file. Copy it to docker-compose.yml and adjust it.
+# Secrets (SECRET_KEY_BASE, FINTS_PRODUCT_ID, TELEGRAM_BOT_TOKEN, ...) belong
+# in .env next to this file, never in Git. All variables: see the Dockerfile.
+services:
+  finance:
+    container_name: finance_web
+    # Either a released image or one you built: docker build -t finance .
+    image: registry.gitlab.com/elixir7442752/finance:<version>
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PHX_HOST: finance.example.com   # hostname you open the app under
+      PORT: "4000"
+      # Behind a TLS reverse proxy:
+      # PHX_SCHEME: https
+      # PHX_URL_PORT: "443"
+      # ADMIN_EMAILS: you@example.com  # may open /einstellungen/datenbank
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./data:/app/data             # SQLite database, statements, logs, backups

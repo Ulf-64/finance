@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Finance" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <.live_title default="Finance" suffix=" · Finance">
+      {assigns[:page_title]}
+    </.live_title>
+    <link rel="icon" type="image/svg+xml" href={~p"/images/favicon.svg"} />
+    <link rel="icon" href={~p"/favicon.ico"} sizes="any" />
+    <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    </script>
+    <script>
+      (() => {
+        const setTheme = (theme) => {
+          if (theme === "system") {
+            localStorage.removeItem("phx:theme");
+            document.documentElement.removeAttribute("data-theme");
+          } else {
+            localStorage.setItem("phx:theme", theme);
+            document.documentElement.setAttribute("data-theme", theme);
+          }
+        };
+        if (!document.documentElement.hasAttribute("data-theme")) {
+          setTheme(localStorage.getItem("phx:theme") || "system");
+        }
+        window.addEventListener("storage", (e) => e.key === "phx:theme" && setTheme(e.newValue || "system"));
+        
+        window.addEventListener("phx:set-theme", (e) => setTheme(e.target.dataset.phxTheme));
+      })();
+    </script>
+    <script>
+      (() => {
+        // A tab keeps this marker for its whole lifetime and loses it when it is
+        // closed. A document without the marker therefore belongs to a new tab
+        // or window, which starts a new session.
+        const tabKey = "finance:tab-session";
+        let newTab = false;
+
+        try {
+          newTab = !sessionStorage.getItem(tabKey);
+          if (newTab) sessionStorage.setItem(tabKey, "1");
+        } catch (_error) {
+          // Storage is blocked: keep the previous behaviour instead of locking
+          // on every page load.
+          return;
+        }
+
+        <%= if @current_scope && !assigns[:session_locked] do %>
+          // Other authenticated tabs answer pings, so opening a second tab
+          // while one is still open does not count as a new session.
+          let onPong = null;
+          let channel = null;
+
+          if ("BroadcastChannel" in window) {
+            channel = new BroadcastChannel("finance:tabs");
+            channel.onmessage = (event) => {
+              if (event.data === "ping") channel.postMessage("pong");
+              if (event.data === "pong" && onPong) onPong();
+            };
+          }
+
+          if (newTab) {
+            document.documentElement.style.visibility = "hidden";
+            let decided = false;
+
+            const finish = (otherTabOpen) => {
+              if (decided) return;
+              decided = true;
+
+              if (otherTabOpen) {
+                document.documentElement.style.visibility = "";
+              } else {
+                // The last tab of the previous session is gone. Lock the
+                // session before any application data is rendered.
+                const returnTo = window.location.pathname + window.location.search;
+                window.location.replace(
+                  "/users/session-lock?return_to=" + encodeURIComponent(returnTo)
+                );
+              }
+            };
+
+            if (channel) {
+              onPong = () => finish(true);
+              channel.postMessage("ping");
+              window.setTimeout(() => finish(false), 300);
+            } else {
+              finish(false);
+            }
+          }
+        <% end %>
+      })();
+    </script>
+  </head>
+  <body>
+    <%!-- Automatic screen lock. The hook posts to /users/session-lock and then
+          opens the lock page; see FinanceWeb.SessionLockController. The timeout
+          and the hidden-window lock are per-user settings. --%>
+    <div
+      :if={
+        (assigns[:session_lock_timeout_ms] || assigns[:session_lock_on_hidden]) &&
+          !assigns[:session_locked]
+      }
+      id="session-lock"
+      phx-hook="SessionLock"
+      data-timeout={assigns[:session_lock_timeout_ms]}
+      data-lock-on-hidden={to_string(assigns[:session_lock_on_hidden])}
+      aria-hidden="true"
+      class="hidden"
+    >
+    </div>
+    {@inner_content}
+  </body>
+</html>

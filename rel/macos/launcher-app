@@ -1,0 +1,88 @@
+#!/bin/bash
+# Shell part of the Finance .app bundle. Started by the native host
+# (Contents/MacOS/Finance), which owns the Dock tile, the menu and "Quit".
+#
+# This script only sets up the environment, keeps a stable SECRET_KEY_BASE,
+# runs migrations and then execs the server. Failures are logged and signalled
+# through the exit code; the host shows the alert.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+release="$here/finance_app"
+
+state="$HOME/Library/Application Support/finance"
+log_dir="$HOME/Library/Logs"
+log="$log_dir/finance.log"
+mkdir -p "$state/tmp" "$log_dir"
+
+# FinTS settings for the bundle. The app never reads the repository .env, so
+# put FINTS_PRODUCT_ID here:
+# ~/Library/Application Support/finance/fints.env
+if [ -f "$state/fints.env" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$state/fints.env"
+  set +a
+fi
+
+# A dev bundle (make osx_app_dev) ships a dev_database_path file pointing at
+# the repository database. Otherwise use the stable Application Support DB; an
+# inherited DATABASE_PATH still wins for direct launches.
+if [ -f "$here/dev_database_path" ]; then
+  export DATABASE_PATH="$(cat "$here/dev_database_path")"
+else
+  export DATABASE_PATH="${DATABASE_PATH:-$state/finance.db}"
+fi
+# The server writes its log file itself (Finance.Application) and the Interna
+# page reads the same file. Console output would only duplicate it, so the
+# server's stdout is discarded below; stderr still lands here for crashes the
+# logger cannot report.
+export LOG_FILE="$log"
+# Never expose a personal finance UI to the local network.
+export FINANCE_BIND_IP=127.0.0.1
+export PHX_HOST=localhost
+export PORT="${FINANCE_PORT:-4100}"
+# The bundle may live in a read-only location (e.g. /Applications).
+export RELEASE_TMP="$state/tmp"
+# Single local node, nobody connects to it: no distribution means no epmd
+# daemon that outlives the app.
+export RELEASE_DISTRIBUTION=none
+
+# A stable secret keeps sessions valid across restarts. Generated once.
+if [ ! -s "$state/secret_key_base" ]; then
+  umask 077
+  /usr/bin/openssl rand -base64 48 | tr -d '\n' >"$state/secret_key_base"
+fi
+export SECRET_KEY_BASE="$(cat "$state/secret_key_base")"
+
+echo "--- $(date '+%Y-%m-%d %H:%M:%S') starting Finance.app ---" >>"$log"
+
+if ! "$release/bin/finance_app" eval "Finance.Release.migrate()" >>"$log" 2>&1; then
+  echo "--- migration failed ---" >>"$log"
+  exit 1
+fi
+
+# Watchdog: if the host dies without a regular Quit (force quit, crash), stop
+# the server instead of leaving an orphaned BEAM on the port. `exec` keeps this
+# shell's PID, so $$ is the BEAM afterwards. The loop also ends when the server
+# exits on its own.
+host_pid=$PPID
+server_pid=$$
+(
+  while kill -0 "$host_pid" 2>/dev/null && kill -0 "$server_pid" 2>/dev/null; do
+    sleep 2
+  done
+  if kill -0 "$server_pid" 2>/dev/null; then
+    echo "--- $(date '+%Y-%m-%d %H:%M:%S') host gone, stopping server ---" >>"$log"
+    kill -TERM "$server_pid" 2>/dev/null || true
+    for _ in $(seq 20); do
+      kill -0 "$server_pid" 2>/dev/null || exit 0
+      sleep 0.5
+    done
+    kill -KILL "$server_pid" 2>/dev/null || true
+  fi
+) </dev/null >/dev/null 2>&1 &
+
+# The host polls the endpoint and opens its window; no browser, no readiness
+# loop here. A crash before the port comes up is reported by the host too.
+exec "$release/bin/finance_app" start >/dev/null 2>>"$log"

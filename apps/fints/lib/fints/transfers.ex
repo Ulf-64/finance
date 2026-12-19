@@ -1,0 +1,310 @@
+defmodule FinTS.Transfers do
+  @moduledoc """
+  Sends one SEPA transfer with Verification of Payee.
+
+  The first message contains `HKVPP` and the payment order (`HKCCS` for a
+  normal transfer, `HKIPZ` for instant). The bank answers with `HIVPP` and a
+  TAN challenge; a name deviation is returned as a `"vop"` challenge. After
+  the VoP decision the client sends `HKVPA` with the VoP id plus `HKTAN`.
+  """
+
+  alias FinTS.{Dialog, Params, Quirks, Sepa, VoP}
+
+  @default_report "sepade.pain.002.001.10.xsd"
+
+  @type result :: %{
+          required(String.t()) => term()
+        }
+
+  @doc """
+  Executes one transfer.
+
+  Options:
+
+    * `:on_challenge` – callback for the TAN challenge
+    * `:on_vop` – callback for a name deviation; return `:accept` or `:reject`
+    * `:bics` – bank code to BIC map (see `FinTS.Quirks.bic/2`)
+  """
+  @spec execute(Dialog.session(), map(), keyword()) ::
+          {:ok, result(), Dialog.session()}
+          | {:tan, FinTS.Challenge.t(), Dialog.session()}
+          | {:vop, map(), Dialog.session()}
+          | {:error, term()}
+  def execute(%Dialog{} = session, params, opts \\ []) do
+    with :ok <- validate(params) do
+      do_execute(session, params, opts)
+    end
+  end
+
+  defp do_execute(session, params, opts) do
+    instant? = param(params, :instant) == true
+    type = if instant?, do: "HKIPZ", else: "HKCCS"
+    payment = payment(session, params, opts, instant?)
+
+    pain = Sepa.pain_001(payment)
+    version = Sepa.short_version(payment[:version], instant?)
+
+    payment_segment = %{
+      type: type,
+      number: 99,
+      version: 1,
+      fields: %{
+        account: payment_account(session, params, opts),
+        sepa_descriptor: "urn:iso:std:iso:20022:tech:xsd:" <> version,
+        sepa_pain_message: pain
+      }
+    }
+
+    vop_segment = %{
+      type: "HKVPP",
+      number: 99,
+      version: 1,
+      fields: %{supported_reports: %{psrd: report_format(session)}}
+    }
+
+    body = [vop_segment, payment_segment]
+
+    case Dialog.request(session, body,
+           tan: type,
+           allow_bank_errors: true
+         ) do
+      {:ok, segments, session} ->
+        finish(session, segments, VoP.parse(segments), opts)
+
+      {:tan, challenge, session} ->
+        continue(session, challenge, opts)
+
+      error ->
+        error
+    end
+  end
+
+  ## Continuation
+
+  defp validate(params) do
+    required = [:account_iban, :creditor_iban, :creditor_name, :amount, :remittance]
+
+    case Enum.find(required, &(param(params, &1) in [nil, ""])) do
+      nil -> validate_amount(param(params, :amount))
+      missing -> {:error, {:missing_param, missing}}
+    end
+  end
+
+  # pain.001 needs a positive amount with at most two decimals. Values with a
+  # thousands separator ("1.234,56") or more decimals are rejected instead of
+  # being turned into a different amount.
+  defp validate_amount(amount) do
+    text = amount |> to_string() |> String.replace(",", ".")
+
+    with true <- Regex.match?(~r/^\d+(\.\d{1,2})?$/, text),
+         {value, ""} <- Float.parse(text),
+         true <- value > 0 do
+      :ok
+    else
+      _invalid -> {:error, {:invalid_amount, amount}}
+    end
+  end
+
+  defp continue(session, challenge, opts) do
+    details = VoP.parse(session.last_response)
+    vop_challenge = details && VoP.challenge(details)
+
+    mismatch? =
+      VoP.mismatch?(details) or VoP.required?(session.last_response)
+
+    case vop_decision(mismatch?, vop_challenge, opts) do
+      :ok ->
+        with {:ok, segments, session} <- submit_tan(session, challenge, details, opts) do
+          finish(session, segments, details, opts)
+        end
+
+      {:vop, challenge} ->
+        {:vop, challenge, session}
+
+      error ->
+        error
+    end
+  end
+
+  defp vop_decision(false, _challenge, _opts), do: :ok
+
+  defp vop_decision(true, challenge, opts) do
+    case on_vop(opts, challenge) do
+      :accept -> :ok
+      :reject -> {:error, {:vop_rejected, challenge}}
+      :missing -> {:vop, challenge}
+    end
+  end
+
+  defp submit_tan(session, challenge, details, opts) do
+    case on_challenge(opts, challenge) do
+      {:ok, tan} ->
+        extra =
+          if details && is_binary(details.vop_id) do
+            [
+              %{
+                type: "HKVPA",
+                number: 99,
+                version: 1,
+                fields: %{vop_id: details.vop_id}
+              }
+            ]
+          else
+            []
+          end
+
+        case Dialog.submit_tan(session, challenge, tan,
+               segments: extra,
+               allow_bank_errors: true
+             ) do
+          {:ok, segments, session} -> {:ok, segments, session}
+          {:tan, next_challenge, next_session} -> {:tan, next_challenge, next_session}
+          error -> error
+        end
+
+      :missing ->
+        {:tan, challenge, session}
+    end
+  end
+
+  ## Result
+
+  defp finish(session, segments, details, _opts) do
+    responses = VoP.responses(segments)
+    errors = Enum.filter(responses, &String.starts_with?(&1.code, "9"))
+
+    cond do
+      VoP.required?(segments) ->
+        challenge = details && VoP.challenge(details)
+
+        {:vop,
+         challenge ||
+           %{"type" => "vop", "text" => "Namensabgleich erforderlich."}, session}
+
+      errors != [] ->
+        {:error, {:bank, errors}}
+
+      true ->
+        {:ok,
+         %{
+           "ok" => true,
+           "status" => "accepted",
+           "bank_reference" => nil,
+           "status_reason" => nil,
+           "vop" => details && details.result,
+           "vop_name" => details && details.name,
+           "responses" => responses
+         }, session}
+    end
+  end
+
+  ## Payment
+
+  defp payment(session, params, opts, instant?) do
+    account = account(session, param(params, :account_iban))
+    bics = Keyword.get(opts, :bics)
+
+    %{
+      account_iban: param(params, :account_iban),
+      account_bic:
+        param(params, :account_bic) || (account && Quirks.bic(account.bank_code, bics)),
+      account_name:
+        param(params, :account_name) ||
+          (account && account.owner_1) ||
+          "Kontoinhaber",
+      creditor_iban: param(params, :creditor_iban),
+      creditor_bic: param(params, :creditor_bic),
+      creditor_name: param(params, :creditor_name),
+      amount: param(params, :amount),
+      currency: param(params, :currency) || "EUR",
+      remittance: param(params, :remittance),
+      end_to_end_id: param(params, :end_to_end_id),
+      requested_execution_date: param(params, :requested_execution_date),
+      instant: instant?,
+      version: param(params, :version) || supported_version(session, instant?),
+      message_id: param(params, :message_id)
+    }
+  end
+
+  defp supported_version(session, true) do
+    session.params && Params.instant_format(session.params)
+  end
+
+  defp supported_version(session, false) do
+    session.params && Params.sepa_format(session.params)
+  end
+
+  defp payment_account(session, params, opts) do
+    account = account(session, param(params, :account_iban))
+    bics = Keyword.get(opts, :bics)
+
+    %{
+      iban: param(params, :account_iban),
+      bic: param(params, :account_bic) || (account && Quirks.bic(account.bank_code, bics)),
+      account_number: account && account.account_number,
+      subaccount_number: account && account.subaccount,
+      bank_identifier: %{
+        country_identifier: (account && account.bank_country) || "280",
+        bank_code: account && account.bank_code
+      }
+    }
+  end
+
+  defp account(session, iban) do
+    accounts =
+      (session.params && session.params.accounts) ||
+        []
+
+    Enum.find(accounts, &(&1.iban == iban))
+  end
+
+  defp report_format(session) do
+    vop = session.params && session.params.vop
+
+    case vop do
+      %{} -> get_map(vop, :report_formats) || @default_report
+      _ -> @default_report
+    end
+  end
+
+  ## Callbacks
+
+  defp on_vop(opts, challenge) do
+    case opts[:on_vop] do
+      fun when is_function(fun, 1) ->
+        case fun.(challenge) do
+          :accept -> :accept
+          :reject -> :reject
+          {:ok, :accept} -> :accept
+          {:ok, :reject} -> :reject
+          _other -> :missing
+        end
+
+      _other ->
+        :missing
+    end
+  end
+
+  defp on_challenge(opts, challenge) do
+    case opts[:on_challenge] do
+      fun when is_function(fun, 1) ->
+        case fun.(challenge) do
+          {:ok, secret} when is_binary(secret) -> {:ok, secret}
+          secret when is_binary(secret) -> {:ok, secret}
+          {:error, _reason} -> :missing
+          _other -> :missing
+        end
+
+      _other ->
+        :missing
+    end
+  end
+
+  ## Helpers
+
+  defp param(params, key) do
+    Map.get(params, key) || Map.get(params, Atom.to_string(key))
+  end
+
+  defp get_map(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
+end

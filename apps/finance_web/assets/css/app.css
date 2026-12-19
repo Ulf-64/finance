@@ -1,0 +1,537 @@
+/* See the Tailwind configuration guide for advanced usage
+   https://tailwindcss.com/docs/configuration */
+
+@import "tailwindcss" source(none);
+@source "../css";
+@source "../js";
+@source "../../lib/finance_web";
+
+/* A Tailwind plugin that makes "hero-#{ICON}" classes available.
+   The heroicons installation itself is managed by your mix.exs */
+@plugin "../vendor/heroicons";
+
+/* daisyUI Tailwind Plugin. You can update this file by fetching the latest version with:
+   curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui.js
+   Make sure to look at the daisyUI changelog: https://daisyui.com/docs/changelog/ */
+@plugin "../vendor/daisyui" {
+  themes: false;
+}
+
+/* daisyUI theme plugin. You can update this file by fetching the latest version with:
+  curl -sLO https://github.com/saadeghi/daisyui/releases/latest/download/daisyui-theme.js
+  We ship with two themes, a light one inspired on Phoenix colors and a dark one inspired
+  on Elixir colors. Build your own at: https://daisyui.com/theme-generator/ */
+/* ---------------------------------------------------------------------------
+   daisyUI themes — calm neutral palette.
+   Neutral greys carry the surfaces; a single blue marks what is actionable.
+   Semantic colors stay role-aligned: success=green, error=red,
+   warning=amber so it stays distinct from the blue accent.
+   --------------------------------------------------------------------------- */
+
+@plugin "../vendor/daisyui-theme" {
+  name: "dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: "dark";
+  /* Neutral graphite: cards (base-100) sit slightly above the page (base-200). */
+  --color-base-100: oklch(22.5% 0.004 286);
+  --color-base-200: oklch(18% 0.004 286);
+  --color-base-300: oklch(31% 0.006 286);
+  --color-base-content: oklch(96.5% 0.002 286);
+  --color-primary: oklch(66% 0.18 254);
+  --color-primary-content: oklch(99% 0 0);
+  --color-secondary: oklch(70% 0.006 286);
+  --color-secondary-content: oklch(98.5% 0 0);
+  --color-accent: oklch(66% 0.18 254);
+  --color-accent-content: oklch(99% 0 0);
+  --color-neutral: oklch(35% 0.006 286);
+  --color-neutral-content: oklch(98.5% 0 0);
+  --color-info: oklch(66% 0.18 254);
+  --color-info-content: oklch(99% 0 0);
+  --color-success: oklch(76% 0.19 150);
+  --color-success-content: oklch(15% 0.020 150);
+  --color-warning: oklch(80% 0.16 75);
+  --color-warning-content: oklch(22% 0.040 75);
+  --color-error: oklch(68% 0.21 27);
+  --color-error-content: oklch(15% 0.020 27);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1.125rem;
+  --size-selector: 0.21875rem;
+  --size-field: 0.21875rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@plugin "../vendor/daisyui-theme" {
+  name: "light";
+  default: true;
+  prefersdark: false;
+  color-scheme: "light";
+  /* Pure white cards on a cool off-white page. */
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97.8% 0.002 286);
+  --color-base-300: oklch(91.5% 0.005 286);
+  --color-base-content: oklch(23% 0.003 286);
+  --color-primary: oklch(56% 0.19 257);
+  --color-primary-content: oklch(100% 0 0);
+  --color-secondary: oklch(45% 0.006 286);
+  --color-secondary-content: oklch(100% 0 0);
+  --color-accent: oklch(56% 0.19 257);
+  --color-accent-content: oklch(100% 0 0);
+  --color-neutral: oklch(26% 0.004 286);
+  --color-neutral-content: oklch(98.5% 0 0);
+  --color-info: oklch(56% 0.19 257);
+  --color-info-content: oklch(100% 0 0);
+  --color-success: oklch(55% 0.15 148);
+  --color-success-content: oklch(100% 0 0);
+  --color-warning: oklch(76% 0.16 70);
+  --color-warning-content: oklch(25% 0.040 70);
+  --color-error: oklch(55% 0.22 25);
+  --color-error-content: oklch(100% 0 0);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1.125rem;
+  --size-selector: 0.21875rem;
+  --size-field: 0.21875rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+/* Add variants based on LiveView classes */
+@custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
+@custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
+@custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
+
+/* Use the data attribute for dark mode  */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Make LiveView wrapper divs transparent for layout */
+[data-phx-session], [data-phx-teleported-src] { display: contents }
+
+/* ---------------------------------------------------------------------------
+   Design tokens for the hand-rolled UI (app shell, dashboard, marketing,
+   FinanceWeb.UI). They live alongside the daisyUI themes above.
+
+   Theme resolution:
+     - default (no [data-theme])             → light tokens, but flip on
+                                                @media (prefers-color-scheme: dark)
+     - [data-theme="light"]                  → light tokens, even if OS is dark
+     - [data-theme="dark"]                   → dark tokens, always
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* Cool off-white page; cards stay pure white and lift off it with a soft
+     shadow instead of a border. */
+  --bg-base: #f5f5f7;
+  --bg-soft: #ebebef;
+  --bg-elevated: #ffffff;
+
+  /* Sidebar surface: a shade darker than the page, like a macOS source list. */
+  --bg-nav: #ececf0;
+  --bg-nav-border: rgb(0 0 0 / 0.06);
+  --nav-selected: rgb(0 0 0 / 0.07);
+
+  --text-strong: #1d1d1f;
+  --text-default: #424245;
+  --text-muted: #6e6e73;
+
+  --border-faint: rgb(0 0 0 / 0.07);
+  --border-strong: rgb(0 0 0 / 0.12);
+
+  /* One blue for everything actionable. */
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-fg: #ffffff;
+  --accent-soft: rgb(0 113 227 / 0.09);
+  --accent-ring: rgb(0 113 227 / 0.30);
+
+  /* Income/expense semantics, independent of the accent. */
+  --positive: #248a3d;
+  --positive-soft: rgb(36 138 61 / 0.10);
+  --negative: #d70015;
+  --negative-soft: rgb(215 0 21 / 0.08);
+
+  --card-shadow: 0 1px 1px rgb(0 0 0 / 0.03), 0 6px 24px rgb(0 0 0 / 0.045);
+}
+
+[data-theme="dark"] {
+    --bg-base: #111113;
+    --bg-soft: #232326;
+    --bg-elevated: #1c1c1e;
+    --bg-nav: #18181a;
+    --bg-nav-border: rgb(255 255 255 / 0.07);
+    --nav-selected: rgb(255 255 255 / 0.09);
+    --text-strong: #f5f5f7;
+    --text-default: #d2d2d7;
+    --text-muted: #98989d;
+    --border-faint: rgb(255 255 255 / 0.08);
+    --border-strong: rgb(255 255 255 / 0.14);
+    --accent: #2997ff;
+    --accent-hover: #47a6ff;
+    --accent-fg: #ffffff;
+    --accent-soft: rgb(41 151 255 / 0.16);
+    --accent-ring: rgb(41 151 255 / 0.35);
+    --positive: #30d158;
+    --positive-soft: rgb(48 209 88 / 0.16);
+    --negative: #ff453a;
+    --negative-soft: rgb(255 69 58 / 0.16);
+    --card-shadow: 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+      --bg-base: #111113;
+      --bg-soft: #232326;
+      --bg-elevated: #1c1c1e;
+      --bg-nav: #18181a;
+      --bg-nav-border: rgb(255 255 255 / 0.07);
+      --nav-selected: rgb(255 255 255 / 0.09);
+      --text-strong: #f5f5f7;
+      --text-default: #d2d2d7;
+      --text-muted: #98989d;
+      --border-faint: rgb(255 255 255 / 0.08);
+      --border-strong: rgb(255 255 255 / 0.14);
+      --accent: #2997ff;
+      --accent-hover: #47a6ff;
+      --accent-fg: #ffffff;
+      --accent-soft: rgb(41 151 255 / 0.16);
+      --accent-ring: rgb(41 151 255 / 0.35);
+      --positive: #30d158;
+      --positive-soft: rgb(48 209 88 / 0.16);
+      --negative: #ff453a;
+      --negative-soft: rgb(255 69 58 / 0.16);
+      --card-shadow: 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+}
+
+@utility bg-page {
+  background-color: var(--bg-base);
+  color: var(--text-default);
+}
+
+@utility surface-card {
+  background-color: var(--bg-elevated);
+  border-radius: 1.125rem;
+  box-shadow: var(--card-shadow);
+}
+
+/* Navigation surface — used by the app/marketing header in `Layouts`. */
+@utility surface-nav {
+  background-color: var(--bg-nav);
+  border-color: var(--bg-nav-border);
+}
+
+/* Borderless card of the app shell: white surface, soft shadow. */
+@utility surface-panel {
+  background-color: var(--bg-elevated);
+  border-radius: 1.125rem;
+  box-shadow: var(--card-shadow);
+}
+
+@utility text-strong { color: var(--text-strong); }
+@utility text-default { color: var(--text-default); }
+@utility text-muted { color: var(--text-muted); }
+@utility border-faint { border-color: var(--border-faint); }
+
+@utility bg-mesh {
+  background-image:
+    radial-gradient(at 18% 12%, color-mix(in oklch, var(--accent) 18%, transparent) 0px, transparent 55%),
+    radial-gradient(at 82% 0%, color-mix(in oklch, #64d2ff 14%, transparent) 0px, transparent 55%),
+    radial-gradient(at 50% 100%, color-mix(in oklch, var(--accent) 10%, transparent) 0px, transparent 60%);
+  /* Fade out towards the edges instead of ending in a hard box. */
+  mask-image: radial-gradient(ellipse 80% 90% at 50% 0%, black 45%, transparent 100%);
+}
+
+/* ---------------------------------------------------------------------------
+   In-app polish layer.
+
+   These rules upgrade the daisyUI-styled in-app pages (Transactions, Categories,
+   Reports, Import) from "flat Tailwind/daisyUI default" to a polished feel that
+   matches the marketing shell — without touching any LiveView template.
+
+   Strategy: target the class patterns the templates already use.
+   --------------------------------------------------------------------------- */
+
+/* These rules are unlayered, so they win over Tailwind utilities — including
+   `hover:` variants. Every rule that sets a colour therefore also sets the
+   matching hover state itself. */
+
+/* Primary actions: flat accent pills. */
+.btn-primary,
+:is(a, button)[class~="bg-primary"] {
+  transition: filter 150ms ease-out, transform 150ms ease-out;
+}
+
+:is(a, button)[class~="bg-primary"]:is([class~="rounded-md"], [class~="rounded-lg"]) {
+  border-radius: 9999px;
+}
+
+.btn-primary:hover,
+:is(a, button)[class~="bg-primary"]:hover {
+  filter: brightness(1.08);
+}
+
+.btn-primary:active,
+:is(a, button)[class~="bg-primary"]:active {
+  transform: scale(0.98);
+}
+
+/* Secondary actions drawn with a hairline border become soft grey pills. */
+:is(a, button, summary)[class~="border-base-300"]:is([class~="rounded-md"], [class~="rounded-lg"]) {
+  border-color: transparent;
+  border-radius: 9999px;
+  background-color: var(--bg-soft);
+  color: var(--text-strong);
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
+}
+
+:is(a, button, summary)[class~="border-base-300"]:is([class~="rounded-md"], [class~="rounded-lg"]):hover {
+  background-color: var(--border-strong);
+}
+
+:is(a, button, summary)[class~="border-base-300"]:is([class~="rounded-md"], [class~="rounded-lg"]):active {
+  transform: scale(0.98);
+}
+
+/* Accent- and danger-outlined actions become softly tinted pills. */
+:is(a, button)[class~="border-primary/40"]:is([class~="rounded-md"], [class~="rounded-lg"]) {
+  border-color: transparent;
+  border-radius: 9999px;
+  background-color: var(--accent-soft);
+}
+
+:is(a, button)[class~="border-primary/40"]:is([class~="rounded-md"], [class~="rounded-lg"]):hover {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+:is(a, button):is([class~="border-error/40"], [class~="border-error/30"], [class~="border-error"]):is([class~="rounded-md"], [class~="rounded-lg"]) {
+  border-color: transparent;
+  border-radius: 9999px;
+  background-color: var(--negative-soft);
+  color: var(--negative);
+}
+
+:is(a, button):is([class~="border-error/40"], [class~="border-error/30"], [class~="border-error"]):is([class~="rounded-md"], [class~="rounded-lg"]):hover {
+  background-color: color-mix(in srgb, var(--negative) 16%, transparent);
+}
+
+/* Amounts were set in a monospace face; SF with tabular figures keeps the
+   columns aligned and matches the redesigned pages. IBANs and codes without
+   `tabular-nums` stay monospace. */
+.font-mono.tabular-nums {
+  font-family: inherit;
+}
+
+/* Text fields and selects: rounder, with a quiet border. */
+:is(input:not([type="checkbox"], [type="radio"]), select, textarea)[class~="border-base-300"] {
+  border-color: var(--border-strong);
+  border-radius: 0.625rem;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+/* Inputs / selects / textareas: soft accent focus ring instead of
+   the default browser outline. */
+input[class~="border-base-300"]:focus,
+select[class~="border-base-300"]:focus,
+textarea[class~="border-base-300"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Cards: the `rounded-* border-base-300 bg-base-100` pattern every in-app
+   page uses loses its border and floats on a soft shadow instead, like the
+   panels of the redesigned pages. The border stays (transparent), so no
+   layout shifts. */
+:is(div, section, article, aside, ul, li, details, form)[class~="border-base-300"][class~="bg-base-100"]:is([class~="rounded-lg"], [class~="rounded-xl"], [class~="rounded-2xl"]) {
+  border-color: transparent;
+  border-radius: 1.125rem;
+  box-shadow: var(--card-shadow);
+  transition: box-shadow 150ms ease-out, background-color 150ms ease-out;
+}
+
+/* Dialogs keep their large shadow, only the frame goes. */
+:is(div, section)[class~="border-base-300"][class~="bg-base-100"][class~="shadow-xl"] {
+  border-color: transparent;
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.18);
+}
+
+/* Table heads: small grey labels instead of a grey bar. */
+thead[class~="bg-base-200"] {
+  background-color: transparent;
+}
+
+/* Merchant tiles in the transaction list. Elixir supplies only the hue
+   (`--merchant-hue`, see FinanceWeb.MerchantIcon.hue/1); lightness and chroma
+   are set per theme here, so every merchant colour stays readable in both
+   without maintaining a palette table. */
+.merchant-avatar {
+  background-color: oklch(92% 0.085 var(--merchant-hue));
+  color: oklch(42% 0.15 var(--merchant-hue));
+}
+
+[data-theme="dark"] .merchant-avatar {
+  background-color: oklch(33% 0.08 var(--merchant-hue));
+  color: oklch(88% 0.13 var(--merchant-hue));
+}
+
+/* Transaction list: a row shows its day heading only when it opens a new
+   booking day (`data-day-start`, set by the DayHeaders hook). */
+.tx-row:not([data-day-start]) > .tx-day {
+  display: none;
+}
+
+/* Tree rows are indented by depth; phones use smaller steps so the labels
+   still have room. */
+.tree-indent {
+  padding-left: calc(1rem + var(--depth, 0) * 1.5rem);
+}
+
+/* Data tables become labeled blocks on phones. Every cell keeps its text;
+   the header row disappears and the label comes from `data-label`. */
+@media (max-width: 639px) {
+  .tree-indent {
+    padding-left: calc(var(--depth, 0) * 0.75rem);
+  }
+
+  .responsive-table,
+  .responsive-table tbody,
+  .responsive-table tfoot,
+  .responsive-table tr {
+    display: block;
+  }
+
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table tr {
+    padding: 0.75rem 1rem;
+  }
+
+  .responsive-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 1rem;
+    padding: 0.125rem 0;
+    text-align: right;
+  }
+
+  .responsive-table td[data-label]::before {
+    content: attr(data-label);
+    margin-right: auto;
+    text-align: left;
+    color: var(--color-base-content);
+    opacity: 0.6;
+  }
+
+  /* The first cell usually names the row; it becomes the card title instead
+     of a labeled field. */
+  .responsive-table td.responsive-table-title {
+    display: block;
+    padding-bottom: 0.25rem;
+    text-align: left;
+  }
+
+  .responsive-table td.responsive-table-title::before {
+    content: none;
+  }
+
+  .responsive-table td:empty {
+    display: none;
+  }
+
+  .responsive-table td.tree-indent {
+    padding-left: calc(var(--depth, 0) * 0.75rem);
+  }
+}
+
+/* Lock screen: 100-euro notes drifting down behind the unlock form. Each
+   note sets its own position, timing and tilt via custom properties. */
+.money-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 900px;
+  opacity: 0.55;
+}
+
+.money-rain-note {
+  position: absolute;
+  top: -12rem;
+  left: var(--x);
+  width: calc(9rem * var(--s));
+  transform-style: preserve-3d;
+  animation: money-fall var(--t) linear var(--d) infinite;
+  will-change: transform;
+}
+
+.money-rain-note > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.375rem;
+  box-shadow: 0 6px 18px rgb(20 60 35 / 0.18);
+  animation: money-flutter calc(var(--t) / 5) ease-in-out var(--d) infinite alternate;
+}
+
+@keyframes money-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(var(--r));
+  }
+  to {
+    transform: translate3d(var(--drift), calc(100vh + 16rem), 0) rotate(calc(var(--r) + 140deg));
+  }
+}
+
+@keyframes money-flutter {
+  0% {
+    transform: rotateX(10deg) rotateY(-25deg);
+  }
+  50% {
+    transform: rotateX(55deg) rotateY(10deg);
+  }
+  100% {
+    transform: rotateX(-15deg) rotateY(40deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .money-rain-note,
+  .money-rain-note > svg {
+    animation: none;
+  }
+
+  .money-rain-note {
+    top: var(--rest);
+    transform: rotate(var(--r));
+  }
+}
+
+/* Print: page content only, on white, without page breaks inside rows. */
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+
+  body,
+  .bg-page {
+    background: white !important;
+  }
+
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+}

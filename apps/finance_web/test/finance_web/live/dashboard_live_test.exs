@@ -1,0 +1,167 @@
+defmodule FinanceWeb.DashboardLiveTest do
+  use FinanceWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+  import Finance.TransactionsFixtures
+
+  alias Finance.Accounts
+
+  setup %{conn: conn} do
+    user = Finance.AccountsFixtures.user_fixture()
+    scope = Finance.Accounts.Scope.for_user(user)
+
+    {:ok, account} =
+      Accounts.create_account(scope, %{
+        "name" => "DKB Giro",
+        "iban" => "DE54500105173424724776",
+        "balance" => "1000"
+      })
+
+    transaction =
+      transaction_fixture(scope, %{
+        account_id: account.id,
+        booking_date: ~D[2026-01-20],
+        amount: "-50.00",
+        payee: "REWE",
+        purpose: "Einkauf"
+      })
+
+    {:ok, conn: log_in_user(conn, user), scope: scope, account: account, transaction: transaction}
+  end
+
+  test "shows the application version in the navigation", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    version = to_string(Application.spec(:finance_web, :vsn))
+
+    assert view |> element("#app-version") |> render() =~ "v#{version}"
+  end
+
+  test "renders the dashboard", %{conn: conn, account: account, transaction: transaction} do
+    {:ok, view, html} = live(conn, ~p"/dashboard")
+
+    assert html =~ "Übersicht"
+    assert html =~ "Gesamtvermögen"
+    assert html =~ "Letzte Buchungen"
+    assert has_element?(view, "#dashboard-account-#{account.id}")
+    assert has_element?(view, "#dashboard-transaction-#{transaction.id}")
+    assert html =~ "DKB Giro"
+    assert html =~ "REWE"
+  end
+
+  test "shows the merchant icon for each recent booking", %{conn: conn, transaction: transaction} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    # No stored logo yet, so the merchant monogram is shown.
+    assert has_element?(view, "#dashboard-transaction-#{transaction.id} .merchant-avatar", "RE")
+  end
+
+  test "shows the stored bank logo on the account tile", %{
+    conn: conn,
+    scope: scope,
+    account: account
+  } do
+    {:ok, _} = Accounts.update_account(account, %{"bank" => "Deutsche Kreditbank (DKB)"})
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    tile = "#dashboard-account-#{account.id}"
+
+    # Without a stored logo the bank's initial is shown.
+    assert has_element?(view, "#{tile} .merchant-avatar", "D")
+
+    {:ok, _} =
+      Finance.Merchants.store_upload(
+        scope,
+        "bank:deutsche kreditbank (dkb)",
+        Finance.Merchants.IconSourceStub.png(),
+        "image/png"
+      )
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#{tile} img[src^='/merchants/bank%3Adeutsche']")
+    refute has_element?(view, "#{tile} .merchant-avatar")
+  end
+
+  test "renders the sidebar navigation grouped by intent", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    sidebar = "#app-sidebar"
+
+    for {label, path} <- [
+          {"Übersicht", "/dashboard"},
+          {"Transaktionen", "/transactions"},
+          {"Konten", "/accounts"},
+          {"Kontoauszüge", "/statements"},
+          {"Liquidität", "/liquiditaet"},
+          {"Auswertungen", "/reports"},
+          {"Einstellungen", "/einstellungen"}
+        ] do
+      assert has_element?(view, "#{sidebar} a[href='#{path}']", label)
+    end
+
+    # The current page is marked for assistive technology.
+    assert has_element?(view, "#{sidebar} a[aria-current='page'][href='/dashboard']")
+    assert has_element?(view, "#{sidebar} a[href='/users/log-out'][data-method='delete']")
+    # The mobile menu offers the same entries.
+    assert has_element?(view, "#app-mobile-sidebar a[href='/transactions']")
+  end
+
+  test "renders empty states for a new user", %{conn: _conn} do
+    user = Finance.AccountsFixtures.user_fixture()
+    conn = log_in_user(Phoenix.ConnTest.build_conn(), user)
+
+    {:ok, _view, html} = live(conn, ~p"/dashboard")
+
+    assert html =~ "Noch keine Konten angelegt"
+    assert html =~ "Noch keine Depots angelegt"
+    assert html =~ "Noch keine Buchungen"
+  end
+
+  test "shows the wealth, the month so far and the forecast", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#dashboard-wealth", "Gesamtvermögen")
+    assert has_element?(view, "#dashboard-liquidity-chart svg path")
+    assert has_element?(view, "#dashboard-month")
+    assert has_element?(view, "#dashboard-liquidity", "Tiefster Stand")
+    assert has_element?(view, "#dashboard-upcoming")
+  end
+
+  test "warns when the coming weeks drop below the reserve", %{conn: conn, scope: scope} do
+    today = Date.utc_today()
+
+    for months_back <- 3..1//-1 do
+      transaction_fixture(scope, %{
+        booking_date: Date.shift(today, month: -months_back),
+        payee: "Vermieter",
+        amount: "-2000.00",
+        purpose: "Miete #{months_back}"
+      })
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#dashboard-alerts")
+    html = view |> element("#dashboard-alerts") |> render()
+    assert html =~ "Liquidität fällt"
+    assert html =~ "Reserve"
+  end
+
+  test "shows when the banks were fetched last", %{conn: conn, scope: scope} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    # Without any fetch there is nothing to tell.
+    refute has_element?(view, "#dashboard-last-sync")
+
+    scope
+    |> Finance.BankingFixtures.bank_connection_fixture()
+    |> Ecto.Changeset.change(
+      last_synced_at: DateTime.add(DateTime.utc_now(:second), -12, :minute)
+    )
+    |> Finance.Repo.update!()
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#dashboard-last-sync[href='/accounts']", "vor 12 Min.")
+  end
+end

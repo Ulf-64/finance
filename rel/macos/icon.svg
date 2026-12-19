@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS squircle background -->
+  <rect x="64" y="64" width="896" height="896" rx="205" fill="url(#bg)"/>
+
+  <!-- ML graph trending up: edges + nodes, white on the gradient -->
+  <g fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+    <!-- main rising path A-B-C-D -->
+    <polyline points="250,730 430,600 600,470 790,300"/>
+    <!-- network branches -->
+    <line x1="430" y1="600" x2="610" y2="710"/>
+    <line x1="600" y1="470" x2="610" y2="710"/>
+  </g>
+
+  <!-- arrowhead at the top-right end (direction of growth) -->
+  <path d="M790,300 L702,318 L772,388 Z" fill="#ffffff"/>
+
+  <!-- nodes -->
+  <g fill="#ffffff">
+    <circle cx="250" cy="730" r="34"/>
+    <circle cx="430" cy="600" r="34"/>
+    <circle cx="600" cy="470" r="34"/>
+    <circle cx="610" cy="710" r="30"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-label="Finance">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3a3c"/>
+      <stop offset="1" stop-color="#1c1c1e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- Ring chart in the app's category colours; segments start at 12 o'clock.
+       Circumference 2π·18 ≈ 113.1, each segment shortened by a 4-unit gap. -->
+  <g fill="none" stroke-width="9" transform="rotate(-90 32 32)">
+    <circle cx="32" cy="32" r="18" stroke="#0a84ff" stroke-dasharray="52.6 113.1" stroke-dashoffset="-2"/>
+    <circle cx="32" cy="32" r="18" stroke="#30d158" stroke-dasharray="29.9 113.1" stroke-dashoffset="-58.6"/>
+    <circle cx="32" cy="32" r="18" stroke="#ff9f0a" stroke-dasharray="18.6 113.1" stroke-dashoffset="-92.5"/>
+  </g>
+</svg>

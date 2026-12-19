@@ -1,0 +1,62 @@
+defmodule Finance.BankingTest do
+  use Finance.DataCase, async: false
+
+  alias Finance.Banking
+
+  @aspsp %{"name" => "DKB", "country" => "DE"}
+  @redirect "https://app.test/banking/callback"
+
+  test "start_auth stores a pending connection and returns the redirect URL", %{scope: scope} do
+    assert {:ok, %{connection: connection, url: url}} =
+             Banking.start_auth(scope, @aspsp, @redirect)
+
+    assert connection.status == "pending"
+    assert connection.provider == "stub"
+    assert connection.aspsp_name == "DKB"
+    assert url =~ "state="
+
+    assert [listed] = Banking.list_connections(scope)
+    assert listed.id == connection.id
+  end
+
+  test "complete_auth activates the connection and creates the approved accounts", %{scope: scope} do
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+
+    assert {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+
+    assert completed.status == "active"
+    assert completed.provider_session_id == "stub-session"
+    assert completed.state == nil
+    assert [account] = completed.accounts
+    assert account.external_id == "stub-account-1"
+    assert account.iban == "DE89370400440532013000"
+    assert account.bank == "DKB"
+    assert account.currency == "EUR"
+  end
+
+  test "complete_auth rejects an unknown state", %{scope: scope} do
+    assert {:error, :unknown_state} = Banking.complete_auth(scope, "does-not-exist", "code-1")
+  end
+
+  test "refuses PSD2 authorization while PSD2 is disabled", %{scope: scope} do
+    previous = Application.get_env(:finance, :psd2_enabled)
+    Application.put_env(:finance, :psd2_enabled, false)
+    on_exit(fn -> Application.put_env(:finance, :psd2_enabled, previous) end)
+
+    assert {:error, :psd2_disabled} = Banking.start_auth(scope, @aspsp, @redirect)
+    assert {:error, :psd2_disabled} = Banking.list_aspsps("DE")
+    assert Banking.list_connections(scope) == []
+  end
+
+  test "disconnect revokes the connection but keeps local financial history", %{scope: scope} do
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+    {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+    [account] = completed.accounts
+
+    assert {:ok, revoked} = Banking.disconnect(scope, completed)
+    assert revoked.status == "revoked"
+    assert revoked.provider_session_id == nil
+
+    assert %Finance.Account{} = Repo.get(Finance.Account, account.id)
+  end
+end

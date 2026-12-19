@@ -1,0 +1,41 @@
+# Build artifacts — re-created inside the image
+_build
+deps
+# Local dev state
+.elixir_ls
+.lexical
+*.dump
+erl_crash.dump
+
+# VCS
+.git
+.gitignore
+.github
+
+# Secrets / local env (never bake into images)
+.env
+.envrc
+
+# Tests and test infrastructure aren't needed in a prod image
+test
+apps/*/test
+.formatter.exs
+
+# Frontend node_modules if anyone ever adds them
+node_modules
+apps/*/assets/node_modules
+
+# Already-digested static output — rebuilt by assets.deploy
+apps/finance_web/priv/static/assets
+apps/finance_web/priv/static/cache_manifest.json
+
+# Editor / OS noise
+.DS_Store
+.vscode
+.idea
+
+# The Dockerfile itself doesn't need to be in the build context twice
+Dockerfile
+.dockerignore
+README.md
+Makefile

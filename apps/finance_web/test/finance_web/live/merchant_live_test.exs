@@ -1,0 +1,158 @@
+defmodule FinanceWeb.MerchantLiveTest do
+  use FinanceWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  setup :register_and_log_in_user
+
+  alias Finance.Merchants
+  alias Finance.Merchants.Catalog
+  alias Finance.Merchants.IconSourceStub
+
+  @png IconSourceStub.png()
+
+  defp booking(scope, payee, purpose) do
+    {:ok, tx} =
+      Finance.Transactions.create_transaction(scope, %{
+        booking_date: ~D[2026-05-10],
+        payee: payee,
+        payer: "ISSUER",
+        purpose: purpose,
+        amount: "-12.34",
+        status: "Gebucht"
+      })
+
+    tx
+  end
+
+  describe "index" do
+    test "lists merchants derived from bookings, most frequent first", %{
+      conn: conn,
+      scope: scope
+    } do
+      booking(scope, "EDEKA.KELS.0432/MUELHEIM", "Einkauf 1")
+      booking(scope, "EDK.LMM.PASCHMANN/MUELHEIM.RUHR", "Einkauf 2")
+      booking(scope, "ALDI.SUED/Muelheim.an.d", "Einkauf 3")
+
+      {:ok, view, html} = live(conn, ~p"/merchants")
+
+      # Both Edeka spellings collapse into one entry with two bookings.
+      assert has_element?(view, "#merchant-EDEKA")
+      assert has_element?(view, "#merchant-ALDI")
+      assert render(element(view, "#merchant-EDEKA")) =~ "2 Buchungen"
+      assert render(element(view, "#merchant-ALDI")) =~ "1 Buchung"
+
+      # Edeka is in the catalogue but not fetched yet.
+      assert html =~ "im Katalog, noch nicht geladen"
+    end
+
+    test "shows an empty state without bookings", %{conn: conn} do
+      {:ok, _view, html} = live(conn, ~p"/merchants")
+      assert html =~ "Noch keine Buchungen"
+    end
+  end
+
+  describe "Logos laden" do
+    test "prefills the catalogue and reports what was blocked", %{conn: conn, scope: scope} do
+      booking(scope, "EDEKA.KELS.0432/MUELHEIM", "Einkauf")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+
+      html = view |> element("#fetch-catalog-button") |> render_click()
+
+      # The stub blocks the REWE host, standing in for bot protection.
+      assert html =~ "Nicht abrufbar: REWE"
+      assert render(element(view, "#merchant-EDEKA")) =~ "aus dem Katalog geladen"
+      assert map_size(Merchants.list(scope)) == length(Catalog.keys()) - 1
+    end
+
+    test "leaves an uploaded logo alone", %{conn: conn, scope: scope} do
+      booking(scope, "EDEKA.KELS.0432/MUELHEIM", "Einkauf")
+      svg = ~s|<svg xmlns="http://www.w3.org/2000/svg"></svg>|
+      {:ok, _} = Merchants.store_upload(scope, "EDEKA", svg, "image/svg+xml")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#fetch-catalog-button") |> render_click()
+
+      assert Merchants.fetch_data(scope, "EDEKA").source == "upload"
+      assert render(element(view, "#merchant-EDEKA")) =~ "eigener Upload"
+    end
+  end
+
+  describe "upload" do
+    test "stores a logo and shows it instead of the monogram", %{conn: conn, scope: scope} do
+      booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+
+      # Monogram until a logo exists.
+      assert render(element(view, "#merchant-MALZERS")) =~ "--merchant-hue"
+
+      view |> element("#merchant-MALZERS button", "Logo hochladen") |> render_click()
+      assert has_element?(view, "#upload-form")
+
+      logo =
+        file_input(view, "#upload-form", :logo, [
+          %{name: "malzers.png", content: @png, type: "image/png"}
+        ])
+
+      assert render_upload(logo, "malzers.png") =~ "malzers.png"
+
+      html = view |> element("#upload-form") |> render_submit()
+
+      assert html =~ "Logo für „MALZERS“ gespeichert"
+      assert Merchants.fetch_data(scope, "MALZERS").source == "upload"
+      # Now an <img>, no longer a coloured monogram.
+      assert render(element(view, "#merchant-MALZERS")) =~ "/merchants/MALZERS/icon"
+    end
+
+    test "refuses a file whose bytes aren't an image", %{conn: conn, scope: scope} do
+      booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#merchant-MALZERS button", "Logo hochladen") |> render_click()
+
+      logo =
+        file_input(view, "#upload-form", :logo, [
+          %{name: "fake.png", content: "<!DOCTYPE html><html></html>", type: "image/png"}
+        ])
+
+      render_upload(logo, "fake.png")
+      html = view |> element("#upload-form") |> render_submit()
+
+      assert html =~ "Die Datei ist kein Bild"
+      assert Merchants.fetch_data(scope, "MALZERS") == nil
+    end
+  end
+
+  describe "delete" do
+    test "brings the monogram back", %{conn: conn, scope: scope} do
+      booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")
+      {:ok, _} = Merchants.store_upload(scope, "MALZERS", @png, "image/png")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      html = view |> element("#merchant-MALZERS button", "Entfernen") |> render_click()
+
+      assert html =~ "es gilt wieder das Monogramm"
+      assert Merchants.fetch_data(scope, "MALZERS") == nil
+      assert render(element(view, "#merchant-MALZERS")) =~ "--merchant-hue"
+    end
+  end
+
+  describe "the transaction list uses the stored logo" do
+    test "shows an img for a merchant with a logo, a monogram otherwise", %{
+      conn: conn,
+      scope: scope
+    } do
+      booking(scope, "EDEKA.KELS.0432/MUELHEIM", "Einkauf")
+      booking(scope, "ALDI.SUED/Muelheim.an.d", "Einkauf")
+      {:ok, _} = Merchants.store_upload(scope, "EDEKA", @png, "image/png")
+
+      {:ok, _view, html} = live(conn, ~p"/transactions?all=1")
+
+      assert html =~ "/merchants/EDEKA/icon"
+      # Aldi has no logo, so it keeps its coloured tile.
+      assert html =~ "--merchant-hue: #{FinanceWeb.MerchantIcon.hue("ALDI")}"
+    end
+  end
+end

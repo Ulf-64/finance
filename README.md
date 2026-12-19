@@ -1,0 +1,291 @@
+# Finance
+
+[![pipeline](https://gitlab.com/elixir7442752/finance/badges/main/pipeline.svg)](https://gitlab.com/elixir7442752/finance/-/pipelines)
+[![release](https://gitlab.com/elixir7442752/finance/-/badges/release.svg)](https://gitlab.com/elixir7442752/finance/-/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Self-hosted personal finance for German bank accounts, built with Elixir and
+Phoenix LiveView. It talks to banks directly through its own FinTS/HBCI client,
+no aggregator in between, and keeps everything in a single SQLite file.
+
+**Documentation:** [finance-showcase-85834a.gitlab.io](https://finance-showcase-85834a.gitlab.io/de/) ·
+**Deutsch:** [README.de.md](README.de.md)
+
+> Finance handles real bank access and real money. It comes without any
+> warranty (see [LICENSE](LICENSE)); test transfers with small amounts first.
+
+## Features
+
+- **Banking:** native FinTS/HBCI client (PIN/TAN with decoupled app approval,
+  Verification of Payee) for balances, transactions, SEPA transfers and PDF
+  statements; comdirect and Trade Republic depots; optional PSD2 via
+  Enable Banking.
+- **Imports:** CSV, QIF, OFX/QFX, MT940, camt and MoneyMoney databases.
+- **Organising:** categories, rules in a MoneyMoney-style syntax
+  (AND/OR/NOT, wildcards, regex), splits, notes, duplicate detection.
+- **Insights:** dashboard and reports, cash flow, budgets, savings goals,
+  liquidity forecast, detection of subscriptions, contracts and unusual
+  bookings, capital income for the tax return.
+- **Payments:** transfers, standing orders, templates, direct debit mandates.
+- **Privacy:** runs on your own machine or server, optional SQLCipher
+  encryption, automatic session lock, nightly backups.
+- **Runs as** a Docker container (linux/amd64) or a self-contained macOS app.
+
+The app's user interface is in German.
+
+## Quick start
+
+### Development
+
+Requirements: Elixir 1.19 / Erlang 28 (see `.tool-versions`).
+
+```bash
+mix setup                                 # deps, database, assets
+mix run --no-start scripts/demo_data.exs  # optional: demo user with sample data
+mix phx.server                            # http://localhost:4000
+```
+
+Register a user at `/users/register`. The demo script prints its login.
+
+### Docker
+
+```bash
+docker build --platform linux/amd64 -t finance .
+cp docker-compose.example.yml docker-compose.yml   # adjust PHX_HOST etc.
+echo "SECRET_KEY_BASE=$(mix phx.gen.secret)" > .env
+docker compose up -d
+```
+
+The SQLite database lives in `./data` (mounted to `/app/data`); migrations run
+on every start. Released images are published as
+`registry.gitlab.com/elixir7442752/finance:<version>`. All environment
+variables are listed at the end of the [Dockerfile](Dockerfile).
+
+## FinTS product ID
+
+Banks only accept FinTS/HBCI access from registered software. This project
+does **not** ship a product ID: an ID belongs to whoever registered it and must
+not be passed on. To use the FinTS client, register your own product.
+
+1. Register with the Deutsche Kreditwirtschaft (free of charge):
+   [fints.org → Produktregistrierung](https://www.fints.org/de/hersteller/produktregistrierung).
+   You provide a product name, version and manufacturer.
+2. Set the ID as `FINTS_PRODUCT_ID`, never in Git:
+   - server/Docker: in the `.env` next to `docker-compose.yml`
+   - macOS app: in `~/Library/Application Support/finance/fints.env`
+     (see [FinTS in the bundle](#fints-in-the-bundle))
+   - development: in a local `.env` in the project directory
+
+Without an ID the bank rejects the dialog with code 9078 ("FinTS-Produkt ist
+nicht registriert"). Recorded bank dialogs for test fixtures go through
+`apps/fints/scripts/fints_anonymize_logs.py`, which also masks the ID in the
+HKVVB segment.
+
+## Project structure
+
+| App | Contents |
+| --- | --- |
+| [`apps/fints`](apps/fints) | Standalone FinTS 3.0 client library (MIT), usable outside this project |
+| `apps/finance` | Domain logic: accounts, transactions, rules, sync, reports, depots |
+| `apps/finance_web` | Phoenix LiveView interface, MCP endpoint |
+
+Further reading in [`docs/`](docs) (German): banking and imports
+([banking.md](docs/banking.md)), step-by-step bank access setup
+([bankzugaenge-konfiguration.md](docs/bankzugaenge-konfiguration.md)),
+SQLCipher ([sqlcipher.md](docs/sqlcipher.md)), the MoneyMoney schema
+([moneymoney-schema-kompatibilitaet.md](docs/moneymoney-schema-kompatibilitaet.md))
+and the FinTS architecture ([fints_architektur.md](docs/fints_architektur.md)).
+
+## Database
+
+The app runs on SQLite (one file, no database server). Development and test
+create `finance_dev.db` / `finance_test.db` in the project root; production
+reads `DATABASE_PATH` and expects a mounted volume there.
+
+```bash
+mix ecto.setup                      # create + migrate
+mix ecto.reset                      # drop + create + migrate + seed
+```
+
+Encryption with SQLCipher (opt-in via `DATABASE_KEY_FILE`), including the
+conversion of an existing file: [docs/sqlcipher.md](docs/sqlcipher.md).
+
+## Session lock
+
+Signed-in sessions lock automatically:
+
+- after 15 minutes without activity (`SESSION_LOCK_TIMEOUT_MINUTES`; per user
+  under Einstellungen → Sicherheit),
+- after 30 seconds in a hidden or unfocused window. That covers minimised
+  windows, the screen saver and the system lock, as far as the browser reports
+  them. This lock can be switched off per user as well.
+
+Locked sessions are redirected to `/users/locked` and show no application data
+there. Unlocking takes the user's password; only then does the app return to
+the page that was open. The lock lives in the session, so it survives a reload.
+Opening a URL of a locked session directly lands on the lock page too.
+
+Closing the last tab or the app window ends the session: the next new tab or
+window asks for the password again. A reload stays signed in. The macOS app
+locks when its window is closed, even though the server keeps running.
+
+## macOS app
+
+```bash
+# just the bundle: the fastest way to look at a change
+make osx_app
+open _build/prod/Finance.app
+
+# local test bundle using the repository's database
+make osx_app_dev
+
+# DMG for installing or passing on
+make dmg_app
+```
+
+`make osx_app` builds `_build/prod/Finance.app` (Phoenix and SQLite in one
+node, ERTS embedded). `make dmg_app` packs the same bundle into
+`_build/prod/finance-<version>.dmg`: mount it, drag it to `/Applications`,
+start it. Requires the Xcode Command Line Tools (`swiftc`), because the app
+host is compiled natively. The DMG is built for Apple Silicon and is not
+signed, so macOS asks for confirmation on first launch (right-click → Open).
+
+`make osx_app_dev` builds the same bundle, but the launcher uses
+`finance_dev.db` from the repository instead of the database under
+`~/Library/Application Support/finance/`. Stop `mix phx.server` first: two
+writing instances on the same SQLite file are not a good idea. A later
+`make osx_app` removes the dev marker again.
+
+The bundle is a small native program with a Dock icon and a menu bar item. It
+shows its own window with a WKWebView (no browser tab), starts the server as a
+child process and stops it on quit.
+
+### FinTS in the bundle
+
+The FinTS client runs inside the Elixir app. The product ID (see
+[FinTS product ID](#fints-product-id)) is not baked into the bundle; store it
+once in the app's state directory:
+
+```bash
+mkdir -p "$HOME/Library/Application Support/finance"
+echo 'FINTS_PRODUCT_ID=<your registered ID>' \
+  > "$HOME/Library/Application Support/finance/fints.env"
+chmod 600 "$HOME/Library/Application Support/finance/fints.env"
+```
+
+- Quit with ⌘Q, Dock → Quit or the menu bar item → Quit; this stops the
+  server too. Closing the window does not quit the app; clicking the Dock icon
+  opens it again.
+- If the app is killed (Activity Monitor, crash), a watchdog in the launcher
+  stops the server within seconds. Should a start still find an orphaned
+  Finance server on the port, it stops it and starts normally.
+- The server runs without Erlang distribution, so no `epmd` is left behind.
+- Database, secret and scratch directory live in
+  `~/Library/Application Support/finance/`.
+- Migrations run on every start; the interface opens in its own window at
+  `http://localhost:4100` and listens on `127.0.0.1` only (`FINANCE_BIND_IP`).
+- Log: `~/Library/Logs/finance.log`.
+- If port 4100 is taken, the app says so and quits. It deliberately does not
+  start a second server on another port: another port would be another cookie
+  domain and thus a new login. Port 4000 stays free for `mix phx.server`.
+  Another port only when started from a terminal:
+  `FINANCE_PORT=4101 ./Finance.app/Contents/MacOS/Finance`.
+
+### When the start fails
+
+**"Finance läuft bereits"**: another copy is still running, usually the
+installed `/Applications/Finance.app` while the new version was started from
+the mounted DMG. Both want port 4100. Quit and start again:
+
+```bash
+osascript -e 'quit app "Finance"'
+hdiutil detach /Volumes/Finance-<version>
+open _build/prod/Finance.app          # or mount the fresh DMG
+```
+
+**"Port 4100 ist belegt: … (PID)"**: the process is not a Finance instance,
+usually `mix phx.server` or another web server. Stop the reported PID:
+
+```bash
+kill <PID>        # check with: lsof -nP -iTCP:4100 -sTCP:LISTEN
+```
+
+**The DMG is old although it was just built**: `make osx_app` only produces
+`_build/prod/Finance.app`, no DMG. A new image only comes from
+`make dmg_app && open _build/prod/finance-<version>.dmg`.
+
+Replacing `/Applications/Finance.app` keeps database and secret
+(`~/Library/Application Support/finance/`); pending migrations run on the next
+start.
+
+### Dock icon
+
+The bundle ships `rel/macos/finance_ml.icns` (source: `rel/macos/icon.svg`).
+To rebuild it after changing the motif:
+
+    rsvg-convert ... rel/macos/icon.svg  # one file per size into icon.iconset/
+    iconutil -c icns rel/macos/icon.iconset -o rel/macos/finance_ml.icns
+
+If the Dock still shows the old or a generic icon after a rebuild, that is the
+macOS icon cache: copy a fresh .app to /Applications, `killall Dock` if needed.
+
+## Deployment
+
+The Docker image is built on the development machine and shipped to the
+server over SSH; the server never builds:
+
+```bash
+make docker_image    # build the linux/amd64 image finance:latest
+make docker_deploy   # build, transfer via ssh, restart the container
+```
+
+`docker_deploy` transfers the image with `docker save | ssh … docker load`,
+restarts the container with `docker compose up -d finance` in `/opt/finance`
+and removes the old image. Set the server as `DOCKER_HOST_SSH=root@<host>` in
+`.env`, or once with `make docker_deploy DOCKER_HOST_SSH=root@<host>`.
+
+On the server in `/opt/finance`:
+
+| File / directory | Contents |
+| --- | --- |
+| `docker-compose.yml` | service `finance` (see [docker-compose.example.yml](docker-compose.example.yml)) |
+| `.env` | secrets (`SECRET_KEY_BASE`, `FINTS_PRODUCT_ID`, `TELEGRAM_BOT_TOKEN`, …), mode 600 |
+| `data/finance.db` | SQLite database, mounted to `/app/data`, owned by uid 1000 |
+
+Database backup: `docker compose stop finance`, copy `data/finance.db`,
+`docker compose start finance`. The app also writes nightly backups to
+`DATABASE_BACKUP_PATH`.
+
+Building the image on Apple Silicon:
+
+- The image is built under amd64 emulation. Without `ERL_FLAGS="+JMsingle true"`
+  the BEAM JIT crashes there, so the build stage sets the flag.
+- CSS and JS are built in a separate, native `assets` stage. Under emulation
+  the Tailwind scanner misses most classes without reporting an error.
+
+### Releases
+
+```bash
+# once: personal access token with read_registry and write_registry
+docker login registry.gitlab.com
+
+# bump the version in mix.exs, commit, push main, then:
+make gitlab_release
+```
+
+`gitlab_release` builds the image and the DMG, pushes the image as
+`registry.gitlab.com/elixir7442752/finance:<version>`, tags `v<version>` and
+creates the GitLab release with the DMG (in the package registry) and the
+changes since the last tag. It stops if the working tree is not clean, `main`
+differs from the remote or the tag exists. It does not deploy.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); for the
+FinTS library also [apps/fints/CONTRIBUTING.md](apps/fints/CONTRIBUTING.md).
+Please report security issues as described in [SECURITY.md](SECURITY.md), not
+in public issues.
+
+## License
+
+[MIT](LICENSE)

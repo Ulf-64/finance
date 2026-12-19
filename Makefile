@@ -196,7 +196,7 @@ gitlab_release:
 		echo "macOS app: finance-$(VERSION).dmg (Apple Silicon, not signed)."; echo; \
 		if [ -n "$$prev" ]; then \
 			echo "Changes since $$prev:"; echo; \
-			git log --first-parent --format='- %s' "$$prev..HEAD"; \
+			git log --no-merges --invert-grep --grep='^Release [0-9]' --format='- %s' "$$prev..HEAD"; \
 		else \
 			echo "First release."; \
 		fi; \

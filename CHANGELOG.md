@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.0
+
+- Demo mode: `docker run -e DEMO_MODE=true …` starts the app with fresh
+  sample data and the demo login on the log-in page. Bank connections,
+  payments, uploads, MCP, notifications and outside downloads are switched
+  off.
+- The demo data moved from `scripts/demo_data.exs` into `Finance.Demo`; the
+  script keeps its options.
+
 ## 0.2.1
 
 - The app shows its correct version (0.2.0 still displayed 0.1.0).

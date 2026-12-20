@@ -26,12 +26,19 @@ defmodule Finance.Application do
         ensure_classification_agent()
         ensure_contract_agent()
         ensure_notification_agent()
+        seed_demo()
 
         ok
 
       other ->
         other
     end
+  end
+
+  # In demo mode every start begins with fresh demo data (dates relative to
+  # today). Runs before the endpoint starts, so the login works right away.
+  defp seed_demo do
+    if Finance.Demo.enabled?(), do: Finance.Demo.seed!(reset: true)
   end
 
   # Mirrors all log output into the configured file so it can be read on the

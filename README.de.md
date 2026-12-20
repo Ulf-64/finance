@@ -60,6 +60,18 @@ Alle Bilder zeigen die Demo-Daten aus `scripts/demo_data.exs`.
 
 ## Schnellstart
 
+### Demo ausprobieren
+
+```bash
+docker run --rm -p 4000:4000 -e DEMO_MODE=true registry.gitlab.com/elixir7442752/finance:0.3.0
+```
+
+Dann http://localhost:4000 öffnen – die Anmeldeseite enthält die
+Demo-Zugangsdaten schon. Jeder Start beginnt mit frischen Beispieldaten. Der
+Demo-Modus schaltet alles ab, was nach außen geht oder den Zugang verändert:
+Bankanbindung, Zahlungen, Uploads, MCP, Benachrichtigungen, Kurs- und
+Logo-Downloads, Registrierung sowie Konto- und Sicherheitseinstellungen.
+
 ### Entwicklung
 
 Voraussetzung: Elixir 1.19 / Erlang 28 (siehe `.tool-versions`).

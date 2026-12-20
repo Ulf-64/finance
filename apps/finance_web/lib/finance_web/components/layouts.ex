@@ -98,6 +98,7 @@ defmodule FinanceWeb.Layouts do
           <%!-- Re-authentication shows this page to a signed-in user: no sign-up there. --%>
           <nav :if={!@current_scope} class="flex items-center gap-1 text-[13px] font-medium">
             <.link
+              :if={!Finance.Demo.enabled?()}
               navigate={~p"/users/register"}
               class="rounded-full px-3.5 py-1.5 text-strong transition hover:bg-[var(--bg-soft)]"
             >
@@ -121,6 +122,17 @@ defmodule FinanceWeb.Layouts do
           "mx-auto space-y-4 print:max-w-none",
           if(@wide, do: "max-w-7xl", else: "max-w-2xl")
         ]}>
+          <div
+            :if={Finance.Demo.enabled?()}
+            id="demo-banner"
+            class="flex items-start gap-2.5 rounded-xl bg-[var(--accent-soft)] px-4 py-2.5 text-[13px] text-strong print:hidden"
+          >
+            <.icon name="hero-beaker-mini" class="mt-0.5 size-4 shrink-0 text-[var(--accent)]" />
+            <p>
+              <span class="font-semibold">Demo mit Beispieldaten.</span>
+              Alles wird beim nächsten Neustart zurückgesetzt. Bitte keine echten Bank- oder Zugangsdaten eingeben.
+            </p>
+          </div>
           {render_slot(@inner_block)}
         </div>
       </main>

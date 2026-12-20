@@ -10,17 +10,31 @@ defmodule FinanceWeb.UserLive.Login do
           <.header>
             <p>Anmelden</p>
             <:subtitle>
-              <%= if @current_scope do %>
-                Du musst dich erneut anmelden, um sicherheitsrelevante Aktionen durchzuführen.
-              <% else %>
-                Noch kein Konto? <.link
-                  navigate={~p"/users/register"}
-                  class="font-semibold text-brand hover:underline"
-                  phx-no-format
-                >Registrieren</.link>.
+              <%= cond do %>
+                <% @current_scope -> %>
+                  Du musst dich erneut anmelden, um sicherheitsrelevante Aktionen durchzuführen.
+                <% @demo_mode? -> %>
+                  Die Zugangsdaten der Demo sind schon eingetragen.
+                <% true -> %>
+                  Noch kein Konto? <.link
+                    navigate={~p"/users/register"}
+                    class="font-semibold text-brand hover:underline"
+                    phx-no-format
+                  >Registrieren</.link>.
               <% end %>
             </:subtitle>
           </.header>
+        </div>
+
+        <div
+          :if={@demo_mode? && !@current_scope}
+          id="demo-login"
+          class="rounded-xl bg-[var(--accent-soft)] px-4 py-3 text-[13px] text-strong"
+        >
+          <p class="font-semibold">Demo-Zugang</p>
+          <p class="mt-1 font-mono text-[12px]">
+            {Finance.Demo.default_email()}<br />{Finance.Demo.default_password()}
+          </p>
         </div>
 
         <.form
@@ -42,6 +56,7 @@ defmodule FinanceWeb.UserLive.Login do
           />
           <.input
             field={@form[:password]}
+            value={if(@demo_mode? && !@current_scope, do: Finance.Demo.default_password())}
             type="password"
             label="Passwort"
             autocomplete="current-password"
@@ -67,7 +82,8 @@ defmodule FinanceWeb.UserLive.Login do
   def mount(_params, _session, socket) do
     email =
       Phoenix.Flash.get(socket.assigns.flash, :email) ||
-        get_in(socket.assigns, [:current_scope, Access.key(:user), Access.key(:email)])
+        get_in(socket.assigns, [:current_scope, Access.key(:user), Access.key(:email)]) ||
+        if(socket.assigns.demo_mode?, do: Finance.Demo.default_email())
 
     form = to_form(%{"email" => email}, as: "user")
 

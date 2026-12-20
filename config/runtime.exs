@@ -14,6 +14,19 @@ if bankinfo = System.get_env("FINTS_BANKINFO") do
   config :finance, :fints_bankinfo, bankinfo
 end
 
+# Demo mode (DEMO_MODE=true): seeds the demo user on every start, shows its
+# login on the log-in page and switches off everything that reaches outside
+# (bank connections, payments, MCP, notifications, uploads, quote and logo
+# downloads). See Finance.Demo.
+demo_mode? = System.get_env("DEMO_MODE") in ["true", "1"]
+
+if demo_mode? do
+  config :finance, :demo_mode, true
+  config :finance, :price_source, Finance.Demo.Offline
+  config :finance, :icon_source, Finance.Demo.Offline
+  config :finance, :notifiers, []
+end
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration
@@ -83,8 +96,10 @@ if config_env() == :prod do
   # want to use a different value for prod and you most likely don't want
   # to check this value into version control, so we use an environment
   # variable instead.
+  # A throwaway demo needs no stable secret: sessions just end on restart.
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||
+      (demo_mode? && Base.encode64(:crypto.strong_rand_bytes(48))) ||
       raise """
       environment variable SECRET_KEY_BASE is missing.
       You can generate one by calling: mix phx.gen.secret

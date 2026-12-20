@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.1
+
+- `make docker_image` builds with the default docker builder again, so the
+  image for `make docker_deploy` is loaded locally (0.3.0 built it in the
+  multi-arch builder and never loaded it).
+
 ## 0.3.0
 
 - Demo mode: `docker run -e DEMO_MODE=true …` starts the app with fresh

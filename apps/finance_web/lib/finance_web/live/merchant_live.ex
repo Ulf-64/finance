@@ -149,6 +149,7 @@ defmodule FinanceWeb.MerchantLive do
         <:subtitle>Logos für die Kacheln in der Buchungsliste</:subtitle>
         <:actions>
           <button
+            :if={!@demo_mode?}
             type="button"
             id="fetch-catalog-button"
             phx-click="fetch_catalog"
@@ -229,7 +230,7 @@ defmodule FinanceWeb.MerchantLive do
 
             <%!-- Upload panel, inline under the merchant it belongs to. --%>
             <form
-              :if={@selected == m.key}
+              :if={@selected == m.key && !@demo_mode?}
               id="upload-form"
               phx-change="validate_upload"
               phx-submit="save_upload"

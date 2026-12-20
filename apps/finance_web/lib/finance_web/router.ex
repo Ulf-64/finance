@@ -12,6 +12,7 @@ defmodule FinanceWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :fetch_current_scope_for_user
+    plug FinanceWeb.DemoGuard
   end
 
   pipeline :api do
@@ -19,6 +20,7 @@ defmodule FinanceWeb.Router do
   end
 
   pipeline :mcp do
+    plug FinanceWeb.DemoGuard
     plug FinanceWeb.MCPAuth
   end
 

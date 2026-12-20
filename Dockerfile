@@ -167,6 +167,8 @@ EXPOSE 4000
 #   SESSION_LOCK_TIMEOUT_MINUTES=<minutes>     default inactivity lock, 15
 #   LOG_FILE=<path on the volume>              defaults to <db dir>/logs/finance.log
 #   GITLAB_TOKEN + GITLAB_PROJECT_ID           enable ErrorHealer (GitLab diagnosis issues)
+#   DEMO_MODE=true                             demo with sample data, no outside access;
+#                                              SECRET_KEY_BASE becomes optional
 #
 # Migrations run on every start, before the server boots, on a temporary copy.
 

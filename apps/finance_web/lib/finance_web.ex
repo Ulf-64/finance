@@ -53,6 +53,9 @@ defmodule FinanceWeb do
     quote do
       use Phoenix.LiveView
 
+      # Closes blocked pages in demo mode and assigns `@demo_mode?`.
+      on_mount FinanceWeb.DemoGuard
+
       unquote(html_helpers())
     end
   end

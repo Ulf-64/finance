@@ -39,7 +39,7 @@ Merge Requests bitte auf GitLab anlegen.
 - **Datenschutz:** läuft auf dem eigenen Rechner oder Server, optionale
   Verschlüsselung mit SQLCipher, automatische Sitzungssperre, nächtliche
   Backups.
-- **Läuft als** Docker-Container (linux/amd64) oder eigenständige macOS-App.
+- **Läuft als** Docker-Container (linux/amd64 und linux/arm64) oder eigenständige macOS-App.
 
 ## Bilder
 

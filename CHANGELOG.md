@@ -11,6 +11,8 @@ release is tagged `v<version>`.
   off.
 - The demo data moved from `scripts/demo_data.exs` into `Finance.Demo`; the
   script keeps its options.
+- The Docker image is multi-arch (linux/amd64 and linux/arm64), so it also
+  runs on Apple Silicon Macs and Raspberry Pi.
 
 ## 0.2.1
 

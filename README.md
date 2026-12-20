@@ -35,7 +35,7 @@ issues and merge requests on GitLab.
 - **Payments:** transfers, standing orders, templates, direct debit mandates.
 - **Privacy:** runs on your own machine or server, optional SQLCipher
   encryption, automatic session lock, nightly backups.
-- **Runs as** a Docker container (linux/amd64) or a self-contained macOS app.
+- **Runs as** a Docker container (linux/amd64 and linux/arm64) or a self-contained macOS app.
 
 The app's user interface is in German.
 

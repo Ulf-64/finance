@@ -23,6 +23,11 @@ DOCKER_DEPLOY_DIR = /opt/finance
 # generic package registry.
 REGISTRY_IMAGE = registry.gitlab.com/elixir7442752/finance
 RELEASE_TAG = v$(VERSION)
+# Released images are multi-arch so the demo also runs on Apple Silicon and
+# Raspberry Pi. The default docker driver cannot push multi-arch images, so a
+# docker-container builder is created on first use.
+RELEASE_PLATFORMS = linux/amd64,linux/arm64
+BUILDX_BUILDER = finance-multiarch
 
 .PHONY: clean test all release release_web release_app run_web coverage ngrok dmg_app osx_app osx_app_dev docker_image docker_deploy gitlab_release
 
@@ -173,8 +178,8 @@ cp_web: release_web
 	scp _build/prod/finance_web-*.tar.gz $(FINANCE_HOST):/opt/$(PROJECT)/
 	@echo "Copied finance_web release to $(FINANCE_HOST):/opt/$(PROJECT)/ — extract & restart it there."
 
-# Publishes the version in mix.exs as a GitLab release: builds the Docker image
-# and the DMG, pushes the image as $(REGISTRY_IMAGE):$(VERSION), tags HEAD as
+# Publishes the version in mix.exs as a GitLab release: builds the multi-arch
+# Docker image and the DMG, pushes the image as $(REGISTRY_IMAGE):$(VERSION), tags HEAD as
 # $(RELEASE_TAG) and creates the release with the DMG attached. Bump the
 # version in mix.exs and push main first. Needs `glab auth login` and a one-time
 # `docker login registry.gitlab.com` (token with write_registry).
@@ -186,12 +191,13 @@ gitlab_release:
 	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/main)" || (echo "main differs from origin/main: push or pull first." && exit 1)
 	@! git rev-parse -q --verify "refs/tags/$(RELEASE_TAG)" >/dev/null || (echo "Tag $(RELEASE_TAG) exists: bump the version in mix.exs." && exit 1)
 	@grep -q '"registry.gitlab.com"' ~/.docker/config.json || (echo "Run 'docker login registry.gitlab.com' first." && exit 1)
-	$(MAKE) docker_image dmg_app
-	docker tag $(DOCKER_IMAGE) $(REGISTRY_IMAGE):$(VERSION)
-	docker push $(REGISTRY_IMAGE):$(VERSION)
+	$(MAKE) dmg_app
+	docker buildx inspect $(BUILDX_BUILDER) >/dev/null 2>&1 || docker buildx create --name $(BUILDX_BUILDER) --driver docker-container
+	docker buildx build --builder $(BUILDX_BUILDER) --platform $(RELEASE_PLATFORMS) \
+		-t $(REGISTRY_IMAGE):$(VERSION) --push .
 	@prev=$$(git describe --tags --abbrev=0 2>/dev/null); \
 	{ \
-		echo "Docker image (linux/amd64):"; echo; \
+		echo "Docker image ($(RELEASE_PLATFORMS)):"; echo; \
 		echo '```'; echo "docker pull $(REGISTRY_IMAGE):$(VERSION)"; echo '```'; echo; \
 		echo "macOS app: finance-$(VERSION).dmg (Apple Silicon, not signed)."; echo; \
 		if [ -n "$$prev" ]; then \

@@ -11,10 +11,14 @@ no aggregator in between, and keeps everything in a single SQLite file.
 **Documentation:** [finance-showcase-85834a.gitlab.io](https://finance-showcase-85834a.gitlab.io/de/) ·
 **Deutsch:** [README.de.md](README.de.md)
 
+Development happens on [GitLab](https://gitlab.com/elixir7442752/finance);
+[GitHub](https://github.com/Ulf-64/finance) is a read-only mirror. Please open
+issues and merge requests on GitLab.
+
 > Finance handles real bank access and real money. It comes without any
 > warranty (see [LICENSE](LICENSE)); test transfers with small amounts first.
 
-![Dashboard with net worth, balance forecast, accounts and latest bookings](docs/screenshots/dashboard.png)
+![Tour through the app: dashboard, transactions, monthly report and liquidity forecast](docs/screenshots/demo-tour.gif)
 
 ## Features
 

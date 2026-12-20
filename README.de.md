@@ -89,22 +89,45 @@ Umgebungsvariablen stehen am Ende des [Dockerfile](Dockerfile).
 
 ## FinTS-Produkt-ID beantragen
 
-Banken lassen FinTS/HBCI-Zugriffe nur von registrierter Software zu. Dieses
-Projekt liefert **keine** Produkt-ID mit: Die ID ist an ihren Inhaber
-gebunden und darf nicht weitergegeben werden. Wer den FinTS-Client nutzt,
-registriert deshalb sein eigenes Produkt.
+Banken lassen FinTS/HBCI-Zugriffe nur von registrierter Software zu. Jedes
+Programm, das FinTS spricht, weist sich mit einer Produkt-ID aus, die die
+Deutsche Kreditwirtschaft vergibt. Dieses Projekt liefert **keine** ID mit:
+Die ID ist an ihren Inhaber gebunden und darf nicht weitergegeben werden. Wer
+seine Konten über FinTS anbinden will, registriert deshalb sein eigenes
+Produkt. Die Registrierung ist kostenlos.
 
-1. Bei der Deutschen Kreditwirtschaft registrieren (kostenlos):
-   [fints.org → Produktregistrierung](https://www.fints.org/de/hersteller/produktregistrierung).
-   Angegeben werden Produktname, Version und Hersteller.
-2. Die zugeteilte ID als `FINTS_PRODUCT_ID` setzen, nie in Git:
-   - Server/Docker: in `.env` neben `docker-compose.yml`
+### Was ohne ID geht
+
+Du kannst sofort loslegen und FinTS später ergänzen:
+
+- die App mit den Demo-Daten ausprobieren (`scripts/demo_data.exs`)
+- Dateien importieren: CSV, QIF, OFX/QFX, MT940, camt und MoneyMoney-Datenbanken
+- Trade Republic und Hanseatic Bank per Web-Login (ohne FinTS)
+- optional PSD2 über Enable Banking (dort eigene Registrierung nötig)
+
+### Registrieren
+
+1. Das Formular unter
+   [fints.org → Produktregistrierung](https://www.fints.org/de/hersteller/produktregistrierung)
+   ausfüllen: Produktname (z. B. `Finance`), Version, Hersteller (dein Name)
+   und Kontaktdaten.
+2. Auf die Antwort per E-Mail warten. Plane zwei bis drei Wochen ein.
+3. Die zugeteilte ID als `FINTS_PRODUCT_ID` setzen, nie in Git:
+   - Server/Docker: in `.env` neben `docker-compose.yml`, danach
+     `docker compose up -d`
    - macOS-App: in `~/Library/Application Support/finance/fints.env`
-     (siehe [FinTS im Bundle](#fints-im-bundle))
+     (siehe [FinTS im Bundle](#fints-im-bundle)), danach die App neu starten
    - Entwicklung: in der lokalen `.env` im Projektverzeichnis
+4. Die Bank unter *Konten → Bank verbinden* anbinden.
 
-Ohne ID lehnt die Bank den Dialog mit Code 9078 („FinTS-Produkt ist nicht
-registriert") ab. Mitgeschnittene Bankdialoge für Test-Fixtures laufen durch
+### Wenn es nicht klappt
+
+| Meldung | Ursache |
+| --- | --- |
+| `FINTS_PRODUCT_ID ist nicht gesetzt.` | Die App sieht die ID nicht: Datei prüfen und neu starten. |
+| Bank-Code `9078` („FinTS-Produkt ist nicht registriert“) | Die ID ist falsch geschrieben oder noch nicht freigeschaltet. |
+
+Mitgeschnittene Bankdialoge für Test-Fixtures laufen durch
 `apps/fints/scripts/fints_anonymize_logs.py`, das die ID im Segment HKVVB
 unkenntlich macht.
 

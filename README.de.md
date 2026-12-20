@@ -12,11 +12,15 @@ einzigen SQLite-Datei.
 **Dokumentation:** [finance-showcase-85834a.gitlab.io/de](https://finance-showcase-85834a.gitlab.io/de/) ·
 **English:** [README.md](README.md)
 
+Entwickelt wird auf [GitLab](https://gitlab.com/elixir7442752/finance);
+[GitHub](https://github.com/Ulf-64/finance) ist ein reiner Spiegel. Issues und
+Merge Requests bitte auf GitLab anlegen.
+
 > Finance arbeitet mit echten Bankzugängen und echtem Geld. Es gibt keine
 > Gewährleistung (siehe [LICENSE](LICENSE)); Überweisungen zuerst mit kleinen
 > Beträgen testen.
 
-![Übersicht mit Gesamtvermögen, Kontostand-Prognose, Konten und letzten Buchungen](docs/screenshots/dashboard.png)
+![Rundgang durch die App: Übersicht, Transaktionen, Monatsauswertung und Liquiditätsprognose](docs/screenshots/demo-tour.gif)
 
 ## Funktionen
 

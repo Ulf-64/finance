@@ -195,7 +195,7 @@ gitlab_release:
 	docker buildx inspect $(BUILDX_BUILDER) >/dev/null 2>&1 || docker buildx create --name $(BUILDX_BUILDER) --driver docker-container
 	docker buildx build --builder $(BUILDX_BUILDER) --platform $(RELEASE_PLATFORMS) \
 		-t $(REGISTRY_IMAGE):$(VERSION) --push .
-	@prev=$$(git describe --tags --abbrev=0 2>/dev/null); \
+	@prev=$$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null); \
 	{ \
 		echo "Docker image ($(RELEASE_PLATFORMS)):"; echo; \
 		echo '```'; echo "docker pull $(REGISTRY_IMAGE):$(VERSION)"; echo '```'; echo; \

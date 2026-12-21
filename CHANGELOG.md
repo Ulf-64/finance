@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.6
+
+- Demo data: the depot history is computed backwards from today's value, so
+  the depot curve no longer jumps up on the current day (#1).
+- The README shows the depot page among the screenshots; the scripts that
+  take the screenshots and the tour GIF are part of the repository
+  (`scripts/demo_server.exs`, `scripts/readme_screenshots.mjs`,
+  `scripts/readme_tour.mjs`).
+
 ## 0.3.5
 
 - Bank syncs log a warning when they have to drop bookings without amount,

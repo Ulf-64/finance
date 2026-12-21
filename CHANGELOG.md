@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.7
+
+- Comdirect, Trade Republic and Hanseatic Bank remember their login like
+  FinTS: the access number, phone number or user name is stored, the PIN or
+  password stays in memory for up to 24 hours. The login form is prefilled,
+  and "PIN vergessen" clears the cached PIN. A failed login forgets it.
+- /accounts remembers which account groups are collapsed, across reloads
+  and devices.
+
 ## 0.3.6
 
 - Demo data: the depot history is computed backwards from today's value, so

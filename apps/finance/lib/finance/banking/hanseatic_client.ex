@@ -414,7 +414,9 @@ defmodule Finance.Banking.HanseaticClient do
     recipient = tx["recipientName"]
     booked = tx["booked"] != false
     transaction_date = tx["transactionDate"]
-    booking_date = tx["bookingDate"] || transaction_date
+    # Credit card bookings carry `date` (booking) and `transactionDate`
+    # (purchase), both as "DD.MM.YYYY"; there is no `bookingDate`.
+    booking_date = tx["bookingDate"] || tx["date"] || transaction_date
 
     %{
       "external_id" => transaction_id(account, tx),
@@ -472,6 +474,11 @@ defmodule Finance.Banking.HanseaticClient do
 
   defp iso_date(nil), do: nil
   defp iso_date(%Date{} = date), do: Date.to_iso8601(date)
+
+  # German "DD.MM.YYYY", as in the credit card bookings.
+  defp iso_date(<<day::binary-size(2), ".", month::binary-size(2), ".", year::binary-size(4)>>) do
+    iso_date("#{year}-#{month}-#{day}")
+  end
 
   defp iso_date(value) when is_binary(value) do
     value

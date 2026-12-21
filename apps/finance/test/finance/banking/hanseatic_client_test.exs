@@ -384,6 +384,70 @@ defmodule Finance.Banking.HanseaticClientTest do
     end
   end
 
+  describe "fetch/3 credit card bookings" do
+    # Shape of a live GenialCard response: German dates in `date` and
+    # `transactionDate`, no `bookingDate`, numeric amount and balance.
+    test "reads German booking dates", %{bypass: bypass} do
+      session = %{login_id: @login_id, access_token: "access"}
+
+      Bypass.expect_once(bypass, "POST", "/customerinfo/1.0/initCustomer", fn conn ->
+        json(conn, %{"ok" => true})
+      end)
+
+      Bypass.expect_once(bypass, "GET", "/customerinfo/1.0/customerData", fn conn ->
+        json(conn, %{
+          "accounts" => %{
+            "creditAccounts" => [
+              %{
+                "accountNumber" => "4111111111111111",
+                "iban" => "DE00123456780000000001",
+                "productType" => "Kreditkarte",
+                "productLabel" => "GenialCard",
+                "creditcard" => %{"status" => "active"},
+                "saldo" => -120
+              }
+            ]
+          }
+        })
+      end)
+
+      Bypass.expect_once(
+        bypass,
+        "GET",
+        "/transaction/1.0/transactionsEnriched/4111111111111111",
+        fn conn ->
+          json(conn, %{
+            "transactions" => [
+              %{
+                "date" => "18.12.2026",
+                "transactionDate" => "16.12.2026",
+                "transactionDateTime" => "2026-12-16T19:42:00+01:00",
+                "amount" => -42.5,
+                "booked" => true,
+                "description" => "Onlineshop",
+                "recipientName" => "Shop GmbH",
+                "creditDebitKeyPhraseCompatible" => "Kartenzahlung"
+              }
+            ],
+            "more" => false,
+            "moreWithSCA" => false
+          })
+        end
+      )
+
+      assert {:ok, %{ledger: ledger}} = HanseaticClient.fetch(session, nil, :accounts)
+      assert [card] = ledger["accounts"]
+      assert card["kind"] == "credit_card"
+      assert card["balance"]["amount"] == "-120"
+
+      assert [booking] = card["transactions"]
+      assert booking["booking_date"] == "2026-12-18"
+      assert booking["value_date"] == "2026-12-16"
+      assert booking["amount"] == "-42.50"
+      assert booking["payee"] == "Shop GmbH"
+    end
+  end
+
   describe "fetch/3 account lists" do
     # The field names are undocumented: a credit card under a list name the
     # client does not know must still become an account.

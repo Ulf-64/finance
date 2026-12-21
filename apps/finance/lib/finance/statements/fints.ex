@@ -4,11 +4,12 @@ defmodule Finance.Statements.FinTS do
   (SPECIFICATION.md §8.6.1.1, §8.6.1.2).
 
   `Finance.Banking.FinTSClient` lists the bank's statements (`HKKAU`) and
-  downloads new ones as PDF (`HKEKA` with format PDF). The source writes the
+  downloads new ones as PDF (`HKEKA` with format PDF), or asks for the
+  statements not retrieved yet (`HKEKP`, e.g. DKB). The source writes the
   PDFs into a temporary directory and returns their metadata; the context
   stores them through `Finance.Statements`.
 
-  The receipt message (`HKEKP`) is not implemented yet, so a required receipt
+  The receipt message (`HKQTG`) is not implemented yet, so a required receipt
   is recorded (`receipt_required`) but not sent to the bank. Everything else —
   the original PDF, identifiers and the local read mark — works as described in
   §8.6.1.4.

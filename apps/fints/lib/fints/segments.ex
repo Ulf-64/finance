@@ -317,6 +317,19 @@ defmodule FinTS.Segments do
      ]}
   end
 
+  # Without statement number and year the bank sends the statements that were
+  # not retrieved yet.
+  def definition("HKEKP", version) when version in [1, 2] do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:statement_number, :num, optional: true},
+       {:statement_year, :num, optional: true},
+       {:max_number_responses, :num, optional: true},
+       {:touchdown_point, :an, optional: true}
+     ]}
+  end
+
   def definition("HKWPD", 4) do
     {:ok,
      [
@@ -402,6 +415,32 @@ defmodule FinTS.Segments do
        {:statement_name_1, :an, optional: true},
        {:statement_name_2, :an, optional: true},
        {:statement_name_extra, :an, optional: true},
+       {:confirmation_code, :bin, optional: true}
+     ]}
+  end
+
+  def definition("HIEKP", 1) do
+    {:ok,
+     [
+       {:data, :bin, []},
+       {:confirmation_code, :bin, optional: true}
+     ]}
+  end
+
+  def definition("HIEKP", 2) do
+    {:ok,
+     [
+       {:data, :bin, []},
+       {:statement_period, {:group, report_period_fields()}, optional: true},
+       {:date_created, :dat, optional: true},
+       {:statement_year, :num, optional: true},
+       {:statement_number, :num, optional: true},
+       {:account_iban, :an, optional: true},
+       {:account_bic, :an, optional: true},
+       {:statement_name_1, :an, optional: true},
+       {:statement_name_2, :an, optional: true},
+       {:statement_name_extra, :an, optional: true},
+       {:filename, :an, optional: true},
        {:confirmation_code, :bin, optional: true}
      ]}
   end

@@ -161,6 +161,115 @@ defmodule FinTS.StatementsTest do
     assert hkeka.fields.account.account_number == "999999999"
   end
 
+  describe "HKEKP (bank without HKKAU, e.g. DKB)" do
+    setup %{session: session} do
+      params = %{
+        session.params
+        | jobs: %{"HKEKP" => false, "HKCAZ" => true},
+          parameter_versions: %{"HIEKPS" => [2, 1]}
+      }
+
+      %{session: %{session | params: params}}
+    end
+
+    test "fetches unretrieved statements page by page and skips known ones", %{
+      session: session
+    } do
+      parent = self()
+      Process.put(:hkekp_page, 0)
+
+      transport = fn _url, body, _opts ->
+        request = Wire.decode!(body)
+        send(parent, {:request, request})
+        page = Process.get(:hkekp_page, 0)
+        Process.put(:hkekp_page, page + 1)
+
+        response =
+          case page do
+            # Base64-encoded PDF plus a touchdown point for the next page
+            0 -> envelope([hiekp_v2(1, Base.encode64(@pdf)), touchdown("NEXT-PDF")])
+            1 -> envelope([hiekp_v2(2, {:binary, @pdf})])
+          end
+
+        {:ok, response}
+      end
+
+      assert {:ok, [statement], _session} =
+               Statements.fetch(
+                 %{session | transport: transport},
+                 %{iban: "XX99999999999999999999"},
+                 known: [{2026, 2}]
+               )
+
+      assert statement.number == 1
+      assert statement.year == 2026
+      assert statement.name == "Kontoauszug Januar"
+      assert statement.date == ~D[2026-01-31]
+      assert statement.data == @pdf
+      refute statement.receipt_required
+      assert statement.identifiers == ["fints:20041111:XX99999999999999999999:2026:1"]
+
+      assert_receive {:request, first}
+      assert_receive {:request, second}
+
+      first = first |> inner_segments() |> Enum.find(&(segment_type(&1) == "HKEKP"))
+      assert {:ok, first} = Segments.decode(first)
+      assert first.version == 2
+      assert first.fields.account.iban == "XX99999999999999999999"
+      assert first.fields[:statement_number] == nil
+      assert first.fields[:touchdown_point] == nil
+
+      second = second |> inner_segments() |> Enum.find(&(segment_type(&1) == "HKEKP"))
+      assert {:ok, second} = Segments.decode(second)
+      assert second.fields.touchdown_point == "NEXT-PDF"
+    end
+
+    test "accepts HIEKP v1 without number and year", %{session: session} do
+      params = %{session.params | parameter_versions: %{"HIEKPS" => [1]}}
+
+      transport = fn _url, _body, _opts ->
+        {:ok, envelope([[["HIEKP", "4", "1"], Base.encode64(@pdf)]])}
+      end
+
+      assert {:ok, [statement], _session} =
+               Statements.fetch(
+                 %{session | params: params, transport: transport},
+                 %{iban: "XX99999999999999999999"}
+               )
+
+      assert statement.number == nil
+      assert statement.name == "Kontoauszug"
+      assert statement.identifiers == []
+      assert statement.data == @pdf
+    end
+
+    test "rejects data that is not a PDF", %{session: session} do
+      transport = fn _url, _body, _opts ->
+        {:ok, envelope([[["HIEKP", "4", "1"], Base.encode64("not a pdf")]])}
+      end
+
+      assert {:error, :not_a_pdf} =
+               Statements.fetch(%{session | transport: transport}, %{
+                 iban: "XX99999999999999999999"
+               })
+    end
+  end
+
+  defp hiekp_v2(number, data) do
+    [
+      ["HIEKP", "4", "2"],
+      [data],
+      ["20260101", "20260131"],
+      "20260131",
+      "2026",
+      Integer.to_string(number),
+      "XX99999999999999999999",
+      "BYLADEM1001",
+      "Kontoauszug",
+      "Januar"
+    ]
+  end
+
   defp hkkau_response(page) do
     entries =
       case page do

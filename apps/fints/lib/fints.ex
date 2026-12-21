@@ -9,7 +9,7 @@ defmodule FinTS do
       challenges (`submit_tan/4`, `request_with_tan/4`) and closes it.
     * `FinTS.Sync`, `FinTS.Transactions` — balances and transactions
       (`HKSAL`, `HKCAZ`/`HKKAZ`) with touchdown paging and period windows.
-    * `FinTS.Statements` — statement PDFs (`HKKAU`/`HKEKA`).
+    * `FinTS.Statements` — statement PDFs (`HKKAU`/`HKEKA` or `HKEKP`).
     * `FinTS.Depots` — securities accounts (`HKWPD`).
     * `FinTS.Transfers` — SEPA and instant transfers with VoP.
     * `FinTS.Params` — what the bank supports, read from BPD/UPD.

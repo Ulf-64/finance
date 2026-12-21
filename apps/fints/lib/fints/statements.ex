@@ -1,14 +1,17 @@
 defmodule FinTS.Statements do
   @moduledoc """
-  Retrieves statement PDFs with `HKKAU` and `HKEKA`.
+  Retrieves statement PDFs with `HKKAU` and `HKEKA`, or with `HKEKP`.
 
   The bank lists the available statements (`HIKAU`) for one account and the
   client downloads the selected ones as PDF (`HKEKA`, format `3`, response
-  `HIEKA`). Both requests may ask for a TAN; `:on_challenge` answers it like
-  the other FinTS jobs.
+  `HIEKA`). Banks without `HKKAU` (for example DKB) may offer `HKEKP`
+  instead: without statement number and year the bank sends the statements
+  that were not retrieved yet (`HIEKP`, one segment per statement, paged by
+  touchdown point). All requests may ask for a TAN; `:on_challenge` answers
+  it like the other FinTS jobs.
 
   A required receipt (`HIKAU` confirmation `2`) is recorded but not sent back,
-  because the receipt message `HKEKP` is not implemented yet.
+  because the receipt message `HKQTG` is not implemented yet.
   """
 
   alias FinTS.{Dialog, Params, Quirks, Segments}
@@ -24,8 +27,8 @@ defmodule FinTS.Statements do
         }
 
   @type statement :: %{
-          number: integer(),
-          year: integer(),
+          number: integer() | nil,
+          year: integer() | nil,
           name: String.t(),
           date: Date.t() | nil,
           identifiers: [String.t()],
@@ -48,10 +51,23 @@ defmodule FinTS.Statements do
           | {:tan, FinTS.Challenge.t(), Dialog.session()}
           | {:error, term()}
   def fetch(%Dialog{} = session, account_ref, opts \\ []) do
-    with {:ok, account} <- find_account(session, account_ref),
-         account = Map.put(account, :bic, Quirks.bic(account.bank_code, opts[:bics])),
-         {:ok, list_version} <- command_version(session, "HKKAU", [2, 1]),
-         {:ok, entries, session} <- list(session, account, list_version, opts),
+    with {:ok, account} <- find_account(session, account_ref) do
+      account = Map.put(account, :bic, Quirks.bic(account.bank_code, opts[:bics]))
+
+      case command_version(session, "HKKAU", [2, 1]) do
+        {:ok, list_version} ->
+          fetch_listed(session, account, list_version, opts)
+
+        {:error, :no_pdf_support} ->
+          with {:ok, version} <- command_version(session, "HKEKP", [2, 1]) do
+            fetch_unretrieved(session, account, version, opts)
+          end
+      end
+    end
+  end
+
+  defp fetch_listed(session, account, list_version, opts) do
+    with {:ok, entries, session} <- list(session, account, list_version, opts),
          {:ok, download_version} <- command_version(session, "HKEKA", [5, 4, 3]),
          selected =
            entries
@@ -127,6 +143,113 @@ defmodule FinTS.Statements do
             {:error, {:invalid_hieka, reason}}
         end
     end
+  end
+
+  @doc """
+  Parses the `HIEKP` segments of one response into statements.
+
+  The PDF may arrive Base64-encoded (common in `HIEKP` v1, announced in the
+  `HIEKPS` v2 parameters); both forms are accepted. Number and year are
+  optional in the answer: without them the statement has no bank identifier
+  and duplicates are recognized by the PDF digest only.
+  """
+  @spec parse_pdf_statements([FinTS.segment()], String.t() | nil, String.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  def parse_pdf_statements(segments, bank_code, account_ref) do
+    segments
+    |> Enum.filter(&(segment_type(&1) == "HIEKP"))
+    |> Enum.reduce_while({:ok, []}, fn segment, {:ok, acc} ->
+      case parse_pdf_statement(segment, bank_code, account_ref) do
+        {:ok, statement} -> {:cont, {:ok, [statement | acc]}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, statements} -> {:ok, Enum.reverse(statements)}
+      error -> error
+    end
+  end
+
+  defp parse_pdf_statement(segment, bank_code, account_ref) do
+    with {:ok, %{fields: fields}} <- decode_hiekp(segment),
+         {:ok, data} <- pdf_data(fields[:data]) do
+      year = fields[:statement_year]
+      number = fields[:statement_number]
+
+      identifiers =
+        if is_integer(year) and is_integer(number),
+          do: identifiers(bank_code, account_ref, year, number),
+          else: []
+
+      {:ok,
+       %{
+         number: number,
+         year: year,
+         name: statement_name(fields, number, year),
+         date: statement_date(fields, %{}),
+         identifiers: identifiers,
+         receipt_required: false,
+         receipt_code: confirmation_code(fields[:confirmation_code]),
+         data: data
+       }}
+    end
+  end
+
+  defp decode_hiekp(segment) do
+    case Segments.decode(segment) do
+      {:ok, decoded} -> {:ok, decoded}
+      {:error, reason} -> {:error, {:invalid_hiekp, reason}}
+    end
+  end
+
+  defp pdf_data("%PDF-" <> _rest = data), do: {:ok, data}
+
+  defp pdf_data(data) when is_binary(data) do
+    case Base.decode64(data, ignore: :whitespace) do
+      {:ok, "%PDF-" <> _rest = pdf} -> {:ok, pdf}
+      _other -> {:error, :not_a_pdf}
+    end
+  end
+
+  defp pdf_data(_data), do: {:error, :not_a_pdf}
+
+  ## Unretrieved statements (HKEKP)
+
+  defp fetch_unretrieved(session, account, version, opts) do
+    fetch_unretrieved_page(session, account, version, nil, opts, [], 0)
+  end
+
+  defp fetch_unretrieved_page(session, account, version, touchdown, opts, acc, page) do
+    if page > 100 do
+      {:error, :too_many_statement_pages}
+    else
+      segment = hkekp(version, account, touchdown)
+      known = opts[:known] || []
+
+      with {:ok, segments, session} <-
+             Dialog.request_with_tan(session, [segment], "HKEKP", opts[:on_challenge]),
+           {:ok, statements} <-
+             parse_pdf_statements(segments, bank_code(session), account_reference(account)) do
+        acc = acc ++ Enum.reject(statements, &({&1.year, &1.number} in known))
+
+        case touchdown(segments) do
+          nil ->
+            {:ok, acc, session}
+
+          next ->
+            fetch_unretrieved_page(session, account, version, next, opts, acc, page + 1)
+        end
+      end
+    end
+  end
+
+  defp hkekp(version, account, touchdown) do
+    %{
+      type: "HKEKP",
+      number: 99,
+      version: version,
+      fields: %{account: kti1(account), touchdown_point: touchdown}
+    }
   end
 
   ## Listing
@@ -329,7 +452,11 @@ defmodule FinTS.Statements do
       |> Enum.reject(&(is_nil(&1) or &1 == ""))
       |> Enum.join(" ")
 
-    if name == "", do: "Kontoauszug #{number}/#{year}", else: name
+    cond do
+      name != "" -> name
+      is_nil(number) or is_nil(year) -> "Kontoauszug"
+      true -> "Kontoauszug #{number}/#{year}"
+    end
   end
 
   defp statement_date(fields, entry) do

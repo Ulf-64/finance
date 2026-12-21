@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.4
+
+- Hanseatic Bank: credit card bookings are imported again. Their dates
+  arrive as DD.MM.YYYY, which the client could not read, so every booking
+  was dropped without a message.
+- Crypto.com accounts show the Crypto.com logo ("Logos laden").
+
 ## 0.3.3
 
 - Import of the Crypto.com Visa card history (CSV from the Crypto.com App):

@@ -6,6 +6,15 @@ defmodule FinanceWeb.DepotLiveTest do
 
   setup :register_and_log_in_user
 
+  # The PIN cache is global and user ids repeat after a sandbox rollback, so
+  # PINs cached by an earlier test must not leak into this one.
+  setup %{scope: scope} do
+    Enum.each(
+      Finance.Banking.BrokerLogin.providers(),
+      &Finance.Banking.BrokerLogins.forget_pin(scope, &1)
+    )
+  end
+
   alias Finance.Depots
   alias Finance.DepotsFixtures
 
@@ -301,6 +310,51 @@ defmodule FinanceWeb.DepotLiveTest do
 
     assert has_element?(view, "#comdirect-form")
     refute has_element?(view, "#comdirect-complete-button")
+  end
+
+  test "comdirect remembers the access number and PIN for the next sync", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/depots")
+
+    view |> element("#comdirect-sync-button") |> render_click()
+    refute has_element?(view, "#comdirect-forget-pin")
+
+    view
+    |> element("#comdirect-form")
+    |> render_submit(%{"zugangsnummer" => "12345678", "pin" => "0000"})
+
+    view |> element("#comdirect-tan-form") |> render_submit(%{"tan" => "123456"})
+
+    # The next sync is prefilled and logs in with the cached PIN.
+    {:ok, view, _html} = live(conn, ~p"/depots")
+    view |> element("#comdirect-sync-button") |> render_click()
+    assert has_element?(view, ~s|#comdirect-form input[name="zugangsnummer"][value="12345678"]|)
+    assert has_element?(view, "#comdirect-forget-pin")
+
+    view
+    |> element("#comdirect-form")
+    |> render_submit(%{"zugangsnummer" => "12345678", "pin" => ""})
+
+    assert has_element?(view, "#comdirect-tan-form")
+  end
+
+  test "comdirect forgets the cached PIN on request and after a failed login", %{
+    conn: conn,
+    scope: scope
+  } do
+    :ok = Finance.Banking.BrokerLogins.remember(scope, "comdirect", "12345678", "0000")
+    {:ok, view, _html} = live(conn, ~p"/depots")
+
+    view |> element("#comdirect-sync-button") |> render_click()
+    view |> element("#comdirect-forget-pin") |> render_click()
+
+    refute has_element?(view, "#comdirect-forget-pin")
+    refute Finance.Banking.BrokerLogins.pin_cached?(scope, "comdirect")
+
+    :ok = Finance.Banking.BrokerLogins.remember(scope, "comdirect", "FAIL", "0000")
+    view |> element("#comdirect-form") |> render_submit(%{"zugangsnummer" => "FAIL", "pin" => ""})
+
+    assert has_element?(view, "#comdirect-form")
+    refute Finance.Banking.BrokerLogins.pin_cached?(scope, "comdirect")
   end
 
   test "trade republic sync flow imports positions (stubbed source)", %{

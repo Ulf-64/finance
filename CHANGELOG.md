@@ -3,6 +3,17 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.2
+
+- PDF statements from banks without `HKKAU`/`HKEKA`, such as DKB, via
+  `HKEKP` (fints 0.2.0).
+- Dashboard: a click on a booking in "Letzte Buchungen" opens the
+  "Umsatz bearbeiten" dialog.
+- iPad: account and group rows on `/accounts` stay on one line; the first
+  tap reveals their actions.
+- iPad: in the home-screen app, where iOS cannot print, the print button
+  offers to open the page in Safari.
+
 ## 0.3.1
 
 - `make docker_image` builds with the default docker builder again, so the

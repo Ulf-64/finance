@@ -250,6 +250,14 @@ defmodule FinanceWeb.BrokerSyncComponent do
   defp hanseatic_error({:hanseatic, :http, _reason}, prefix),
     do: "#{prefix}: Die Hanseatic Bank ist nicht erreichbar."
 
+  defp hanseatic_error({:hanseatic, :customer_data, {:no_accounts, []}}, prefix),
+    do: "#{prefix}: Die Hanseatic Bank hat keine Konten geliefert."
+
+  defp hanseatic_error({:hanseatic, :customer_data, {:no_accounts, lists}}, prefix),
+    do:
+      "#{prefix}: In der Antwort der Hanseatic Bank wurde kein Konto erkannt " <>
+        "(geliefert: #{Enum.join(lists, ", ")})."
+
   defp hanseatic_error(reason, prefix), do: "#{prefix}: #{inspect(reason)}"
 
   @impl true

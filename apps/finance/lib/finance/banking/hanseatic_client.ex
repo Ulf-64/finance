@@ -11,8 +11,9 @@ defmodule Finance.Banking.HanseaticClient do
        authentication (Secure App push, SMS or e-mail code).
     2. The SCA is polled through `openScaBroker/1.0` (app approval) or
        completed by posting the one-time code to `/token` (SMS/e-mail).
-    3. `customerinfo/1.0` lists credit card, overnight, savings and loan
-       accounts; `transaction/1.0` and `account/1.0` provide the bookings.
+    3. `customerinfo/1.0` lists the accounts (credit card, overnight, savings,
+       loan, …, every list in its `accounts` block); `transaction/1.0` and
+       `account/1.0` provide the bookings.
 
   The endpoints and field names are undocumented and can change at any time.
   Credentials are only kept in the returned session and never logged.
@@ -237,17 +238,32 @@ defmodule Finance.Banking.HanseaticClient do
            ) do
       accounts = get_in(response.body, ["accounts"])
 
-      if is_map(accounts) do
-        {:ok, accounts_list(accounts)}
-      else
-        {:error, {:hanseatic, :customer_data, :unexpected_response}}
+      case is_map(accounts) && accounts_list(accounts) do
+        false ->
+          {:error, {:hanseatic, :customer_data, :unexpected_response}}
+
+        # An empty result would end the sync without any account and without
+        # an error; name the lists the bank sent (no account data) instead.
+        [] ->
+          {:error,
+           {:hanseatic, :customer_data, {:no_accounts, accounts |> Map.keys() |> Enum.sort()}}}
+
+        list ->
+          {:ok, list}
       end
     end
   end
 
+  # The field names are undocumented, so every list in `accounts` is read
+  # (`creditAccounts`, `overnightAccounts`, … and whatever else the bank
+  # sends) instead of a fixed set that silently drops unknown ones.
   defp accounts_list(accounts) do
-    ["creditAccounts", "overnightAccounts", "savingsAccounts", "loanAccounts"]
-    |> Enum.flat_map(&(accounts[&1] || []))
+    accounts
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.flat_map(fn
+      {_key, list} when is_list(list) -> list
+      {_key, _value} -> []
+    end)
     |> Enum.filter(&is_map/1)
     |> Enum.uniq_by(&account_key/1)
   end

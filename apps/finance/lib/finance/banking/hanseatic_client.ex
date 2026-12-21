@@ -286,7 +286,50 @@ defmodule Finance.Banking.HanseaticClient do
   defp account_with_transactions(session, account) do
     with {:ok, transactions} <- transactions(session, account),
          {:ok, balance} <- balance(session, account) do
+      log_account_shape(account, transactions)
       {:ok, Map.merge(account, %{"transactions" => transactions, "saldo" => balance})}
+    end
+  end
+
+  # The customer data is undocumented. To see how the bank describes an
+  # account, log its shape: field names, the flags that pick the transaction
+  # source, the source used and the number of bookings. No amounts, numbers
+  # or names are logged.
+  defp log_account_shape(account, transactions) do
+    creditcard = account["creditcard"]
+
+    Logger.info(
+      "Hanseatic account shape: " <>
+        inspect(%{
+          fields: account |> Map.keys() |> Enum.sort(),
+          product_type: account["productType"],
+          worldline_flag: account["isWorldlineAccount"],
+          creditcard_fields: if(is_map(creditcard), do: creditcard |> Map.keys() |> Enum.sort()),
+          creditcard_status: is_map(creditcard) && creditcard["status"],
+          saldo_present: Map.has_key?(account, "saldo"),
+          source: transaction_source(account),
+          transactions: length(transactions)
+        })
+    )
+  end
+
+  defp log_response_shape(source, body) do
+    nested =
+      for {key, value} <- body, is_map(value), into: %{} do
+        {key, value |> Map.keys() |> Enum.sort()}
+      end
+
+    Logger.info(
+      "Hanseatic #{source} transactions response: " <>
+        inspect(%{fields: body |> Map.keys() |> Enum.sort(), nested: nested})
+    )
+  end
+
+  defp transaction_source(account) do
+    cond do
+      worldline?(account) and present?(account["iban"]) -> :worldline
+      present?(account["accountNumber"]) -> :standard
+      true -> :none
     end
   end
 
@@ -311,6 +354,7 @@ defmodule Finance.Banking.HanseaticClient do
 
       case request(:get, path, auth: {:bearer, session.access_token}) do
         {:ok, %{status: status, body: body}} when status in 200..299 ->
+          if page == 1, do: log_response_shape(:standard, body)
           {:ok, body["transactions"] || [], body["more"] == true}
 
         {:ok, %{status: status}} ->
@@ -334,6 +378,8 @@ defmodule Finance.Banking.HanseaticClient do
 
       case request(:get, path, auth: {:bearer, session.access_token}) do
         {:ok, %{status: status, body: body}} when status in 200..299 ->
+          if page == 0, do: log_response_shape(:worldline, body)
+
           items =
             (get_in(body, ["pending", "items"]) || []) ++
               (get_in(body, ["booked", "items"]) || [])

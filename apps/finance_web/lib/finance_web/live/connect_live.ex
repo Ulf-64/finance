@@ -223,6 +223,17 @@ defmodule FinanceWeb.ConnectLive do
     {:noreply, assign(socket, tan: nil, tan_task: nil)}
   end
 
+  # Accounts without bank access (a card, cash) need no bank to start with:
+  # go straight to the offline form.
+  def handle_event("offline_without_bank", _params, socket) do
+    bank = %{name: nil, country: "DE", blz: nil, iban: nil, aspsp: nil}
+
+    {:noreply,
+     socket
+     |> assign(bank: bank, protocols: [:offline], form_error: nil)
+     |> open_credentials(:offline)}
+  end
+
   def handle_event("validate_offline", %{"account" => attrs}, socket) do
     changeset =
       Accounts.change_account(%Account{}, attrs)
@@ -251,6 +262,16 @@ defmodule FinanceWeb.ConnectLive do
 
   def handle_event("back", _params, %{assigns: %{step: :protocol}} = socket) do
     {:noreply, assign(socket, step: :bank, bank: nil, protocols: [], protocol: nil)}
+  end
+
+  # Back from the offline form without a bank: there is no protocol step.
+  def handle_event(
+        "back",
+        _params,
+        %{assigns: %{step: :credentials, bank: %{name: nil}}} = socket
+      ) do
+    {:noreply,
+     assign(socket, step: :bank, bank: nil, protocols: [], protocol: nil, account_form: nil)}
   end
 
   def handle_event("back", _params, %{assigns: %{step: :credentials}} = socket) do
@@ -1198,6 +1219,19 @@ defmodule FinanceWeb.ConnectLive do
             </p>
           </div>
         </div>
+
+        <p class="mt-5 border-t border-base-300 pt-4 text-xs text-base-content/60">
+          Kein Bankzugang, zum Beispiel Bargeld oder eine Kreditkarte, deren Umsätze du per Datei
+          importierst?
+          <button
+            type="button"
+            id="offline-without-bank"
+            phx-click="offline_without_bank"
+            class="cursor-pointer font-medium text-primary hover:underline"
+          >
+            Offline-Konto ohne Bank anlegen
+          </button>
+        </p>
       </section>
 
       <section
@@ -1271,7 +1305,7 @@ defmodule FinanceWeb.ConnectLive do
       >
         <h2 class="text-sm font-medium">3. Zugang</h2>
         <p class="mt-1 text-xs text-base-content/60">
-          {protocol_title(@protocol)} · {@bank.name}
+          {protocol_title(@protocol)}<span :if={@bank.name}> · {@bank.name}</span>
         </p>
 
         <div :if={@protocol == :psd2} class="mt-4 space-y-3">

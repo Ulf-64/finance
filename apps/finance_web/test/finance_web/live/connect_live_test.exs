@@ -300,6 +300,41 @@ defmodule FinanceWeb.ConnectLiveTest do
     assert account.currency == "EUR"
   end
 
+  test "creates an offline account without choosing a bank", %{conn: conn, scope: scope} do
+    {:ok, view, _html} = live(conn, ~p"/accounts/connect")
+
+    view |> element("#offline-without-bank") |> render_click()
+    assert has_element?(view, "#offline-account-form")
+    refute has_element?(view, "#offline-account-form input[name='account[bank]'][value]")
+
+    view
+    |> element("#offline-account-form")
+    |> render_submit(%{
+      "account" => %{
+        "name" => "Crypto.com Visa",
+        "type" => "Kreditkarte",
+        "bank" => "Crypto.com",
+        "currency" => "EUR"
+      }
+    })
+
+    assert has_element?(view, "#connect-done")
+    assert [account] = Accounts.list_accounts(scope)
+    assert account.name == "Crypto.com Visa"
+    assert account.bank == "Crypto.com"
+    assert account.iban == nil
+  end
+
+  test "goes back to the bank step from the offline form without a bank", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/accounts/connect")
+
+    view |> element("#offline-without-bank") |> render_click()
+    view |> element("#connect-credentials button[phx-click='back']") |> render_click()
+
+    assert has_element?(view, "#connect-bank")
+    refute has_element?(view, "#connect-protocol")
+  end
+
   test "offers the native FinTS form", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/accounts/connect")
 

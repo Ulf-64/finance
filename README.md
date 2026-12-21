@@ -50,6 +50,9 @@ The app's user interface is in German.
     <td width="50%"><img src="docs/screenshots/liquidity.png" alt="Liquidity forecast from contracts, subscriptions and usual spending"><br><sub>Liquidity forecast from contracts, subscriptions and usual spending</sub></td>
     <td width="50%"><img src="docs/screenshots/tax.png" alt="Capital gains tax estimate with exemption order per depot"><br><sub>Capital gains tax estimate with exemption order per depot</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/depots.png" alt="Depot value over 12 months and asset classes"><br><sub>Depot value over 12 months and asset classes</sub></td>
+  </tr>
 </table>
 
 <img src="docs/screenshots/dashboard-dark.png" alt="Dark mode">

@@ -52,6 +52,9 @@ Merge Requests bitte auf GitLab anlegen.
     <td width="50%"><img src="docs/screenshots/liquidity.png" alt="Liquiditätsprognose aus Verträgen, Abos und üblichen Ausgaben"><br><sub>Liquiditätsprognose aus Verträgen, Abos und üblichen Ausgaben</sub></td>
     <td width="50%"><img src="docs/screenshots/tax.png" alt="Geschätzte Abgeltungsteuer mit Freistellungsauftrag je Depot"><br><sub>Geschätzte Abgeltungsteuer mit Freistellungsauftrag je Depot</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/depots.png" alt="Depotwert über 12 Monate und Anlageklassen"><br><sub>Depotwert über 12 Monate und Anlageklassen</sub></td>
+  </tr>
 </table>
 
 <img src="docs/screenshots/dashboard-dark.png" alt="Dunkles Design">

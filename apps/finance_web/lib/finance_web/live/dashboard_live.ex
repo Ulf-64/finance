@@ -5,6 +5,7 @@ defmodule FinanceWeb.DashboardLive do
   alias Finance.Dashboard
   alias Finance.Transactions
   alias FinanceWeb.MerchantIcon
+  alias FinanceWeb.TransactionModal
 
   # Geometry of the forecast chart (SVG user units).
   @chart_width 600
@@ -24,7 +25,46 @@ defmodule FinanceWeb.DashboardLive do
       :timer.send_interval(@tick_ms, :tick)
     end
 
-    {:ok, socket |> assign(:now, DateTime.utc_now()) |> load_data()}
+    {:ok,
+     socket
+     |> assign(:now, DateTime.utc_now())
+     |> assign(editing_transaction: nil, transaction_form: nil)
+     |> load_data()}
+  end
+
+  # A click on a recent booking opens the shared edit dialog; accounts and
+  # categories are only loaded for it.
+  @impl true
+  def handle_event("edit_transaction", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+    transaction = Transactions.get_transaction!(scope, id)
+
+    {:noreply,
+     socket
+     |> assign(:editing_transaction, transaction)
+     |> assign(:transaction_form, TransactionModal.build_form(transaction))
+     |> assign(:accounts, Finance.Accounts.list_accounts(scope))
+     |> assign(:groups, Finance.CategoryGroups.category_options(scope))}
+  end
+
+  def handle_event("close_transaction_form", _params, socket) do
+    {:noreply, assign(socket, editing_transaction: nil, transaction_form: nil)}
+  end
+
+  def handle_event("save_transaction", %{"transaction" => attrs}, socket) do
+    scope = socket.assigns.current_scope
+
+    case TransactionModal.save(scope, socket.assigns.editing_transaction, attrs) do
+      {:ok, _transaction} ->
+        {:noreply,
+         socket
+         |> assign(editing_transaction: nil, transaction_form: nil)
+         |> load_data()
+         |> put_flash(:info, "Umsatz gespeichert.")}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :transaction_form, to_form(changeset))}
+    end
   end
 
   @impl true
@@ -342,28 +382,33 @@ defmodule FinanceWeb.DashboardLive do
           </p>
 
           <ul class="mt-2 divide-y divide-[var(--border-faint)]">
-            <li
-              :for={transaction <- @summary.recent}
-              id={"dashboard-transaction-#{transaction.id}"}
-              class="flex items-center gap-3 py-2.5"
-            >
-              <MerchantIcon.avatar transaction={transaction} icons={@merchant_icons} />
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-[13.5px] font-medium text-strong">
-                  {counterparty(transaction)}
+            <li :for={transaction <- @summary.recent} id={"dashboard-transaction-#{transaction.id}"}>
+              <button
+                type="button"
+                id={"edit-dashboard-transaction-#{transaction.id}"}
+                phx-click="edit_transaction"
+                phx-value-id={transaction.id}
+                title="Umsatz bearbeiten"
+                class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[var(--bg-base)] focus-visible:bg-[var(--bg-base)] focus-visible:outline-none"
+              >
+                <MerchantIcon.avatar transaction={transaction} icons={@merchant_icons} />
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[13.5px] font-medium text-strong">
+                    {counterparty(transaction)}
+                  </div>
+                  <div class="truncate text-xs text-muted">
+                    <span :if={transaction.group}>{transaction.group.name} · </span>{relative_day(
+                      transaction.booking_date
+                    )}
+                  </div>
                 </div>
-                <div class="truncate text-xs text-muted">
-                  <span :if={transaction.group}>{transaction.group.name} · </span>{relative_day(
-                    transaction.booking_date
-                  )}
+                <div class={[
+                  "shrink-0 whitespace-nowrap text-[13.5px] font-medium tabular-nums",
+                  amount_class(transaction.amount)
+                ]}>
+                  {Format.signed_amount(transaction.amount, transaction.currency)}
                 </div>
-              </div>
-              <div class={[
-                "shrink-0 whitespace-nowrap text-[13.5px] font-medium tabular-nums",
-                amount_class(transaction.amount)
-              ]}>
-                {Format.signed_amount(transaction.amount, transaction.currency)}
-              </div>
+              </button>
             </li>
           </ul>
         </section>
@@ -446,6 +491,14 @@ defmodule FinanceWeb.DashboardLive do
           </.hint>
         </ul>
       </section>
+
+      <TransactionModal.transaction_modal
+        :if={@transaction_form}
+        form={@transaction_form}
+        accounts={@accounts}
+        groups={@groups}
+        new?={false}
+      />
     </Layouts.app>
     """
   end

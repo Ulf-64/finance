@@ -7,6 +7,7 @@ defmodule FinanceWeb.TransactionLive do
   alias Finance.Transaction
   alias Finance.Transactions
   alias FinanceWeb.MerchantIcon
+  alias FinanceWeb.TransactionModal
 
   # Rows per load; further pages are fetched when the list end scrolls into view.
   @page_size 50
@@ -309,7 +310,7 @@ defmodule FinanceWeb.TransactionLive do
     {:noreply,
      socket
      |> assign(:editing_transaction, :new)
-     |> assign(:transaction_form, transaction_form(transaction))}
+     |> assign(:transaction_form, TransactionModal.build_form(transaction))}
   end
 
   def handle_event("edit_transaction", %{"id" => id}, socket) do
@@ -318,7 +319,7 @@ defmodule FinanceWeb.TransactionLive do
     {:noreply,
      socket
      |> assign(:editing_transaction, transaction)
-     |> assign(:transaction_form, transaction_form(transaction))}
+     |> assign(:transaction_form, TransactionModal.build_form(transaction))}
   end
 
   def handle_event("close_transaction_form", _params, socket) do
@@ -328,19 +329,8 @@ defmodule FinanceWeb.TransactionLive do
   def handle_event("save_transaction", %{"transaction" => attrs}, socket) do
     scope = socket.assigns.current_scope
 
-    result =
-      case socket.assigns.editing_transaction do
-        :new -> Transactions.create_transaction(scope, attrs)
-        %Transaction{} = transaction -> Transactions.update_transaction(transaction, attrs)
-      end
-
-    case result do
-      {:ok, transaction} ->
-        if is_nil(transaction.group_id), do: Transactions.reclassify(transaction)
-
-        reloaded = Transactions.get_transaction!(scope, transaction.id)
-        Transactions.broadcast(scope.user.id, {:transaction_updated, reloaded})
-
+    case TransactionModal.save(scope, socket.assigns.editing_transaction, attrs) do
+      {:ok, _transaction} ->
         {:noreply,
          socket
          |> assign(editing_transaction: nil, transaction_form: nil)
@@ -712,12 +702,6 @@ defmodule FinanceWeb.TransactionLive do
   defp split_error_label(:group_not_found), do: "Kategorie nicht gefunden."
 
   defp split_error_label(other), do: "Splitbuchung fehlgeschlagen: #{inspect(other)}"
-
-  defp transaction_form(transaction) do
-    transaction
-    |> Ecto.Changeset.change()
-    |> to_form()
-  end
 
   # Without an explicit range the list is scoped to the current month — the full
   # history makes the default view unusable once a few years are imported.
@@ -1603,7 +1587,7 @@ defmodule FinanceWeb.TransactionLive do
         show_currency={@show_currency?}
       />
 
-      <.transaction_modal
+      <TransactionModal.transaction_modal
         :if={@transaction_form}
         form={@transaction_form}
         accounts={@accounts}
@@ -2021,213 +2005,6 @@ defmodule FinanceWeb.TransactionLive do
       {"Kundenreferenz", transaction.customer_reference}
     ]
     |> Enum.reject(fn {_label, value} -> value in [nil, false, ""] end)
-  end
-
-  attr :form, :any, required: true
-  attr :accounts, :list, required: true
-  attr :groups, :list, required: true
-  attr :new?, :boolean, required: true
-
-  defp transaction_modal(assigns) do
-    ~H"""
-    <div
-      id="transaction-modal"
-      class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4"
-      phx-window-keydown="close_transaction_form"
-      phx-key="escape"
-    >
-      <div class="w-full max-w-2xl rounded-lg border border-base-300 bg-base-100 shadow-xl">
-        <div class="flex items-baseline justify-between border-b border-base-300 px-5 py-3">
-          <h2 class="text-sm font-medium">
-            {if @new?, do: "Umsatz hinzufügen", else: "Umsatz bearbeiten"}
-          </h2>
-          <button
-            type="button"
-            phx-click="close_transaction_form"
-            aria-label="Schließen"
-            class="text-base-content/40 hover:text-base-content"
-          >
-            <.icon name="hero-x-mark" class="size-4" />
-          </button>
-        </div>
-
-        <.form
-          for={@form}
-          id="transaction-form"
-          phx-submit="save_transaction"
-          class="space-y-4 px-5 py-4"
-        >
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label class="text-xs text-base-content/70">Betrag (€)</label>
-              <input
-                type="number"
-                step="0.01"
-                name={@form[:amount].name}
-                value={Phoenix.HTML.Form.normalize_value("number", @form[:amount].value)}
-                required
-                placeholder="-12.34"
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm text-right font-mono tabular-nums"
-              />
-              <p
-                :for={msg <- Enum.map(@form[:amount].errors, &translate_error/1)}
-                class="mt-1 text-xs text-error"
-              >
-                {msg}
-              </p>
-            </div>
-            <div>
-              <label class="text-xs text-base-content/70">Buchungsdatum</label>
-              <input
-                type="date"
-                name={@form[:booking_date].name}
-                value={Phoenix.HTML.Form.normalize_value("date", @form[:booking_date].value)}
-                required
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              />
-              <p
-                :for={msg <- Enum.map(@form[:booking_date].errors, &translate_error/1)}
-                class="mt-1 text-xs text-error"
-              >
-                {msg}
-              </p>
-            </div>
-            <div>
-              <label class="text-xs text-base-content/70">
-                Wertstellung <span class="text-base-content/40">— optional</span>
-              </label>
-              <input
-                type="date"
-                name={@form[:value_date].name}
-                value={Phoenix.HTML.Form.normalize_value("date", @form[:value_date].value)}
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label class="text-xs text-base-content/70">Konto</label>
-              <select
-                name={@form[:account_id].name}
-                required
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              >
-                <option value="">— Konto wählen —</option>
-                <option
-                  :for={account <- @accounts}
-                  value={account.id}
-                  selected={to_string(account.id) == to_string(@form[:account_id].value)}
-                >
-                  {account.name}
-                </option>
-              </select>
-              <p
-                :for={msg <- Enum.map(@form[:account_id].errors, &translate_error/1)}
-                class="mt-1 text-xs text-error"
-              >
-                {msg}
-              </p>
-            </div>
-            <div>
-              <label class="text-xs text-base-content/70">Kategorie</label>
-              <select
-                name={@form[:group_id].name}
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              >
-                <option value="">— keine Kategorie —</option>
-                <option
-                  :for={{label, id} <- @groups}
-                  value={id}
-                  selected={to_string(id) == to_string(@form[:group_id].value)}
-                >
-                  {label}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label class="text-xs text-base-content/70">Empfänger</label>
-              <input
-                type="text"
-                name={@form[:payee].name}
-                value={Phoenix.HTML.Form.normalize_value("text", @form[:payee].value)}
-                placeholder="z. B. Supermarkt"
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label class="text-xs text-base-content/70">Zahler</label>
-              <input
-                type="text"
-                name={@form[:payer].name}
-                value={Phoenix.HTML.Form.normalize_value("text", @form[:payer].value)}
-                placeholder="z. B. Arbeitgeber"
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="text-xs text-base-content/70">Verwendungszweck</label>
-            <input
-              type="text"
-              name={@form[:purpose].name}
-              value={Phoenix.HTML.Form.normalize_value("text", @form[:purpose].value)}
-              placeholder="z. B. Wocheneinkauf"
-              class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label class="text-xs text-base-content/70">
-                Tags <span class="text-base-content/40">— durch Komma getrennt</span>
-              </label>
-              <input
-                type="text"
-                name={@form[:tags].name}
-                value={Enum.join(@form[:tags].value || [], ", ")}
-                placeholder="z. B. bar, urlaub"
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              />
-            </div>
-            <div>
-              <label class="text-xs text-base-content/70">Notiz</label>
-              <textarea
-                name={@form[:notes].name}
-                rows="2"
-                placeholder="Persönlicher Vermerk…"
-                class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
-              >{@form[:notes].value}</textarea>
-            </div>
-          </div>
-
-          <p class="text-xs text-base-content/50">
-            Negative Beträge sind Ausgaben, positive Einnahmen. Ohne Kategorie greifen die Regeln.
-          </p>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              phx-click="close_transaction_form"
-              class="rounded-md border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200"
-            >
-              Abbrechen
-            </button>
-            <button
-              type="submit"
-              class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content hover:opacity-90"
-            >
-              Speichern
-            </button>
-          </div>
-        </.form>
-      </div>
-    </div>
-    """
   end
 
   attr :transaction, :map, required: true

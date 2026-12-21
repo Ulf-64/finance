@@ -49,6 +49,40 @@ defmodule FinanceWeb.DashboardLiveTest do
     assert html =~ "REWE"
   end
 
+  test "edits a recent booking in the transaction dialog", %{
+    conn: conn,
+    scope: scope,
+    transaction: transaction
+  } do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    refute has_element?(view, "#transaction-modal")
+
+    view |> element("#edit-dashboard-transaction-#{transaction.id}") |> render_click()
+
+    assert has_element?(view, "#transaction-modal")
+    assert has_element?(view, "#transaction-form input[name='transaction[payee]'][value='REWE']")
+
+    view
+    |> form("#transaction-form", transaction: %{payee: "EDEKA", amount: "-42.00"})
+    |> render_submit()
+
+    refute has_element?(view, "#transaction-modal")
+    assert has_element?(view, "#dashboard-transaction-#{transaction.id}", "EDEKA")
+
+    updated = Finance.Transactions.get_transaction!(scope, transaction.id)
+    assert updated.payee == "EDEKA"
+    assert Decimal.equal?(updated.amount, Decimal.new("-42.00"))
+  end
+
+  test "closes the transaction dialog without saving", %{conn: conn, transaction: transaction} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    view |> element("#edit-dashboard-transaction-#{transaction.id}") |> render_click()
+    view |> element("#transaction-modal button[aria-label='Schließen']") |> render_click()
+
+    refute has_element?(view, "#transaction-modal")
+  end
+
   test "shows the merchant icon for each recent booking", %{conn: conn, transaction: transaction} do
     {:ok, view, _html} = live(conn, ~p"/dashboard")
 

@@ -18,7 +18,6 @@ defmodule FinanceWeb.AccountLive do
      |> assign(:editing_group, nil)
      |> assign(:group_form, nil)
      |> assign(:broker_sync, nil)
-     |> assign(:collapsed_groups, MapSet.new())
      |> assign(:fints_syncing, false)
      |> assign(:tan, nil)
      |> assign(:tan_task, nil)
@@ -268,17 +267,13 @@ defmodule FinanceWeb.AccountLive do
     {:noreply, assign(socket, editing_group: nil, group_form: nil)}
   end
 
-  # Collapse state is kept per session only; groups start expanded.
+  # The collapse state is stored on the group, so it survives reloads.
   def handle_event("toggle_group", %{"id" => id}, socket) do
-    id = String.to_integer(id)
-    collapsed = socket.assigns.collapsed_groups
+    scope = socket.assigns.current_scope
+    group = AccountGroups.get!(scope, id)
+    {:ok, _group} = AccountGroups.update(scope, group, %{expanded: not group.expanded})
 
-    collapsed =
-      if MapSet.member?(collapsed, id),
-        do: MapSet.delete(collapsed, id),
-        else: MapSet.put(collapsed, id)
-
-    {:noreply, socket |> assign(:collapsed_groups, collapsed) |> load_accounts()}
+    {:noreply, load_accounts(socket)}
   end
 
   def handle_event("save_group", %{"account_group" => attrs}, socket) do
@@ -338,7 +333,7 @@ defmodule FinanceWeb.AccountLive do
     |> assign(:merchant_icons, Finance.Merchants.list(scope))
     |> assign(
       :rows,
-      tree_rows(AccountGroups.tree(scope, accounts), socket.assigns.collapsed_groups)
+      tree_rows(AccountGroups.tree(scope, accounts))
     )
     |> assign(:group_options, AccountGroups.group_options(scope))
     |> assign(:total_balances, total_balances)
@@ -352,17 +347,13 @@ defmodule FinanceWeb.AccountLive do
   # Flattens the tree into table rows: each group (with the summed current
   # balance of every account below it) followed by its subgroups and accounts,
   # ungrouped accounts at the end. Collapsed groups keep their own row only.
-  defp tree_rows(%{groups: groups, accounts: accounts}, collapsed) do
-    Enum.flat_map(groups, &group_rows(&1, 0, collapsed)) ++
+  defp tree_rows(%{groups: groups, accounts: accounts}) do
+    Enum.flat_map(groups, &group_rows(&1, 0)) ++
       Enum.map(accounts, &account_row(&1, 0))
   end
 
-  defp group_rows(
-         %{group: group, children: children, accounts: accounts} = node,
-         depth,
-         collapsed
-       ) do
-    open? = not MapSet.member?(collapsed, group.id)
+  defp group_rows(%{group: group, children: children, accounts: accounts} = node, depth) do
+    open? = group.expanded
 
     rows = [
       %{
@@ -377,7 +368,7 @@ defmodule FinanceWeb.AccountLive do
     rows =
       if open? do
         rows ++
-          Enum.flat_map(children, &group_rows(&1, depth + 1, collapsed)) ++
+          Enum.flat_map(children, &group_rows(&1, depth + 1)) ++
           Enum.map(accounts, &account_row(&1, depth + 1))
       else
         rows

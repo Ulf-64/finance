@@ -389,6 +389,21 @@ defmodule FinanceWeb.AccountLiveTest do
       refute has_element?(view, "[id^=account-row-]")
     end
 
+    test "remembers collapsed groups across page loads", %{conn: conn, scope: scope} do
+      {:ok, privat} = AccountGroups.create(scope, %{"name" => "Privat"})
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+      view |> element("#toggle-group-#{privat.id}") |> render_click()
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+      assert has_element?(view, "#toggle-group-#{privat.id}[aria-expanded='false']")
+
+      view |> element("#toggle-group-#{privat.id}") |> render_click()
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+      assert has_element?(view, "#toggle-group-#{privat.id}[aria-expanded='true']")
+    end
+
     test "deleting a group moves its accounts up", %{conn: conn, scope: scope} do
       {:ok, privat} = AccountGroups.create(scope, %{"name" => "Privat"})
 

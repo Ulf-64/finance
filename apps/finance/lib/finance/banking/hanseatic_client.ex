@@ -286,80 +286,7 @@ defmodule Finance.Banking.HanseaticClient do
   defp account_with_transactions(session, account) do
     with {:ok, transactions} <- transactions(session, account),
          {:ok, balance} <- balance(session, account) do
-      log_account_shape(account, transactions)
       {:ok, Map.merge(account, %{"transactions" => transactions, "saldo" => balance})}
-    end
-  end
-
-  # The customer data is undocumented. To see how the bank describes an
-  # account, log its shape: field names, the flags that pick the transaction
-  # source, the source used and the number of bookings. No amounts, numbers
-  # or names are logged.
-  defp log_account_shape(account, transactions) do
-    creditcard = account["creditcard"]
-
-    Logger.info(
-      "Hanseatic account shape: " <>
-        inspect(%{
-          fields: account |> Map.keys() |> Enum.sort(),
-          product_type: account["productType"],
-          worldline_flag: account["isWorldlineAccount"],
-          creditcard_fields: if(is_map(creditcard), do: creditcard |> Map.keys() |> Enum.sort()),
-          creditcard_status: is_map(creditcard) && creditcard["status"],
-          saldo_present: Map.has_key?(account, "saldo"),
-          saldo_shape: value_shape(account["saldo"]),
-          transaction_shape: transactions |> List.first() |> value_shape(),
-          source: transaction_source(account),
-          transactions: length(transactions)
-        })
-    )
-  end
-
-  defp log_response_shape(source, body) do
-    nested =
-      for {key, value} <- body, is_map(value), into: %{} do
-        {key, value |> Map.keys() |> Enum.sort()}
-      end
-
-    Logger.info(
-      "Hanseatic #{source} transactions response: " <>
-        inspect(%{fields: body |> Map.keys() |> Enum.sort(), nested: nested})
-    )
-  end
-
-  # Type of a value, and for maps the field names with the type of each
-  # field, one level deep; never the value itself.
-  defp value_shape(nil), do: nil
-
-  defp value_shape(value) when is_map(value) do
-    for {key, field} <- value, into: %{} do
-      {key, if(is_map(field), do: field |> Map.keys() |> Enum.sort(), else: value_type(field))}
-    end
-  end
-
-  defp value_shape(value), do: value_type(value)
-
-  # Strings show their format, not their content: digits become 9 and
-  # letters a (e.g. "9999-99-99" or "99.99.9999"); long texts only their type.
-  defp value_type(value) when is_binary(value) and byte_size(value) <= 25 do
-    value
-    |> String.replace(~r/\d/, "9")
-    |> String.replace(~r/\p{L}/u, "a")
-  end
-
-  defp value_type(value) when is_binary(value), do: :text
-  defp value_type(value) when is_integer(value), do: :integer
-  defp value_type(value) when is_float(value), do: :float
-  defp value_type(value) when is_boolean(value), do: :boolean
-  defp value_type(value) when is_list(value), do: :list
-  defp value_type(nil), do: nil
-  defp value_type(_value), do: :other
-
-  defp transaction_source(account) do
-    cond do
-      worldline?(account) and present?(account["iban"]) -> :worldline
-      present?(account["accountNumber"]) -> :standard
-      true -> :none
     end
   end
 
@@ -384,7 +311,6 @@ defmodule Finance.Banking.HanseaticClient do
 
       case request(:get, path, auth: {:bearer, session.access_token}) do
         {:ok, %{status: status, body: body}} when status in 200..299 ->
-          if page == 1, do: log_response_shape(:standard, body)
           {:ok, body["transactions"] || [], body["more"] == true}
 
         {:ok, %{status: status}} ->
@@ -408,8 +334,6 @@ defmodule Finance.Banking.HanseaticClient do
 
       case request(:get, path, auth: {:bearer, session.access_token}) do
         {:ok, %{status: status, body: body}} when status in 200..299 ->
-          if page == 0, do: log_response_shape(:worldline, body)
-
           items =
             (get_in(body, ["pending", "items"]) || []) ++
               (get_in(body, ["booked", "items"]) || [])
@@ -490,7 +414,9 @@ defmodule Finance.Banking.HanseaticClient do
     recipient = tx["recipientName"]
     booked = tx["booked"] != false
     transaction_date = tx["transactionDate"]
-    booking_date = tx["bookingDate"] || transaction_date
+    # Credit card bookings carry `date` (booking) and `transactionDate`
+    # (purchase), both as "DD.MM.YYYY"; there is no `bookingDate`.
+    booking_date = tx["bookingDate"] || tx["date"] || transaction_date
 
     %{
       "external_id" => transaction_id(account, tx),
@@ -548,6 +474,11 @@ defmodule Finance.Banking.HanseaticClient do
 
   defp iso_date(nil), do: nil
   defp iso_date(%Date{} = date), do: Date.to_iso8601(date)
+
+  # German "DD.MM.YYYY", as in the credit card bookings.
+  defp iso_date(<<day::binary-size(2), ".", month::binary-size(2), ".", year::binary-size(4)>>) do
+    iso_date("#{year}-#{month}-#{day}")
+  end
 
   defp iso_date(value) when is_binary(value) do
     value

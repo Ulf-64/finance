@@ -71,7 +71,7 @@ defmodule FinanceWeb.TransactionImportLive do
       <.header>
         Datei-Import
         <:subtitle>
-          DKB, Hibiscus, MoneyMoney, PayPal, QIF, OFX/QFX, MT940 oder camt importieren
+          DKB, Hibiscus, MoneyMoney, PayPal, Crypto.com-Karte, QIF, OFX/QFX, MT940 oder camt importieren
         </:subtitle>
       </.header>
 
@@ -233,6 +233,7 @@ defmodule FinanceWeb.TransactionImportLive do
   defp format_label(:ofx), do: "OFX/QFX"
   defp format_label(:mt940), do: "MT940"
   defp format_label(:camt), do: "camt"
+  defp format_label(:crypto_com_card), do: "Crypto.com-Karte"
   defp format_label(:csv), do: "CSV"
   defp format_label(_), do: "Unbekannt"
 

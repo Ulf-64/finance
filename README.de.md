@@ -63,7 +63,7 @@ Alle Bilder zeigen die Demo-Daten aus `scripts/demo_data.exs`.
 ### Demo ausprobieren
 
 ```bash
-docker run --rm -p 4000:4000 -e DEMO_MODE=true registry.gitlab.com/elixir7442752/finance:0.3.4
+docker run --rm -p 4000:4000 -e DEMO_MODE=true registry.gitlab.com/elixir7442752/finance:0.3.5
 ```
 
 Dann http://localhost:4000 öffnen – die Anmeldeseite enthält die

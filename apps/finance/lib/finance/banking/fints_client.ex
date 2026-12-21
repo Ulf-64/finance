@@ -90,7 +90,7 @@ defmodule Finance.Banking.FinTSClient do
   @doc """
   Downloads new statement PDFs for `account`.
 
-  Uses `FinTS.Statements` (`HKKAU`/`HKEKA`) with the stored connection state.
+  Uses `FinTS.Statements` (`HKKAU`/`HKEKA` or `HKEKP`) with the stored connection state.
   `opts[:known]` is a list of `{year, number}` pairs already stored;
   `opts[:on_challenge]` answers PIN/TAN requests.
   """

@@ -20,6 +20,8 @@ const SHOTS = [
   // December has no income yet in the demo data; show November.
   { path: "/reports", name: "reports", act: (p) => p.click("#period-prev") },
   { path: "/liquiditaet", name: "liquidity" },
+  // Monthly demo history: the 12-month view shows it as a curve, not steps.
+  { path: "/depots", name: "depots", act: (p) => p.click('[phx-click="portfolio_range"][phx-value-days="365"]') },
   { path: "/depots/steuern", name: "tax" },
 ];
 

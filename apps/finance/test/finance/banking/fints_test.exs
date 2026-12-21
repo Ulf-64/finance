@@ -122,6 +122,32 @@ defmodule Finance.Banking.FinTSTest do
     assert count_transactions(account) == 2
   end
 
+  test "warns about bookings it has to drop", %{scope: scope} do
+    # A booking date the client could not parse arrives as nil.
+    undated = %{
+      "external_id" => "no-date",
+      "booking_date" => nil,
+      "amount" => "-9.99",
+      "currency" => "EUR",
+      "status" => "BOOK",
+      "raw" => %{}
+    }
+
+    payload =
+      update_in(@payload, ["accounts", Access.at(0), "transactions"], &[undated | &1])
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, summary} = import_payload(scope, payload)
+        assert summary.inserted == 2
+        assert summary.skipped == 1
+      end)
+
+    assert log =~ "dropped 1 booking(s)"
+    assert log =~ "booking_date"
+    refute log =~ "9.99"
+  end
+
   test "stores capital incomes from the imported bookings", %{scope: scope} do
     dividend = %{
       "external_id" => "div-1",

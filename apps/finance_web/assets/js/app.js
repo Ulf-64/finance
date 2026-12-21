@@ -228,8 +228,19 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
-// Print buttons (`<.print_button>`) dispatch this event.
-window.addEventListener("finance:print", () => window.print())
+// Print buttons (`<.print_button>`) dispatch this event. iOS silently ignores
+// window.print() in home-screen web apps (`navigator.standalone`), so there
+// the button's hint dialog offers to open the page in Safari instead.
+window.addEventListener("finance:print", event => {
+  const hint = navigator.standalone && document.getElementById(`${event.target.id}-hint`)
+
+  if (hint) {
+    hint.querySelector("a").href = window.location.href
+    hint.showModal()
+  } else {
+    window.print()
+  }
+})
 
 // Always print on the light theme: dark surfaces waste toner and browsers
 // drop background colors anyway, which would leave light text on white.

@@ -341,6 +341,9 @@ defmodule FinanceWeb.CoreComponents do
   Button that opens the browser's print dialog for the current page (saving
   as PDF goes through the same dialog). Navigation and controls are hidden by
   the print styles in `app.css`.
+
+  iOS ignores `window.print()` in home-screen web apps; there `app.js` opens
+  the hint dialog instead, which offers to open the page in Safari.
   """
   attr :id, :string, default: "print-button"
 
@@ -354,6 +357,39 @@ defmodule FinanceWeb.CoreComponents do
     >
       <.icon name="hero-printer-mini" class="size-4" /> Drucken
     </button>
+    <dialog
+      id={"#{@id}-hint"}
+      phx-update="ignore"
+      class="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-[var(--bg-elevated)] p-5 text-strong shadow-[var(--card-shadow)] backdrop:bg-black/40 print:hidden"
+    >
+      <div class="flex items-start gap-3">
+        <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--bg-soft)] text-muted">
+          <.icon name="hero-printer" class="size-5" />
+        </span>
+        <div class="space-y-1.5">
+          <h2 class="text-[15px] font-semibold tracking-tight">Drucken in Safari</h2>
+          <p class="text-[13px] text-muted">
+            In der App vom Home-Bildschirm lässt iPadOS kein Drucken zu. Öffne die Seite
+            in Safari und wähle dort Teilen → Drucken. Safari fragt beim ersten Mal nach
+            deiner Anmeldung.
+          </p>
+        </div>
+      </div>
+      <form method="dialog" class="mt-5 flex justify-end gap-2">
+        <button class="inline-flex cursor-pointer items-center rounded-full bg-[var(--bg-soft)] px-3.5 py-1.5 text-[13px] font-medium text-strong transition hover:bg-[var(--border-strong)]">
+          Schließen
+        </button>
+        <a
+          id={"#{@id}-safari"}
+          href="#"
+          target="_blank"
+          rel="noopener"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--accent-fg)] transition hover:bg-[var(--accent-hover)]"
+        >
+          <.icon name="hero-arrow-top-right-on-square-mini" class="size-4" /> In Safari öffnen
+        </a>
+      </form>
+    </dialog>
     """
   end
 

@@ -307,6 +307,8 @@ defmodule Finance.Banking.HanseaticClient do
           creditcard_fields: if(is_map(creditcard), do: creditcard |> Map.keys() |> Enum.sort()),
           creditcard_status: is_map(creditcard) && creditcard["status"],
           saldo_present: Map.has_key?(account, "saldo"),
+          saldo_shape: value_shape(account["saldo"]),
+          transaction_shape: transactions |> List.first() |> value_shape(),
           source: transaction_source(account),
           transactions: length(transactions)
         })
@@ -324,6 +326,34 @@ defmodule Finance.Banking.HanseaticClient do
         inspect(%{fields: body |> Map.keys() |> Enum.sort(), nested: nested})
     )
   end
+
+  # Type of a value, and for maps the field names with the type of each
+  # field, one level deep; never the value itself.
+  defp value_shape(nil), do: nil
+
+  defp value_shape(value) when is_map(value) do
+    for {key, field} <- value, into: %{} do
+      {key, if(is_map(field), do: field |> Map.keys() |> Enum.sort(), else: value_type(field))}
+    end
+  end
+
+  defp value_shape(value), do: value_type(value)
+
+  # Strings show their format, not their content: digits become 9 and
+  # letters a (e.g. "9999-99-99" or "99.99.9999"); long texts only their type.
+  defp value_type(value) when is_binary(value) and byte_size(value) <= 25 do
+    value
+    |> String.replace(~r/\d/, "9")
+    |> String.replace(~r/\p{L}/u, "a")
+  end
+
+  defp value_type(value) when is_binary(value), do: :text
+  defp value_type(value) when is_integer(value), do: :integer
+  defp value_type(value) when is_float(value), do: :float
+  defp value_type(value) when is_boolean(value), do: :boolean
+  defp value_type(value) when is_list(value), do: :list
+  defp value_type(nil), do: nil
+  defp value_type(_value), do: :other
 
   defp transaction_source(account) do
     cond do

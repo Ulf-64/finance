@@ -992,7 +992,8 @@ defmodule FinanceWeb.AccountLive do
             :if={row.kind == :group}
             id={"account-group-row-#{row.group.id}"}
             data-depth={row.depth}
-            class="group/row tree-indent flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl py-2 pr-3 transition-colors hover:bg-[var(--bg-base)] lg:flex-nowrap"
+            tabindex="0"
+            class="group/row tree-indent flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl py-2 pr-3 outline-none transition-colors hover:bg-[var(--bg-base)] focus-within:bg-[var(--bg-base)] md:flex-nowrap"
             style={indent(row.depth)}
           >
             <button
@@ -1040,7 +1041,7 @@ defmodule FinanceWeb.AccountLive do
             </div>
             <span
               class={[
-                "shrink-0 text-right text-[13px] font-semibold tabular-nums lg:w-36",
+                "shrink-0 text-right text-[13px] font-semibold tabular-nums md:w-36",
                 balance_class(row.totals)
               ]}
               title="Summe der aktuellen Salden in dieser Gruppe"
@@ -1361,10 +1362,11 @@ defmodule FinanceWeb.AccountLive do
     <div
       id={"account-row-#{@a.id}"}
       data-depth={@depth}
+      tabindex="0"
       class={[
         "group/row tree-indent flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl py-2.5 pr-3",
-        "transition-colors lg:flex-nowrap",
-        "hover:bg-[var(--bg-base)]",
+        "outline-none transition-colors md:flex-nowrap",
+        "hover:bg-[var(--bg-base)] focus-within:bg-[var(--bg-base)]",
         @a.closed && "opacity-60"
       ]}
       style={indent(@depth)}
@@ -1419,7 +1421,7 @@ defmodule FinanceWeb.AccountLive do
           Löschen
         </button>
       </div>
-      <div class="shrink-0 text-right lg:w-36">
+      <div class="shrink-0 text-right md:w-36">
         <div class={["text-[13.5px] font-medium tabular-nums", balance_class(@a.balances)]}>
           {Format.sums(@a.balances)}
         </div>
@@ -1448,13 +1450,15 @@ defmodule FinanceWeb.AccountLive do
     |> Enum.join(" · ")
   end
 
-  # Row actions show on hover (or keyboard focus) on wide screens. On narrow,
-  # touch-sized layouts there is no hover: they stay visible and move to a
-  # line of their own below the name, so they don't squeeze it out.
+  # Row actions show on hover or focus from tablet width on, so the row stays
+  # on one line. Touch devices have no hover: the row is focusable, the first
+  # tap reveals the actions, the second one hits them. Hidden actions ignore
+  # taps. On phones they stay visible on a line of their own below the name.
   defp row_actions_class do
     "order-last flex w-full shrink-0 items-center gap-1.5 pl-12 transition-opacity " <>
-      "lg:order-none lg:w-auto lg:pl-0 lg:opacity-0 lg:group-hover/row:opacity-100 " <>
-      "lg:group-focus-within/row:opacity-100"
+      "md:pointer-events-none md:order-none md:w-auto md:pl-0 md:opacity-0 " <>
+      "md:group-hover/row:pointer-events-auto md:group-hover/row:opacity-100 " <>
+      "md:group-focus-within/row:pointer-events-auto md:group-focus-within/row:opacity-100"
   end
 
   defp pill_class do

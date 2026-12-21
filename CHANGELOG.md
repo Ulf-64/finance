@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.8
+
+- /reports shows the last 12 months above the expenses by category, across
+  the full width. The chart keeps its size on wide screens; without budgets
+  the expenses panel takes the full width.
+
 ## 0.3.7
 
 - Comdirect, Trade Republic and Hanseatic Bank remember their login like

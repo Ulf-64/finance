@@ -3,6 +3,17 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.3
+
+- Import of the Crypto.com Visa card history (CSV from the Crypto.com App):
+  card payments, top-ups and refunds; foreign amounts and the crypto sold
+  for a top-up go into the purpose.
+- Offline accounts can be created without choosing a bank first, e.g. for
+  a credit card or cash.
+- Hanseatic Bank: every account list of the web app is read, so the credit
+  card appears as an account; a sync without any account now fails with a
+  message instead of storing an empty connection.
+
 ## 0.3.2
 
 - PDF statements from banks without `HKKAU`/`HKEKA`, such as DKB, via

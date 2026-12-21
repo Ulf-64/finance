@@ -33,6 +33,31 @@ defmodule Finance.DemoTest do
     assert Repo.aggregate(from(u in User, where: u.email == ^@email), :count) == 1
   end
 
+  test "the depot history rises into today's value without a jump" do
+    Demo.seed!(email: @email, months: 12)
+
+    user = Repo.get_by!(User, email: @email)
+
+    values =
+      Repo.all(
+        from(s in Finance.DepotValueSnapshot,
+          join: d in assoc(s, :depot),
+          where: d.user_id == ^user.id,
+          order_by: s.date,
+          select: s.value_eur
+        )
+      )
+
+    today = List.last(values)
+    last_month = Enum.at(values, -2)
+
+    # Monthly growth of 0.9 % plus at most 1.5 % noise: the newest monthly
+    # point stays within a few percent of today's value.
+    ratio = last_month |> Decimal.div(today) |> Decimal.to_float()
+    assert ratio > 0.97 and ratio < 1.01
+    assert Decimal.compare(hd(values), today) == :lt
+  end
+
   test "the offline source never reaches the network" do
     assert Demo.Offline.fetch("IWDA.AS") == {:error, :demo_mode}
     assert Demo.Offline.fetch("https://example.com/favicon.ico") == {:error, :demo_mode}

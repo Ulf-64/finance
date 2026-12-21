@@ -481,9 +481,12 @@ defmodule Finance.Demo do
 
     rows =
       for offset <- 0..(months - 1) do
-        growth = :math.pow(1.009, offset)
+        # Discount today's total by 0.9 % per month back, so the newest
+        # monthly point lands just below today's value and the curve rises
+        # into today instead of jumping up on the last day.
+        growth = :math.pow(1.009, offset - months)
         noise = 1 + (:rand.uniform() - 0.5) * 0.03
-        value_cents = round(total_cents * 0.74 * growth * noise)
+        value_cents = round(total_cents * growth * noise)
 
         %{
           depot_id: depot.id,

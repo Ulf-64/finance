@@ -384,6 +384,63 @@ defmodule Finance.Banking.HanseaticClientTest do
     end
   end
 
+  describe "fetch/3 account lists" do
+    # The field names are undocumented: a credit card under a list name the
+    # client does not know must still become an account.
+    test "reads accounts from any list in the customer data", %{bypass: bypass} do
+      session = %{login_id: @login_id, access_token: "access"}
+
+      Bypass.expect_once(bypass, "POST", "/customerinfo/1.0/initCustomer", fn conn ->
+        json(conn, %{"ok" => true})
+      end)
+
+      Bypass.expect_once(bypass, "GET", "/customerinfo/1.0/customerData", fn conn ->
+        json(conn, %{
+          "accounts" => %{
+            "creditCardAccounts" => [
+              %{
+                "accountNumber" => "4111111111111111",
+                "productType" => "creditCard",
+                "productLabel" => "GenialCard",
+                "saldo" => "-12.00"
+              }
+            ],
+            "creditAccounts" => [],
+            "hasDepot" => false
+          }
+        })
+      end)
+
+      Bypass.expect_once(
+        bypass,
+        "GET",
+        "/transaction/1.0/transactionsEnriched/4111111111111111",
+        fn conn -> json(conn, %{"transactions" => [], "more" => false}) end
+      )
+
+      assert {:ok, %{ledger: ledger}} = HanseaticClient.fetch(session, nil, :accounts)
+      assert [card] = ledger["accounts"]
+      assert card["kind"] == "credit_card"
+      assert card["type_label"] == "GenialCard"
+      assert card["balance"]["amount"] == "-12.00"
+    end
+
+    test "reports the lists when no account is found", %{bypass: bypass} do
+      session = %{login_id: @login_id, access_token: "access"}
+
+      Bypass.expect_once(bypass, "POST", "/customerinfo/1.0/initCustomer", fn conn ->
+        json(conn, %{"ok" => true})
+      end)
+
+      Bypass.expect_once(bypass, "GET", "/customerinfo/1.0/customerData", fn conn ->
+        json(conn, %{"accounts" => %{"creditAccounts" => [], "cards" => %{"count" => 1}}})
+      end)
+
+      assert {:error, {:hanseatic, :customer_data, {:no_accounts, ["cards", "creditAccounts"]}}} =
+               HanseaticClient.fetch(session, nil, :accounts)
+    end
+  end
+
   defp expect_sms_login(bypass) do
     Bypass.expect(bypass, "POST", "/token", fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)

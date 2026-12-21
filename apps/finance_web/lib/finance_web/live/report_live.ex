@@ -583,7 +583,7 @@ defmodule FinanceWeb.ReportLive do
           :if={not @cashflow_empty?}
           id="cashflow-chart"
           viewBox="0 0 480 150"
-          class="mt-4 h-auto w-full"
+          class="mx-auto mt-4 h-auto w-full max-w-xl"
           role="img"
           aria-label="Einnahmen und Ausgaben je Monat"
         >

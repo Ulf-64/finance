@@ -246,6 +246,7 @@ defmodule Finance.Banking.Sync do
 
   def upsert_attrs(account, attrs, opts) do
     {attrs, skipped} = Enum.split_with(attrs, &valid_attrs?/1)
+    warn_skipped(account, skipped)
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
     Repo.transaction(fn ->
@@ -314,6 +315,33 @@ defmodule Finance.Banking.Sync do
        do: true
 
   defp valid_attrs?(_), do: false
+
+  # Bookings without amount, booking date or id cannot be stored. Say so,
+  # with the missing fields per booking, but no values: a client that reads
+  # a field wrong (e.g. a date format) otherwise loses every booking quietly.
+  defp warn_skipped(_account, []), do: :ok
+
+  defp warn_skipped(account, skipped) do
+    missing =
+      skipped
+      |> Enum.flat_map(&missing_fields/1)
+      |> Enum.frequencies()
+
+    Logger.warning(
+      "Sync: dropped #{length(skipped)} booking(s) of account #{account.id} " <>
+        "without required fields: #{inspect(missing)}"
+    )
+  end
+
+  defp missing_fields(attrs) do
+    [
+      {:amount, match?(%Decimal{}, attrs[:amount])},
+      {:booking_date, match?(%Date{}, attrs[:booking_date])},
+      {:external_id, is_binary(attrs[:external_id])}
+    ]
+    |> Enum.reject(fn {_field, present?} -> present? end)
+    |> Enum.map(fn {field, _present?} -> field end)
+  end
 
   defp update_existing(transaction, attr, now) do
     fields =

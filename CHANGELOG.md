@@ -3,6 +3,11 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.5
+
+- Bank syncs log a warning when they have to drop bookings without amount,
+  booking date or id, naming the missing fields but no values.
+
 ## 0.3.4
 
 - Hanseatic Bank: credit card bookings are imported again. Their dates

@@ -47,7 +47,9 @@ defmodule Finance.Merchants.Catalog do
     "bank:hanseatic bank" =>
       "https://www.hanseaticbank.de/assets/hbcw/build/image/favicon_180x180.png",
     # ICO up to 256×256; the site has no apple-touch icon
-    "bank:trade republic" => "https://traderepublic.com/favicon.ico"
+    "bank:trade republic" => "https://traderepublic.com/favicon.ico",
+    # ICO with six sizes up to 256×256; no apple-touch icon (404 page)
+    "bank:crypto.com" => "https://crypto.com/favicon.ico"
   }
 
   @doc "Merchant key → verified logo URL."

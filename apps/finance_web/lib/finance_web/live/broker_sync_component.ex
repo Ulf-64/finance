@@ -13,6 +13,7 @@ defmodule FinanceWeb.BrokerSyncComponent do
   use FinanceWeb, :live_component
 
   alias Finance.Banking
+  alias Finance.Banking.BrokerLogins
   alias Finance.Depots
 
   @impl true
@@ -21,48 +22,34 @@ defmodule FinanceWeb.BrokerSyncComponent do
   end
 
   @impl true
+  def update(assigns, socket) do
+    {:ok, socket |> assign(assigns) |> load_login()}
+  end
+
+  @impl true
   def handle_event("cancel", _params, socket) do
     send(self(), {__MODULE__, :closed})
     {:noreply, socket}
   end
 
-  def handle_event("login", params, %{assigns: %{provider: :comdirect}} = socket) do
-    case Depots.comdirect_login(params["zugangsnummer"], params["pin"]) do
-      {:ok, session} ->
-        {:noreply, assign(socket, step: :await_tan, session: session)}
+  # A blank PIN field uses the cached PIN (see `Finance.Banking.BrokerLogins`).
+  def handle_event("login", params, socket) do
+    {login_id, pin} = credentials(socket.assigns.provider, params)
 
-      {:error, reason} ->
-        {:noreply,
-         socket
-         |> notify(:error, "Anmeldung fehlgeschlagen: #{inspect(reason)}")
-         |> assign(step: :login, session: nil)}
+    pin =
+      if blank?(pin), do: BrokerLogins.pin(socket.assigns.current_scope, key(socket)), else: pin
+
+    if pin do
+      {:noreply, login(socket, login_id, pin)}
+    else
+      {:noreply,
+       socket |> load_login() |> notify(:error, "Bitte #{secret_name(socket)} eingeben.")}
     end
   end
 
-  def handle_event("login", params, %{assigns: %{provider: :trade_republic}} = socket) do
-    case Depots.trade_republic_login(params["phone"], params["pin"]) do
-      {:ok, session} ->
-        {:noreply, assign(socket, step: :await_approval, session: session)}
-
-      {:error, reason} ->
-        {:noreply,
-         socket
-         |> notify(:error, trade_republic_error(reason, "Anmeldung fehlgeschlagen"))
-         |> assign(step: :login, session: nil)}
-    end
-  end
-
-  def handle_event("login", params, %{assigns: %{provider: :hanseatic}} = socket) do
-    case Banking.hanseatic_login(params["login_id"], params["password"]) do
-      {:ok, session} ->
-        {:noreply, assign(socket, step: hanseatic_step(session), session: session)}
-
-      {:error, reason} ->
-        {:noreply,
-         socket
-         |> notify(:error, hanseatic_error(reason, "Anmeldung fehlgeschlagen"))
-         |> assign(step: :login, session: nil)}
-    end
+  def handle_event("forget_pin", _params, socket) do
+    BrokerLogins.forget_pin(socket.assigns.current_scope, key(socket))
+    {:noreply, socket |> load_login() |> notify(:info, "#{secret_label(socket)} vergessen.")}
   end
 
   def handle_event("complete", params, %{assigns: %{provider: :comdirect}} = socket) do
@@ -117,6 +104,81 @@ defmodule FinanceWeb.BrokerSyncComponent do
       {:error, reason} ->
         {:noreply, notify(socket, :error, hanseatic_error(reason, "Abruf fehlgeschlagen"))}
     end
+  end
+
+  defp login(%{assigns: %{provider: :comdirect}} = socket, login_id, pin) do
+    case Depots.comdirect_login(login_id, pin) do
+      {:ok, session} ->
+        socket |> remember(login_id, pin) |> assign(step: :await_tan, session: session)
+
+      {:error, reason} ->
+        socket
+        |> login_failed()
+        |> notify(:error, "Anmeldung fehlgeschlagen: #{inspect(reason)}")
+    end
+  end
+
+  defp login(%{assigns: %{provider: :trade_republic}} = socket, login_id, pin) do
+    case Depots.trade_republic_login(login_id, pin) do
+      {:ok, session} ->
+        socket |> remember(login_id, pin) |> assign(step: :await_approval, session: session)
+
+      {:error, reason} ->
+        socket
+        |> login_failed()
+        |> notify(:error, trade_republic_error(reason, "Anmeldung fehlgeschlagen"))
+    end
+  end
+
+  defp login(%{assigns: %{provider: :hanseatic}} = socket, login_id, pin) do
+    case Banking.hanseatic_login(login_id, pin) do
+      {:ok, session} ->
+        socket
+        |> remember(login_id, pin)
+        |> assign(step: hanseatic_step(session), session: session)
+
+      {:error, reason} ->
+        socket
+        |> login_failed()
+        |> notify(:error, hanseatic_error(reason, "Anmeldung fehlgeschlagen"))
+    end
+  end
+
+  defp credentials(:comdirect, params), do: {params["zugangsnummer"], params["pin"]}
+  defp credentials(:trade_republic, params), do: {params["phone"], params["pin"]}
+  defp credentials(:hanseatic, params), do: {params["login_id"], params["password"]}
+
+  defp blank?(value), do: is_nil(value) or String.trim(value) == ""
+
+  defp key(socket), do: Atom.to_string(socket.assigns.provider)
+
+  defp secret_label(%{assigns: %{provider: :hanseatic}}), do: "Passwort"
+  defp secret_label(_socket), do: "PIN"
+
+  defp secret_name(%{assigns: %{provider: :hanseatic}}), do: "das Passwort"
+  defp secret_name(_socket), do: "die PIN"
+
+  # The login id and the cached-PIN flag prefill the login form.
+  defp load_login(socket) do
+    %{current_scope: scope} = socket.assigns
+
+    assign(socket,
+      login_id: BrokerLogins.login_id(scope, key(socket)),
+      pin_cached: BrokerLogins.pin_cached?(scope, key(socket))
+    )
+  end
+
+  # Only an accepted login is remembered, as with FinTS.
+  defp remember(socket, login_id, pin) do
+    BrokerLogins.remember(socket.assigns.current_scope, key(socket), login_id, pin)
+    load_login(socket)
+  end
+
+  # Resending a wrong cached PIN risks a lock, so it is forgotten on any
+  # failed login.
+  defp login_failed(socket) do
+    BrokerLogins.forget_pin(socket.assigns.current_scope, key(socket))
+    socket |> load_login() |> assign(step: :login, session: nil)
   end
 
   defp done(socket, summary) do
@@ -281,6 +343,7 @@ defmodule FinanceWeb.BrokerSyncComponent do
             <input
               type="text"
               name="login_id"
+              value={@login_id}
               inputmode="numeric"
               autocomplete="username"
               required
@@ -293,13 +356,14 @@ defmodule FinanceWeb.BrokerSyncComponent do
               type="password"
               name="password"
               autocomplete="current-password"
-              required
+              required={not @pin_cached}
+              placeholder={if @pin_cached, do: "gespeichert"}
               class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
             />
           </div>
         </div>
         <p class="text-xs text-base-content/50">
-          Benutzername und Passwort werden nur für diese Anmeldung verwendet und nicht gespeichert.
+          Der Benutzername wird gespeichert, das Passwort bis zu 24 Stunden nur im Arbeitsspeicher.
           Die Hanseatic Bank bestätigt den Login über die Secure App, per SMS oder E-Mail-Code.
         </p>
         <p class="text-xs text-warning">
@@ -322,6 +386,17 @@ defmodule FinanceWeb.BrokerSyncComponent do
             class="rounded-md border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200"
           >
             Abbrechen
+          </button>
+          <button
+            :if={@pin_cached}
+            type="button"
+            id="hanseatic-forget-pin"
+            phx-click="forget_pin"
+            phx-target={@myself}
+            title="Passwort aus dem Arbeitsspeicher löschen"
+            class="ml-auto rounded-md px-3 py-1.5 text-sm text-base-content/70 hover:bg-base-200"
+          >
+            Passwort vergessen
           </button>
         </div>
       </.form>
@@ -437,6 +512,7 @@ defmodule FinanceWeb.BrokerSyncComponent do
             <input
               type="tel"
               name="phone"
+              value={@login_id}
               placeholder="0170 1234567 oder +49 170 1234567"
               autocomplete="username"
               required
@@ -449,14 +525,15 @@ defmodule FinanceWeb.BrokerSyncComponent do
               type="password"
               name="pin"
               autocomplete="current-password"
-              required
+              required={not @pin_cached}
+              placeholder={if @pin_cached, do: "gespeichert"}
               class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
             />
           </div>
         </div>
         <p class="text-xs text-base-content/50">
-          Ohne Ländervorwahl wird +49 angenommen. Telefonnummer und PIN werden nur für diese
-          Anmeldung verwendet und nicht gespeichert. Trade Republic bestätigt den Login per Push
+          Ohne Ländervorwahl wird +49 angenommen. Die Telefonnummer wird gespeichert, die PIN
+          bis zu 24 Stunden nur im Arbeitsspeicher. Trade Republic bestätigt den Login per Push
           in der App; Kinderdepots werden nicht unterstützt.
         </p>
         <p class="text-xs text-warning">
@@ -479,6 +556,17 @@ defmodule FinanceWeb.BrokerSyncComponent do
             class="rounded-md border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200"
           >
             Abbrechen
+          </button>
+          <button
+            :if={@pin_cached}
+            type="button"
+            id="trade-republic-forget-pin"
+            phx-click="forget_pin"
+            phx-target={@myself}
+            title="PIN aus dem Arbeitsspeicher löschen"
+            class="ml-auto rounded-md px-3 py-1.5 text-sm text-base-content/70 hover:bg-base-200"
+          >
+            PIN vergessen
           </button>
         </div>
       </.form>
@@ -550,6 +638,7 @@ defmodule FinanceWeb.BrokerSyncComponent do
             <input
               type="text"
               name="zugangsnummer"
+              value={@login_id}
               autocomplete="off"
               required
               class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
@@ -561,13 +650,14 @@ defmodule FinanceWeb.BrokerSyncComponent do
               type="password"
               name="pin"
               autocomplete="off"
-              required
+              required={not @pin_cached}
+              placeholder={if @pin_cached, do: "gespeichert"}
               class="mt-1 block w-full rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
             />
           </div>
         </div>
         <p class="text-xs text-base-content/50">
-          Zugangsnummer und PIN werden nur für diese Anmeldung verwendet und nicht gespeichert.
+          Die Zugangsnummer wird gespeichert, die PIN bis zu 24 Stunden nur im Arbeitsspeicher.
         </p>
         <div class="flex gap-2">
           <button
@@ -584,6 +674,17 @@ defmodule FinanceWeb.BrokerSyncComponent do
             class="rounded-md border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200"
           >
             Abbrechen
+          </button>
+          <button
+            :if={@pin_cached}
+            type="button"
+            id="comdirect-forget-pin"
+            phx-click="forget_pin"
+            phx-target={@myself}
+            title="PIN aus dem Arbeitsspeicher löschen"
+            class="ml-auto rounded-md px-3 py-1.5 text-sm text-base-content/70 hover:bg-base-200"
+          >
+            PIN vergessen
           </button>
         </div>
       </.form>

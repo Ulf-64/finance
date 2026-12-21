@@ -11,6 +11,7 @@ defmodule Finance.Transactions.Import do
     * MT940 (`.sta`, `.mt940`, `.940`)
     * camt.052/.053 XML
     * PayPal activity download (German CSV)
+    * Crypto.com Visa card history (CSV from the Crypto.com App)
 
   The format is detected by extension first, then by content. SEPA pain.001/
   pain.008 are payment orders, not statements, and are intentionally not
@@ -26,6 +27,7 @@ defmodule Finance.Transactions.Import do
 
   alias Finance.Transactions.{
     CamtImporter,
+    CryptoComCardImporter,
     CsvImporter,
     Mt940Importer,
     OfxImporter,
@@ -45,6 +47,7 @@ defmodule Finance.Transactions.Import do
       :mt940 -> Mt940Importer.import(binary, opts)
       :camt -> CamtImporter.import(binary, opts)
       :paypal -> PaypalImporter.import(binary, opts)
+      :crypto_com_card -> CryptoComCardImporter.import(binary, opts)
     end
   end
 
@@ -86,6 +89,9 @@ defmodule Finance.Transactions.Import do
 
       PaypalImporter.paypal?(content) ->
         :paypal
+
+      CryptoComCardImporter.crypto_com?(content) ->
+        :crypto_com_card
 
       true ->
         :csv

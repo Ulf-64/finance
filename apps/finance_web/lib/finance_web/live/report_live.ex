@@ -564,7 +564,70 @@ defmodule FinanceWeb.ReportLive do
         Vergleich mit {format_period(@prev_from, @prev_to)}
       </p>
 
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+      <section id="cashflow" class="surface-panel p-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 class="text-[15px] font-semibold tracking-tight text-strong">Letzte 12 Monate</h2>
+          <div class="flex gap-3 text-xs text-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2 rounded-full bg-[var(--accent)] opacity-30" /> Einnahmen
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2 rounded-full bg-[var(--accent)]" /> Ausgaben
+            </span>
+          </div>
+        </div>
+        <p :if={@cashflow_empty?} class="py-10 text-center text-[13px] text-muted">
+          Noch keine Buchungen in den letzten 12 Monaten.
+        </p>
+        <svg
+          :if={not @cashflow_empty?}
+          id="cashflow-chart"
+          viewBox="0 0 480 150"
+          class="mt-4 h-auto w-full"
+          role="img"
+          aria-label="Einnahmen und Ausgaben je Monat"
+        >
+          <g :for={bar <- @cashflow} data-month={Date.to_iso8601(bar.month)}>
+            <rect
+              x={bar.x + 6}
+              y={128 - bar.income}
+              width="13"
+              height={max(bar.income, 1)}
+              rx="3"
+              fill="var(--accent)"
+              opacity={if(bar.selected?, do: "0.35", else: "0.15")}
+            >
+              <title>{month_label(bar.month)}</title>
+            </rect>
+            <rect
+              x={bar.x + 21}
+              y={128 - bar.expenses}
+              width="13"
+              height={max(bar.expenses, 1)}
+              rx="3"
+              fill="var(--accent)"
+              opacity={if(bar.selected?, do: "1", else: "0.5")}
+            >
+              <title>{month_label(bar.month)}</title>
+            </rect>
+            <text
+              x={bar.x + 20}
+              y="146"
+              text-anchor="middle"
+              font-size="11"
+              fill={if(bar.selected?, do: "var(--text-strong)", else: "var(--text-muted)")}
+              font-weight={if(bar.selected?, do: "600", else: "400")}
+            >
+              {bar.label}
+            </text>
+          </g>
+        </svg>
+      </section>
+
+      <div class={[
+        "grid gap-4 lg:items-start",
+        @budgets != [] && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
+      ]}>
         <section id="expenses" class="surface-panel p-6">
           <h2 class="text-[15px] font-semibold tracking-tight text-strong">
             Ausgaben nach Kategorie
@@ -676,66 +739,6 @@ defmodule FinanceWeb.ReportLive do
         </section>
 
         <div class="space-y-4">
-          <section id="cashflow" class="surface-panel p-6">
-            <div class="flex items-baseline justify-between gap-3">
-              <h2 class="text-[15px] font-semibold tracking-tight text-strong">Letzte 12 Monate</h2>
-              <div class="flex gap-3 text-xs text-muted">
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-[var(--accent)] opacity-30" /> Einnahmen
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="size-2 rounded-full bg-[var(--accent)]" /> Ausgaben
-                </span>
-              </div>
-            </div>
-            <p :if={@cashflow_empty?} class="py-10 text-center text-[13px] text-muted">
-              Noch keine Buchungen in den letzten 12 Monaten.
-            </p>
-            <svg
-              :if={not @cashflow_empty?}
-              id="cashflow-chart"
-              viewBox="0 0 480 150"
-              class="mt-4 h-auto w-full"
-              role="img"
-              aria-label="Einnahmen und Ausgaben je Monat"
-            >
-              <g :for={bar <- @cashflow} data-month={Date.to_iso8601(bar.month)}>
-                <rect
-                  x={bar.x + 6}
-                  y={128 - bar.income}
-                  width="13"
-                  height={max(bar.income, 1)}
-                  rx="3"
-                  fill="var(--accent)"
-                  opacity={if(bar.selected?, do: "0.35", else: "0.15")}
-                >
-                  <title>{month_label(bar.month)}</title>
-                </rect>
-                <rect
-                  x={bar.x + 21}
-                  y={128 - bar.expenses}
-                  width="13"
-                  height={max(bar.expenses, 1)}
-                  rx="3"
-                  fill="var(--accent)"
-                  opacity={if(bar.selected?, do: "1", else: "0.5")}
-                >
-                  <title>{month_label(bar.month)}</title>
-                </rect>
-                <text
-                  x={bar.x + 20}
-                  y="146"
-                  text-anchor="middle"
-                  font-size="11"
-                  fill={if(bar.selected?, do: "var(--text-strong)", else: "var(--text-muted)")}
-                  font-weight={if(bar.selected?, do: "600", else: "400")}
-                >
-                  {bar.label}
-                </text>
-              </g>
-            </svg>
-          </section>
-
           <%!-- Budgets: current period per category (month, quarter or year),
                 independent of the period above. Hidden entirely when no
                 category has a budget or all are hidden from reports. --%>

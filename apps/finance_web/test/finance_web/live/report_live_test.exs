@@ -39,6 +39,19 @@ defmodule FinanceWeb.ReportLiveTest do
       assert html =~ ~s(value="#{Date.to_iso8601(today)}")
     end
 
+    test "shows the last 12 months above the expenses by category", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/reports")
+
+      ids =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#cashflow, #expenses")
+        |> LazyHTML.attribute("id")
+
+      assert ids == ["cashflow", "expenses"]
+    end
+
     test "shows empty state when there are no expenses in range", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/reports")
       assert html =~ "Keine Ausgaben im gewählten Zeitraum"

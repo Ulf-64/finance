@@ -104,7 +104,9 @@ defmodule FinanceWeb.CategoryLiveTest do
           "apply_to_account_id" => to_string(account.id),
           "color" => "4f46e5",
           "show_in_reports" => "false",
-          "show_in_diagrams" => "true"
+          "show_in_diagrams" => "true",
+          "transfer" => "true",
+          "net_refunds" => "false"
         }
       })
       |> render_submit()
@@ -115,6 +117,9 @@ defmodule FinanceWeb.CategoryLiveTest do
       assert group.apply_to_account_id == account.id
       refute group.show_in_reports
       assert group.show_in_diagrams
+      assert group.transfer
+      refute group.net_refunds
+      assert has_element?(view, "#category-transfer-#{group.id}")
 
       html = render(view)
       assert html =~ "jährlich"

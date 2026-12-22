@@ -165,7 +165,8 @@ defmodule FinanceWeb.ReportLive do
         tree
         |> CategoryGroups.rows_with_totals(Map.new(prev_rows, &{&1.id, &1.total}))
         |> Map.new(&{{&1.kind, &1.id}, &1.total}),
-      ring: ring(for(row <- ring_rows, row.depth == 0, do: row))
+      # A category whose refunds outweigh its expenses has no slice.
+      ring: ring(for(row <- ring_rows, row.depth == 0, Decimal.gt?(row.total, 0), do: row))
     }
   end
 
@@ -413,7 +414,13 @@ defmodule FinanceWeb.ReportLive do
 
   defp share(%Decimal{} = part, %Decimal{} = whole) do
     if Decimal.gt?(whole, 0),
-      do: part |> Decimal.div(whole) |> Decimal.mult(100) |> Decimal.to_float() |> min(100.0),
+      do:
+        part
+        |> Decimal.div(whole)
+        |> Decimal.mult(100)
+        |> Decimal.to_float()
+        |> min(100.0)
+        |> max(0.0),
       else: 0
   end
 

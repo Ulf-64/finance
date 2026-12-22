@@ -91,6 +91,20 @@ defmodule FinanceWeb.ReportLiveTest do
       refute has_element?(view, "#expense-category-#{salary.id}")
     end
 
+    test "leaves transfer categories out of income and expenses", %{conn: conn, scope: scope} do
+      {:ok, bitcoin} =
+        Transactions.create_group(scope, %{name: "Bitcoin", transfer: true})
+
+      create_transaction(scope, %{group_id: bitcoin.id, amount: "800.00"})
+      create_transaction(scope, %{group_id: bitcoin.id, amount: "-500.00"})
+
+      {:ok, view, _html} = live(conn, ~p"/reports")
+
+      refute has_element?(view, "#income-category-#{bitcoin.id}")
+      refute has_element?(view, "#expense-category-#{bitcoin.id}")
+      assert has_element?(view, "#income", "Keine Einnahmen im gewählten Zeitraum")
+    end
+
     test "shows an empty state when there is no income in range", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/reports")
       assert has_element?(view, "#income", "Keine Einnahmen im gewählten Zeitraum")

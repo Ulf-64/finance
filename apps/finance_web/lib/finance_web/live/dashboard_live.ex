@@ -44,8 +44,24 @@ defmodule FinanceWeb.DashboardLive do
       if transaction.account_id,
         do: Finance.Accounts.get_account!(scope, transaction.account_id)
 
-    {:noreply, assign(socket, viewing_transaction: transaction, viewing_account: account)}
+    {:noreply,
+     socket
+     |> assign(viewing_transaction: transaction, viewing_account: account)
+     |> assign(:groups, Finance.CategoryGroups.category_options(scope))}
   end
+
+  # The category is the one field editable right in the details; the
+  # broadcast from `set_group/3` refreshes the recent bookings.
+  def handle_event("set_group", %{"transaction_id" => id, "group_id" => group_id}, socket)
+      when group_id != "" do
+    scope = socket.assigns.current_scope
+    transaction = Transactions.get_transaction!(scope, id)
+    {:ok, _} = Transactions.set_group(scope, transaction, group_id)
+
+    {:noreply, assign(socket, :viewing_transaction, Transactions.get_transaction!(scope, id))}
+  end
+
+  def handle_event("set_group", _params, socket), do: {:noreply, socket}
 
   def handle_event("close_transaction_details", _params, socket) do
     {:noreply, assign(socket, viewing_transaction: nil, viewing_account: nil)}
@@ -515,6 +531,7 @@ defmodule FinanceWeb.DashboardLive do
         :if={@viewing_transaction}
         transaction={@viewing_transaction}
         account={@viewing_account}
+        groups={@groups}
         icons={@merchant_icons}
       />
 
@@ -533,6 +550,7 @@ defmodule FinanceWeb.DashboardLive do
   # dialog from `sm` up.
   attr :transaction, :map, required: true
   attr :account, :map, default: nil
+  attr :groups, :list, required: true
   attr :icons, :map, required: true
 
   defp transaction_details(assigns) do
@@ -575,8 +593,38 @@ defmodule FinanceWeb.DashboardLive do
 
           <dl class="mt-4 divide-y divide-[var(--border-faint)] text-[13px]">
             <.detail_row label="Konto">{(@account && @account.name) || "—"}</.detail_row>
-            <.detail_row label="Kategorie">
-              {(@transaction.group && @transaction.group.name) || "—"}
+            <%!-- Split bookings carry their categories on the parts. --%>
+            <div :if={@transaction.splitted != 1} class="flex items-center gap-4 py-2.5">
+              <label for="transaction-details-group" class="w-32 shrink-0 text-muted">
+                Kategorie
+              </label>
+              <form id="transaction-details-group-form" phx-change="set_group" class="min-w-0 flex-1">
+                <input type="hidden" name="transaction_id" value={@transaction.id} />
+                <select
+                  name="group_id"
+                  id="transaction-details-group"
+                  class={[
+                    "w-full cursor-pointer truncate rounded-md border border-base-300 bg-base-100 px-2 py-1 text-base sm:text-[13px]",
+                    if(@transaction.group_id, do: "text-strong", else: "text-[var(--accent)]")
+                  ]}
+                >
+                  <option value="">Kategorie wählen</option>
+                  <option
+                    :for={{label, id} <- @groups}
+                    value={id}
+                    selected={@transaction.group_id == id}
+                  >
+                    {label}
+                  </option>
+                </select>
+              </form>
+            </div>
+            <.detail_row :if={@transaction.splitted == 1} label="Kategorie">
+              Aufgeteilt in {length(@transaction.parts)} {ngettext(
+                "Teil",
+                "Teile",
+                length(@transaction.parts)
+              )}
             </.detail_row>
             <.detail_row
               :if={@transaction.value_date && @transaction.value_date != @transaction.booking_date}

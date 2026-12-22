@@ -68,6 +68,27 @@ defmodule FinanceWeb.DashboardLiveTest do
     refute has_element?(view, "#transaction-details")
   end
 
+  test "changes the category right in the details", %{
+    conn: conn,
+    scope: scope,
+    transaction: transaction
+  } do
+    group = group_fixture(scope, "Lebensmittel")
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    view |> element("#show-dashboard-transaction-#{transaction.id}") |> render_click()
+
+    view
+    |> form("#transaction-details-group-form", %{
+      transaction_id: transaction.id,
+      group_id: group.id
+    })
+    |> render_change()
+
+    assert has_element?(view, "#transaction-details-group option[selected]", "Lebensmittel")
+    assert Finance.Transactions.get_transaction!(scope, transaction.id).group_id == group.id
+  end
+
   test "edits a recent booking from its details", %{
     conn: conn,
     scope: scope,

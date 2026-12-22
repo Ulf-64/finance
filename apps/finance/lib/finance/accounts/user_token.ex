@@ -119,15 +119,23 @@ defmodule Finance.Accounts.UserToken do
     end
   end
 
+  # A read-only MCP token and one that may also change data.
+  @mcp_contexts ~w(mcp mcp_write)
+
+  @doc "The token contexts of MCP tokens: read-only and write."
+  def mcp_contexts, do: @mcp_contexts
+
   @doc """
   Builds a personal MCP access token. Returns the encoded token, shown to the
   user exactly once, and the struct to insert, which stores only its hash.
-  MCP tokens do not expire; they stay valid until revoked.
+  MCP tokens do not expire; they stay valid until revoked. With `write?` the
+  token may also use the MCP tools that change data.
   """
-  def build_mcp_token(user), do: build_hashed_token(user, "mcp", nil)
+  def build_mcp_token(user, write? \\ false),
+    do: build_hashed_token(user, if(write?, do: "mcp_write", else: "mcp"), nil)
 
   @doc """
-  Returns the query for the user owning the given encoded MCP token, or
+  Returns the query for `{user, context}` of the given encoded MCP token, or
   `:error` when the token is not valid Base64.
   """
   def verify_mcp_token_query(token) do
@@ -136,9 +144,10 @@ defmodule Finance.Accounts.UserToken do
         hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
 
         query =
-          from token in by_token_and_context_query(hashed_token, "mcp"),
+          from token in UserToken,
+            where: token.token == ^hashed_token and token.context in @mcp_contexts,
             join: user in assoc(token, :user),
-            select: user
+            select: {user, token.context}
 
         {:ok, query}
 

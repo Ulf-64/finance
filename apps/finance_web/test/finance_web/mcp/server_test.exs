@@ -2,6 +2,7 @@ defmodule FinanceWeb.MCP.ServerTest do
   use FinanceWeb.ConnCase, async: false
 
   import Finance.AccountsFixtures
+  import Finance.DepotsFixtures
   import Finance.TransactionsFixtures
 
   alias Finance.Accounts
@@ -45,6 +46,12 @@ defmodule FinanceWeb.MCP.ServerTest do
 
   # Calls a tool and returns the decoded JSON payload of its first content block.
   defp call_tool(token, name, args \\ %{}) do
+    %{"result" => result} = call_raw(token, name, args)
+    result
+  end
+
+  # Calls a tool and returns the whole decoded JSON-RPC response.
+  defp call_raw(token, name, args) do
     session_id = initialize(token)
 
     conn =
@@ -56,8 +63,18 @@ defmodule FinanceWeb.MCP.ServerTest do
       )
 
     assert conn.status == 200
-    %{"result" => result} = decode(conn.resp_body)
-    result
+    decode(conn.resp_body)
+  end
+
+  defp tool_names(token) do
+    session_id = initialize(token)
+    conn = rpc(build_conn(), token, %{jsonrpc: "2.0", id: 2, method: "tools/list"}, session_id)
+    conn.resp_body |> decode() |> get_in(["result", "tools"]) |> Enum.map(& &1["name"])
+  end
+
+  defp write_token(user) do
+    {token, _} = Accounts.create_mcp_token(user, write: true)
+    token
   end
 
   defp payload(%{"content" => [%{"text" => text} | _]}), do: Jason.decode!(text)
@@ -87,15 +104,29 @@ defmodule FinanceWeb.MCP.ServerTest do
     end
   end
 
-  test "lists all read-only tools", %{token: token} do
-    session_id = initialize(token)
-    conn = rpc(build_conn(), token, %{jsonrpc: "2.0", id: 2, method: "tools/list"}, session_id)
+  @read_tools ~w(account_balance_history anomalies budget_status compare_periods list_accounts
+                 list_categories list_rules list_subscriptions liquidity_forecast
+                 portfolio_summary search_transactions spending_summary spending_total
+                 tax_overview test_rule top_counterparties uncategorized_transactions)
+  @write_tools ~w(add_tags create_rule set_category set_note)
 
-    names = conn.resp_body |> decode() |> get_in(["result", "tools"]) |> Enum.map(& &1["name"])
+  test "a read-only token lists only the read-only tools", %{token: token} do
+    assert Enum.sort(tool_names(token)) == Enum.sort(@read_tools)
+  end
 
-    assert Enum.sort(names) ==
-             ~w(list_accounts list_categories list_rules list_subscriptions search_transactions
-                spending_summary test_rule uncategorized_transactions)
+  test "a write token also lists the tools that change data", %{user: user} do
+    assert Enum.sort(tool_names(write_token(user))) == Enum.sort(@read_tools ++ @write_tools)
+  end
+
+  test "a read-only token cannot call a write tool", %{scope: scope, token: token} do
+    transaction = transaction_fixture(scope, %{payee: "REWE"})
+    group = group_fixture(scope, "Lebensmittel")
+
+    response =
+      call_raw(token, "set_category", %{transaction_id: transaction.id, category_id: group.id})
+
+    assert response["error"] || get_in(response, ["result", "isError"])
+    assert Finance.Transactions.get_transaction!(scope, transaction.id).group_id != group.id
   end
 
   describe "search_transactions" do
@@ -180,5 +211,220 @@ defmodule FinanceWeb.MCP.ServerTest do
 
     assert result["total"] == 1
     assert [%{"payee" => "Unbekannt", "category" => "Sonstiges"}] = result["transactions"]
+  end
+
+  describe "spending_total" do
+    test "sums all matches per currency without a row limit", %{scope: scope, token: token} do
+      for _ <- 1..3, do: transaction_fixture(scope, %{payee: "Café Kaffeebar", amount: "-3.50"})
+      transaction_fixture(scope, %{payee: "Café Kaffeebar", amount: "5.00"})
+      transaction_fixture(scope, %{payee: "Aral", amount: "-60.00"})
+
+      result = token |> call_tool("spending_total", %{search: "Kaffeebar"}) |> payload()
+
+      assert result["totals"] == [
+               %{
+                 "currency" => "EUR",
+                 "count" => 4,
+                 "income" => "5.00",
+                 "expenses" => "10.50",
+                 "net" => "-5.50"
+               }
+             ]
+    end
+  end
+
+  test "top_counterparties ranks by spend", %{scope: scope, token: token} do
+    transaction_fixture(scope, %{payee: "Miete", amount: "-900.00", booking_date: ~D[2026-03-01]})
+    transaction_fixture(scope, %{payee: "REWE", amount: "-40.00", booking_date: ~D[2026-03-02]})
+    transaction_fixture(scope, %{payee: "REWE", amount: "-20.00", booking_date: ~D[2026-03-09]})
+
+    result =
+      token
+      |> call_tool("top_counterparties", %{from: "2026-03-01", to: "2026-03-31"})
+      |> payload()
+
+    assert [
+             %{"counterparty" => "Miete", "total" => "900.00", "count" => 1},
+             %{"counterparty" => "REWE", "total" => "60.00", "count" => 2}
+           ] = result["counterparties"]
+  end
+
+  test "compare_periods shows the change per category", %{scope: scope, token: token} do
+    group = group_fixture(scope, "Lebensmittel")
+
+    for {amount, date} <- [{"-100.00", ~D[2026-01-10]}, {"-160.00", ~D[2026-02-10]}] do
+      t = transaction_fixture(scope, %{amount: amount, booking_date: date})
+      Finance.Transactions.assign_group(t, group, "manual")
+    end
+
+    result =
+      token
+      |> call_tool("compare_periods", %{
+        from_a: "2026-01-01",
+        to_a: "2026-01-31",
+        from_b: "2026-02-01",
+        to_b: "2026-02-28"
+      })
+      |> payload()
+
+    assert result["period_a"]["expenses_total"] == "100.00"
+    assert result["period_b"]["expenses_total"] == "160.00"
+
+    assert [%{"category" => "Lebensmittel", "a" => "100.00", "b" => "160.00", "delta" => "60.00"}] =
+             result["expenses_by_category"]
+  end
+
+  test "portfolio_summary lists depots and positions", %{scope: scope, token: token} do
+    depot = depot_fixture(scope, %{name: "Depot A"})
+    holding_fixture(depot, %{current_price: "100", purchase_price: "80", fx_rate_eur: "1"})
+
+    result = token |> call_tool("portfolio_summary") |> payload()
+
+    assert [%{"name" => "Depot A", "holdings" => [holding]}] = result["depots"]
+    assert holding["name"] == "SAP SE"
+    assert holding["value_eur"] == "1000.00"
+    assert holding["profit"] == "200.00"
+  end
+
+  test "liquidity_forecast projects from the opening balance", %{scope: scope, token: token} do
+    {:ok, _} = Accounts.create_account(scope, %{name: "Giro", balance: "1500"})
+
+    result = token |> call_tool("liquidity_forecast", %{horizon_days: 14}) |> payload()
+
+    assert result["opening_balance"] == "1500.00"
+    assert result["start_date"] == Date.to_iso8601(Date.utc_today())
+    assert %{"balance" => _, "date" => _} = result["low_point"]
+  end
+
+  test "budget_status reports spend and what is left", %{scope: scope, token: token} do
+    group = group_fixture(scope, "Lebensmittel")
+    {:ok, group} = Finance.Transactions.update_group(group, %{budget_amount: "300"})
+    t = transaction_fixture(scope, %{amount: "-75.00", booking_date: Date.utc_today()})
+    Finance.Transactions.assign_group(t, group, "manual")
+
+    assert [budget] = token |> call_tool("budget_status") |> payload()
+    assert budget["category"] == "Lebensmittel"
+    assert budget["budget"] == "300.00"
+    assert budget["spent"] == "75.00"
+    assert budget["left"] == "225.00"
+    assert budget["progress_pct"] == 25.0
+  end
+
+  test "tax_overview answers for a year", %{token: token} do
+    result = token |> call_tool("tax_overview", %{year: 2026}) |> payload()
+
+    assert result["year"] == 2026
+    assert is_binary(result["allowance"])
+    assert result["depots"] == []
+  end
+
+  test "account_balance_history returns month-end balances", %{scope: scope, token: token} do
+    {:ok, account} = Accounts.create_account(scope, %{name: "Giro"})
+
+    transaction_fixture(scope, %{
+      account_id: account.id,
+      amount: "100.00",
+      booking_date: ~D[2026-01-15]
+    })
+
+    transaction_fixture(scope, %{
+      account_id: account.id,
+      amount: "-30.00",
+      booking_date: ~D[2026-02-15]
+    })
+
+    result =
+      token
+      |> call_tool("account_balance_history", %{
+        from: "2026-01-01",
+        to: "2026-02-28",
+        account_id: account.id
+      })
+      |> payload()
+
+    assert [%{"account" => "Giro", "change" => "70.00", "month_end" => month_end}] =
+             result["accounts"]
+
+    assert Enum.map(month_end, & &1["date"]) == ["2026-01-31", "2026-02-28"]
+  end
+
+  test "anomalies answers with both lists", %{token: token} do
+    result = token |> call_tool("anomalies") |> payload()
+    assert result["categories"] == []
+    assert result["bookings"] == []
+  end
+
+  describe "write tools" do
+    setup %{user: user}, do: %{write_token: write_token(user)}
+
+    test "set_category assigns a category manually",
+         %{scope: scope, write_token: token} do
+      transaction = transaction_fixture(scope, %{payee: "REWE"})
+      group = group_fixture(scope, "Lebensmittel")
+
+      result =
+        token
+        |> call_tool("set_category", %{transaction_id: transaction.id, category_id: group.id})
+        |> payload()
+
+      assert result["category"] == "Lebensmittel"
+      updated = Finance.Transactions.get_transaction!(scope, transaction.id)
+      assert updated.group_id == group.id
+      assert updated.category_source == "manual"
+    end
+
+    test "set_category rejects another user's category", %{scope: scope, write_token: token} do
+      transaction = transaction_fixture(scope, %{payee: "REWE"})
+      foreign = group_fixture(user_scope_fixture(), "Fremd")
+
+      assert %{"isError" => true} =
+               call_tool(token, "set_category", %{
+                 transaction_id: transaction.id,
+                 category_id: foreign.id
+               })
+    end
+
+    test "create_rule creates and applies a rule", %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Tanken")
+      sonstiges = group_fixture(scope, "Sonstiges")
+      t = transaction_fixture(scope, %{payee: "Aral Tankstelle"})
+      Finance.Transactions.assign_group(t, sonstiges, "auto")
+
+      result =
+        token
+        |> call_tool("create_rule", %{expression: "payee:*Aral*", category_id: group.id})
+        |> payload()
+
+      assert result["category"] == "Tanken"
+      assert [%{expression: "payee:*Aral*"}] = Finance.Transactions.list_rules(scope)
+    end
+
+    test "create_rule reports an invalid rule as tool error", %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Tanken")
+
+      assert %{"isError" => true} =
+               call_tool(token, "create_rule", %{expression: "payee:((", category_id: group.id})
+    end
+
+    test "set_note and add_tags annotate a transaction", %{scope: scope, write_token: token} do
+      transaction = transaction_fixture(scope, %{payee: "REWE"})
+
+      call_tool(token, "set_note", %{transaction_id: transaction.id, note: "Grillabend"})
+
+      result =
+        token
+        |> call_tool("add_tags", %{transaction_id: transaction.id, tags: ["urlaub", "bar"]})
+        |> payload()
+
+      assert result["notes"] == "Grillabend"
+      assert result["tags"] == ["urlaub", "bar"]
+    end
+
+    test "write tools only touch the caller's transactions", %{write_token: token} do
+      foreign = transaction_fixture(user_scope_fixture(), %{payee: "REWE"})
+
+      assert %{"isError" => true} =
+               call_tool(token, "set_note", %{transaction_id: foreign.id, note: "x"})
+    end
   end
 end

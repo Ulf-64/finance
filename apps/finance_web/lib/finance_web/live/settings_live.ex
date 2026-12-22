@@ -159,9 +159,9 @@ defmodule FinanceWeb.SettingsLive do
     end
   end
 
-  def handle_event("create_mcp_token", _params, socket) do
+  def handle_event("create_mcp_token", params, socket) do
     user = socket.assigns.current_scope.user
-    {token, _} = Accounts.create_mcp_token(user)
+    {token, _} = Accounts.create_mcp_token(user, write: params["write"] == "true")
 
     {:noreply,
      socket
@@ -756,21 +756,34 @@ defmodule FinanceWeb.SettingsLive do
   defp mcp_section(assigns) do
     ~H"""
     <section id="mcp-tokens" class="mt-6 rounded-lg border border-base-300 bg-base-100 p-4">
-      <div class="mb-1 flex items-center justify-between gap-3">
+      <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-sm font-medium">MCP-Zugang</h2>
-        <button
-          type="button"
-          id="create-mcp-token"
-          phx-click="create_mcp_token"
-          class="rounded-md border border-base-300 px-3 py-1.5 text-sm font-medium transition hover:bg-base-200"
-        >
-          Token erzeugen
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            id="create-mcp-token"
+            phx-click="create_mcp_token"
+            class="rounded-md border border-base-300 px-3 py-1.5 text-sm font-medium transition hover:bg-base-200"
+          >
+            Token erzeugen
+          </button>
+          <button
+            type="button"
+            id="create-mcp-write-token"
+            phx-click="create_mcp_token"
+            phx-value-write="true"
+            data-confirm="Token mit Schreibzugriff erzeugen? Clients damit können Kategorien setzen, Regeln anlegen sowie Notizen und Tags ändern."
+            class="rounded-md border border-warning/50 px-3 py-1.5 text-sm font-medium transition hover:bg-warning/10"
+          >
+            Token mit Schreibzugriff
+          </button>
+        </div>
       </div>
       <p class="mb-3 text-xs text-base-content/60">
-        Mit einem Token können MCP-Clients wie Claude Code deine Konten, Buchungen, Abos und
-        Regeln lesen. Ändern können sie nichts. Ein Token gilt, bis du ihn widerrufst; eine
-        Passwortänderung widerruft alle Tokens.
+        Mit einem Token können MCP-Clients wie Claude Code deine Konten, Buchungen, Depots, Abos
+        und Regeln lesen. Ein normaler Token ändert nichts; ein Token mit Schreibzugriff darf
+        zusätzlich Kategorien setzen, Regeln anlegen sowie Notizen und Tags ändern. Ein Token
+        gilt, bis du ihn widerrufst; eine Passwortänderung widerruft alle Tokens.
       </p>
 
       <div
@@ -796,7 +809,10 @@ defmodule FinanceWeb.SettingsLive do
           class="flex items-center justify-between gap-3 py-2"
         >
           <span class="text-xs text-base-content/70">
-            Erzeugt am {Calendar.strftime(token.inserted_at, "%d.%m.%Y %H:%M")} UTC
+            Erzeugt am {Calendar.strftime(token.inserted_at, "%d.%m.%Y %H:%M")} UTC ·
+            <span class={Accounts.mcp_write_token?(token) && "font-medium text-warning"}>
+              {if Accounts.mcp_write_token?(token), do: "Lesen und schreiben", else: "Nur lesen"}
+            </span>
           </span>
           <button
             type="button"

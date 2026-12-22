@@ -1,8 +1,9 @@
 defmodule FinanceWeb.MCPAuth do
   @moduledoc """
   Authenticates `/mcp` requests with a personal MCP token
-  (`Authorization: Bearer <token>`) and assigns `current_scope`. Requests
-  without a valid token are rejected with 401.
+  (`Authorization: Bearer <token>`) and assigns `current_scope` and
+  `mcp_write?` (whether the token may use the tools that change data).
+  Requests without a valid token are rejected with 401.
   """
 
   import Plug.Conn
@@ -14,8 +15,10 @@ defmodule FinanceWeb.MCPAuth do
 
   def call(conn, _opts) do
     with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
-         %Accounts.User{} = user <- Accounts.get_user_by_mcp_token(String.trim(token)) do
-      assign(conn, :current_scope, Scope.for_user(user))
+         {:ok, user, write?} <- Accounts.verify_mcp_token(String.trim(token)) do
+      conn
+      |> assign(:current_scope, Scope.for_user(user))
+      |> assign(:mcp_write?, write?)
     else
       _ ->
         conn

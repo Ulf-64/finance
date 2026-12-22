@@ -666,6 +666,56 @@ defmodule Finance.TransactionsTest do
     end
   end
 
+  describe "transfer and refund categories" do
+    setup %{scope: scope} do
+      bitcoin = group_fixture(scope, "Bitcoin")
+      {:ok, bitcoin} = Transactions.update_group(bitcoin, %{transfer: true})
+      shopping = group_fixture(scope, "Shopping")
+      {:ok, shopping} = Transactions.update_group(shopping, %{net_refunds: true})
+      salary = group_fixture(scope, "Gehalt")
+
+      for {group, amount} <- [
+            {bitcoin, "-500.00"},
+            {bitcoin, "800.00"},
+            {shopping, "-100.00"},
+            {shopping, "30.00"},
+            {salary, "2000.00"}
+          ] do
+        transaction_fixture(scope, %{
+          group_id: group.id,
+          amount: amount,
+          booking_date: ~D[2026-02-10]
+        })
+      end
+
+      %{from: ~D[2026-02-01], to: ~D[2026-02-28]}
+    end
+
+    test "transfers are neither income nor expenses, refunds lower the expenses",
+         %{scope: scope, from: from, to: to} do
+      assert Decimal.equal?(Transactions.income_total(scope, from, to), Decimal.new("2000.00"))
+      assert Decimal.equal?(Transactions.expenses_total(scope, from, to), Decimal.new("70.00"))
+
+      expenses = Map.new(Transactions.expenses_by_group(scope, from, to), &{&1.name, &1.total})
+      income = Map.new(Transactions.income_by_group(scope, from, to), &{&1.name, &1.total})
+
+      assert Map.keys(expenses) == ["Shopping"]
+      assert Decimal.equal?(expenses["Shopping"], Decimal.new("70.00"))
+      assert Map.keys(income) == ["Gehalt"]
+    end
+
+    test "the monthly cashflow follows the same rules", %{scope: scope, to: to} do
+      assert [row] = Transactions.cashflow_by_month(scope, to, 1)
+      assert Decimal.equal?(row.income, Decimal.new("2000.00"))
+      assert Decimal.equal?(row.expenses, Decimal.new("70.00"))
+    end
+
+    test "transfers are no top counterparties", %{scope: scope, from: from, to: to} do
+      totals = Enum.map(Transactions.top_counterparties(scope, from, to), & &1.total)
+      assert Enum.all?(totals, &Decimal.equal?(&1, Decimal.new("100.00")))
+    end
+  end
+
   describe "cashflow_by_month/2" do
     test "buckets income vs expenses per month, sorted ascending", %{scope: scope} do
       transaction_fixture(scope, %{

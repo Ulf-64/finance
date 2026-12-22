@@ -495,6 +495,16 @@ defmodule FinanceWeb.CategoryLive do
           <div class="flex flex-wrap gap-4">
             <.input field={@form[:show_in_reports]} type="checkbox" label="In Berichten zeigen" />
             <.input field={@form[:show_in_diagrams]} type="checkbox" label="In Diagrammen zeigen" />
+            <.input
+              field={@form[:transfer]}
+              type="checkbox"
+              label="Umbuchung – weder Einnahme noch Ausgabe"
+            />
+            <.input
+              field={@form[:net_refunds]}
+              type="checkbox"
+              label="Erstattungen mit Ausgaben verrechnen"
+            />
           </div>
 
           <div class="flex gap-2">
@@ -597,6 +607,19 @@ defmodule FinanceWeb.CategoryLive do
                       title="In Auswertungen ausgeblendet"
                     >
                       <.icon name="hero-eye-slash" class="size-4 text-base-content/40" />
+                    </span>
+                    <span
+                      :if={row.category.transfer}
+                      id={"category-transfer-#{row.category.id}"}
+                      title="Umbuchung – weder Einnahme noch Ausgabe"
+                    >
+                      <.icon name="hero-arrows-right-left" class="size-4 text-base-content/40" />
+                    </span>
+                    <span
+                      :if={row.category.net_refunds}
+                      title="Erstattungen werden mit Ausgaben verrechnet"
+                    >
+                      <.icon name="hero-arrow-uturn-left" class="size-4 text-base-content/40" />
                     </span>
                   </span>
                 </td>

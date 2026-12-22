@@ -8,6 +8,11 @@ defmodule Finance.TransactionGroup do
 
   `show_in_reports` hides the category from the budget list on `/reports` and
   the dashboard, `show_in_diagrams` from the category ring on `/reports`.
+
+  `transfer` marks money moved between own accounts or assets (Tagesgeld,
+  Bitcoin): its bookings are neither income nor expenses. With `net_refunds`
+  a positive booking of the category is a refund that lowers its expenses
+  instead of counting as income.
   """
 
   use Ecto.Schema
@@ -24,6 +29,8 @@ defmodule Finance.TransactionGroup do
     field :color, :string
     field :show_in_reports, :boolean, default: true
     field :show_in_diagrams, :boolean, default: true
+    field :transfer, :boolean, default: false
+    field :net_refunds, :boolean, default: false
 
     # Budgets and category reports are formed in this currency only
     # (SPECIFICATION.md §6.11.5); bookings in other currencies never mix in.
@@ -91,6 +98,8 @@ defmodule Finance.TransactionGroup do
       :apply_to_account_id,
       :show_in_reports,
       :show_in_diagrams,
+      :transfer,
+      :net_refunds,
       :category_group_id,
       :currency
     ])

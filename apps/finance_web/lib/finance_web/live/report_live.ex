@@ -96,10 +96,12 @@ defmodule FinanceWeb.ReportLive do
     rows = Transactions.expenses_by_group(scope, from, to, opts)
     expenses = Enum.reduce(rows, Decimal.new(0), fn r, acc -> Decimal.add(acc, r.total) end)
     income = Transactions.income_total(scope, from, to, opts)
+    income_rows = Transactions.income_by_group(scope, from, to, opts)
     net = Decimal.sub(income, expenses)
 
     {prev_from, prev_to} = previous_period(socket.assigns.period, from, to)
     prev_rows = Transactions.expenses_by_group(scope, prev_from, prev_to, opts)
+    prev_income_rows = Transactions.income_by_group(scope, prev_from, prev_to, opts)
     prev_expenses = Enum.reduce(prev_rows, Decimal.new(0), &Decimal.add(&1.total, &2))
     prev_income = Transactions.income_total(scope, prev_from, prev_to, opts)
     prev_net = Decimal.sub(prev_income, prev_expenses)
@@ -113,20 +115,9 @@ defmodule FinanceWeb.ReportLive do
       |> Transactions.budgets_with_current_spend()
       |> Enum.filter(&(&1.group.currency == currency and &1.group.show_in_reports))
 
-    # Amounts roll up into the category groups; the ring shows the top level.
     tree = CategoryGroups.tree(scope)
-    amounts = Map.new(rows, &{&1.id, &1.total})
-    category_rows = CategoryGroups.rows_with_totals(tree, amounts)
-
-    prev_totals =
-      tree
-      |> CategoryGroups.rows_with_totals(Map.new(prev_rows, &{&1.id, &1.total}))
-      |> Map.new(&{{&1.kind, &1.id}, &1.total})
-
-    # `show_in_diagrams` keeps a category out of the ring only.
-    hidden = hidden_in_diagrams(tree)
-    ring_rows = CategoryGroups.rows_with_totals(tree, Map.drop(amounts, hidden))
-    ring = ring(for(row <- ring_rows, row.depth == 0, do: row))
+    expense_breakdown = breakdown(tree, rows, prev_rows)
+    income_breakdown = breakdown(tree, income_rows, prev_income_rows)
 
     socket
     |> assign(:rows, rows)
@@ -139,14 +130,16 @@ defmodule FinanceWeb.ReportLive do
     |> assign(:prev_net, prev_net)
     |> assign(:prev_from, prev_from)
     |> assign(:prev_to, prev_to)
-    |> assign(:prev_totals, prev_totals)
+    |> assign(:prev_totals, expense_breakdown.prev_totals)
     |> assign(:counterparties, counterparties)
     |> assign(:cashflow, cashflow_bars(cashflow, from, to))
     |> assign(:cashflow_empty?, cashflow == [])
     |> assign(:budgets, budgets)
     |> assign(:budget_rows, CategoryGroups.budget_rows(tree, budgets))
-    |> assign(:category_rows, category_rows)
-    |> assign(:ring, ring)
+    |> assign(:category_rows, expense_breakdown.category_rows)
+    |> assign(:ring, expense_breakdown.ring)
+    |> assign(:income_rows, income_rows)
+    |> assign(:income_breakdown, income_breakdown)
     |> assign(:anomalies, Transactions.detect_anomalies(scope, currency: currency))
     |> assign(
       :booking_anomalies,
@@ -157,6 +150,24 @@ defmodule FinanceWeb.ReportLive do
       Transactions.expense_forecast_for_current_month(scope, currency: currency)
     )
     |> assign(:current_month_label, month_label(Date.utc_today()))
+  end
+
+  # Amounts roll up into the category groups; the ring shows the top level.
+  # `show_in_diagrams` keeps a category out of the ring only.
+  defp breakdown(tree, rows, prev_rows) do
+    amounts = Map.new(rows, &{&1.id, &1.total})
+    ring_rows = CategoryGroups.rows_with_totals(tree, Map.drop(amounts, hidden_in_diagrams(tree)))
+
+    %{
+      total: Enum.reduce(rows, Decimal.new(0), &Decimal.add(&1.total, &2)),
+      category_rows: CategoryGroups.rows_with_totals(tree, amounts),
+      prev_totals:
+        tree
+        |> CategoryGroups.rows_with_totals(Map.new(prev_rows, &{&1.id, &1.total}))
+        |> Map.new(&{{&1.kind, &1.id}, &1.total}),
+      # A category whose refunds outweigh its expenses has no slice.
+      ring: ring(for(row <- ring_rows, row.depth == 0, Decimal.gt?(row.total, 0), do: row))
+    }
   end
 
   ## Periods
@@ -403,7 +414,13 @@ defmodule FinanceWeb.ReportLive do
 
   defp share(%Decimal{} = part, %Decimal{} = whole) do
     if Decimal.gt?(whole, 0),
-      do: part |> Decimal.div(whole) |> Decimal.mult(100) |> Decimal.to_float() |> min(100.0),
+      do:
+        part
+        |> Decimal.div(whole)
+        |> Decimal.mult(100)
+        |> Decimal.to_float()
+        |> min(100.0)
+        |> max(0.0),
       else: 0
   end
 
@@ -628,115 +645,36 @@ defmodule FinanceWeb.ReportLive do
         "grid gap-4 lg:items-start",
         @budgets != [] && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
       ]}>
-        <section id="expenses" class="surface-panel p-6">
-          <h2 class="text-[15px] font-semibold tracking-tight text-strong">
-            Ausgaben nach Kategorie
-          </h2>
-
-          <p :if={@rows == []} class="py-10 text-center text-[13px] text-muted">
-            Keine Ausgaben im gewählten Zeitraum.
-          </p>
-
-          <div
-            :if={@rows != []}
-            class="mt-4 flex flex-col items-center gap-8 sm:flex-row sm:items-start"
-          >
-            <div class="relative size-52 shrink-0">
-              <svg
-                id="expenses-chart"
-                viewBox="0 0 200 200"
-                class="size-full -rotate-90"
-                role="img"
-                aria-label="Ausgaben nach Kategorie"
-              >
-                <circle
-                  :if={@ring.segments == []}
-                  cx="100"
-                  cy="100"
-                  r={@ring.radius}
-                  fill="none"
-                  stroke="var(--bg-soft)"
-                  stroke-width="16"
-                />
-                <circle
-                  :for={segment <- @ring.segments}
-                  data-category={segment.name}
-                  cx="100"
-                  cy="100"
-                  r={@ring.radius}
-                  fill="none"
-                  stroke={segment.color}
-                  stroke-width="16"
-                  stroke-dasharray={segment.dash}
-                  stroke-dashoffset={segment.offset}
-                >
-                  <title>{segment.name}: {Format.amount(segment.total, @currency)}</title>
-                </circle>
-              </svg>
-              <div class="absolute inset-0 grid place-content-center text-center">
-                <span class="text-xs text-muted">Ausgegeben</span>
-                <span class="text-2xl font-semibold tracking-tight tabular-nums text-strong">
-                  {Format.amount(@expenses, @currency)}
-                </span>
-              </div>
-            </div>
-
-            <ul class="w-full min-w-0 flex-1">
-              <li
-                :for={row <- @category_rows}
-                id={"expense-#{row.kind}-#{row.id || "none"}"}
-                data-depth={row.depth}
-                class="tree-indent py-2"
-                style={indent(row.depth)}
-              >
-                <div class="flex items-baseline gap-2 text-[13px]">
-                  <span class="flex min-w-0 flex-1 items-center gap-2">
-                    <span
-                      :if={row.depth == 0}
-                      class="size-2 shrink-0 rounded-full"
-                      style={"background: #{ring_color(@ring, row.name) || "var(--text-muted)"}"}
-                    />
-                    <.link
-                      :if={row.kind == :category and row.id}
-                      navigate={~p"/reports/categories/#{row.id}"}
-                      class={[
-                        "truncate text-strong hover:text-[var(--accent)]",
-                        row.depth == 0 && "font-medium"
-                      ]}
-                    >
-                      {row.name}
-                    </.link>
-                    <span
-                      :if={row.kind != :category or is_nil(row.id)}
-                      class={["truncate text-strong", row.kind == :group && "font-semibold"]}
-                    >
-                      {row.name}
-                    </span>
-                  </span>
-                  <span class="font-medium tabular-nums text-strong">
-                    {Format.amount(row.total, @currency)}
-                  </span>
-                  <span class={[
-                    "w-16 text-right text-[11px] tabular-nums",
-                    delta_class(row_delta(row, @prev_totals), :good_when_down)
-                  ]}>
-                    {delta_label(row_delta(row, @prev_totals))}
-                  </span>
-                </div>
-                <div :if={row.depth == 0} class="mt-1.5 h-1 rounded-full bg-[var(--bg-soft)]">
-                  <div
-                    class="h-full rounded-full"
-                    style={"width: #{share(row.total, @expenses)}%; background: #{ring_color(@ring, row.name) || "var(--text-muted)"}"}
-                  />
-                </div>
-              </li>
-              <li class="flex justify-between border-t border-[var(--border-faint)] pt-2.5 text-[13px] font-semibold text-strong">
-                <span>Gesamt</span>
-                <span class="tabular-nums">{Format.amount(@expenses, @currency)}</span>
-              </li>
-            </ul>
-          </div>
-        </section>
+        <div class="space-y-4">
+          <.category_breakdown
+            id="expenses"
+            row_prefix="expense"
+            title="Ausgaben nach Kategorie"
+            empty="Keine Ausgaben im gewählten Zeitraum."
+            total_label="Ausgegeben"
+            rows={@rows}
+            total={@expenses}
+            category_rows={@category_rows}
+            ring={@ring}
+            prev_totals={@prev_totals}
+            currency={@currency}
+            good_when={:good_when_down}
+          />
+          <.category_breakdown
+            id="income"
+            row_prefix="income"
+            title="Einnahmen nach Kategorie"
+            empty="Keine Einnahmen im gewählten Zeitraum."
+            total_label="Eingenommen"
+            rows={@income_rows}
+            total={@income_breakdown.total}
+            category_rows={@income_breakdown.category_rows}
+            ring={@income_breakdown.ring}
+            prev_totals={@income_breakdown.prev_totals}
+            currency={@currency}
+            good_when={:good_when_up}
+          />
+        </div>
 
         <div class="space-y-4">
           <%!-- Budgets: current period per category (month, quarter or year),
@@ -858,6 +796,135 @@ defmodule FinanceWeb.ReportLive do
         </ul>
       </section>
     </Layouts.app>
+    """
+  end
+
+  # Categories of one direction (expenses or income) as a ring of the top
+  # level plus the full tree with change against the previous period.
+  attr :id, :string, required: true
+  attr :row_prefix, :string, required: true
+  attr :title, :string, required: true
+  attr :empty, :string, required: true
+  attr :total_label, :string, required: true
+  attr :rows, :list, required: true
+  attr :total, :any, required: true
+  attr :category_rows, :list, required: true
+  attr :ring, :map, required: true
+  attr :prev_totals, :map, required: true
+  attr :currency, :string, required: true
+  attr :good_when, :atom, required: true, values: [:good_when_up, :good_when_down]
+
+  defp category_breakdown(assigns) do
+    ~H"""
+    <section id={@id} class="surface-panel p-6">
+      <h2 class="text-[15px] font-semibold tracking-tight text-strong">
+        {@title}
+      </h2>
+
+      <p :if={@rows == []} class="py-10 text-center text-[13px] text-muted">
+        {@empty}
+      </p>
+
+      <div
+        :if={@rows != []}
+        class="mt-4 flex flex-col items-center gap-8 sm:flex-row sm:items-start"
+      >
+        <div class="relative size-52 shrink-0">
+          <svg
+            id={"#{@id}-chart"}
+            viewBox="0 0 200 200"
+            class="size-full -rotate-90"
+            role="img"
+            aria-label={@title}
+          >
+            <circle
+              :if={@ring.segments == []}
+              cx="100"
+              cy="100"
+              r={@ring.radius}
+              fill="none"
+              stroke="var(--bg-soft)"
+              stroke-width="16"
+            />
+            <circle
+              :for={segment <- @ring.segments}
+              data-category={segment.name}
+              cx="100"
+              cy="100"
+              r={@ring.radius}
+              fill="none"
+              stroke={segment.color}
+              stroke-width="16"
+              stroke-dasharray={segment.dash}
+              stroke-dashoffset={segment.offset}
+            >
+              <title>{segment.name}: {Format.amount(segment.total, @currency)}</title>
+            </circle>
+          </svg>
+          <div class="absolute inset-0 grid place-content-center text-center">
+            <span class="text-xs text-muted">{@total_label}</span>
+            <span class="text-2xl font-semibold tracking-tight tabular-nums text-strong">
+              {Format.amount(@total, @currency)}
+            </span>
+          </div>
+        </div>
+
+        <ul class="w-full min-w-0 flex-1">
+          <li
+            :for={row <- @category_rows}
+            id={"#{@row_prefix}-#{row.kind}-#{row.id || "none"}"}
+            data-depth={row.depth}
+            class="tree-indent py-2"
+            style={indent(row.depth)}
+          >
+            <div class="flex items-baseline gap-2 text-[13px]">
+              <span class="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  :if={row.depth == 0}
+                  class="size-2 shrink-0 rounded-full"
+                  style={"background: #{ring_color(@ring, row.name) || "var(--text-muted)"}"}
+                />
+                <.link
+                  :if={row.kind == :category and row.id}
+                  navigate={~p"/reports/categories/#{row.id}"}
+                  class={[
+                    "truncate text-strong hover:text-[var(--accent)]",
+                    row.depth == 0 && "font-medium"
+                  ]}
+                >
+                  {row.name}
+                </.link>
+                <span
+                  :if={row.kind != :category or is_nil(row.id)}
+                  class={["truncate text-strong", row.kind == :group && "font-semibold"]}
+                >
+                  {row.name}
+                </span>
+              </span>
+              <span class="font-medium tabular-nums text-strong">
+                {Format.amount(row.total, @currency)}
+              </span>
+              <span class={[
+                "w-16 text-right text-[11px] tabular-nums",
+                delta_class(row_delta(row, @prev_totals), @good_when)
+              ]}>
+                {delta_label(row_delta(row, @prev_totals))}
+              </span>
+            </div>
+            <div :if={row.depth == 0} class="mt-1.5 h-1 rounded-full bg-[var(--bg-soft)]">
+              <div
+                class="h-full rounded-full"
+                style={"width: #{share(row.total, @total)}%; background: #{ring_color(@ring, row.name) || "var(--text-muted)"}"}
+              />
+            </div>
+          </li>
+          <li class="flex justify-between border-t border-[var(--border-faint)] pt-2.5 text-[13px] font-semibold text-strong">
+            <span>Gesamt</span>
+            <span class="tabular-nums">{Format.amount(@total, @currency)}</span>
+          </li>
+        </ul>
+      </div>
+    </section>
     """
   end
 

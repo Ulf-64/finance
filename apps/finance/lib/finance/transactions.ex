@@ -282,34 +282,91 @@ defmodule Finance.Transactions do
   Results are per currency (SPECIFICATION.md §6.11.1): `:currency` defaults to
   EUR, and only bookings and categories of that currency count. Amounts are
   never converted.
+
+  Transfer categories are left out. In a category with `net_refunds` a
+  positive booking lowers the total, which can therefore drop below zero.
   """
   def expenses_by_group(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
+    sum_by_group(scope, from, to, opts, :expenses)
+  end
+
+  @doc """
+  Aggregates income (positive `amount`) by group within `[from, to]`
+  (inclusive), the counterpart of `expenses_by_group/4` with the same row
+  shape, options and `"Sonstiges"` bucket.
+  """
+  def income_by_group(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
+    sum_by_group(scope, from, to, opts, :income)
+  end
+
+  # Expenses are summed with the sign flipped, so a refund netted into its
+  # category lowers the category's total.
+  defp sum_by_group(scope, from, to, opts, direction) do
     fallback = "Sonstiges"
     currency = Keyword.get(opts, :currency, "EUR")
+    sign = if direction == :expenses, do: -1, else: 1
 
     query =
       from(t in Transaction,
         left_join: g in TransactionGroup,
+        as: :flow_category,
         on: g.id == t.group_id,
         where:
           t.user_id == ^scope.user.id and
             t.splitted != 1 and
-            t.booking_date >= ^from and t.booking_date <= ^to and
-            t.amount < 0,
+            t.booking_date >= ^from and t.booking_date <= ^to,
         group_by: [g.id, g.name],
         select: %{
           id: g.id,
           name: coalesce(g.name, ^fallback),
-          total: money_sum(fragment("ABS(?)", t.amount))
+          total: money_sum(fragment("? * ?", t.amount, ^sign))
         },
-        order_by: [desc: sum(fragment("ABS(?)", t.amount))]
+        order_by: [desc: sum(fragment("? * ?", t.amount, ^sign))]
       )
       |> filter_currency(currency)
       |> where([t, g], is_nil(g.id) or fragment("coalesce(?, 'EUR')", g.currency) == ^currency)
+      |> filter_flow(direction)
 
     query
     |> restrict_accounts(opts[:account_ids])
     |> Repo.all()
+  end
+
+  # Joins the booking's category as `:flow_category` unless already joined.
+  defp join_flow_category(query) do
+    if has_named_binding?(query, :flow_category),
+      do: query,
+      else:
+        join(query, :left, [t], g in TransactionGroup, as: :flow_category, on: g.id == t.group_id)
+  end
+
+  # Bookings of a transfer category are neither income nor expenses.
+  defp exclude_transfers(query) do
+    query
+    |> join_flow_category()
+    |> where([flow_category: g], is_nil(g.id) or g.transfer == false)
+  end
+
+  # What counts as income or expenses: no transfers, and a positive booking
+  # in a category with `net_refunds` is a refund on the expenses side.
+  defp filter_flow(query, direction) do
+    query = exclude_transfers(query)
+
+    case direction do
+      :expenses ->
+        where(
+          query,
+          [t, flow_category: g],
+          t.amount < 0 or (t.amount > 0 and g.net_refunds == true)
+        )
+
+      :income ->
+        where(
+          query,
+          [t, flow_category: g],
+          t.amount > 0 and (is_nil(g.id) or g.net_refunds == false)
+        )
+    end
   end
 
   @doc """
@@ -344,6 +401,7 @@ defmodule Finance.Transactions do
       order_by: [desc: sum(fragment("ABS(?)", t.amount))],
       limit: ^limit
     )
+    |> exclude_transfers()
     |> filter_currency(currency)
     |> restrict_accounts(opts[:account_ids])
     |> Repo.all()
@@ -354,7 +412,8 @@ defmodule Finance.Transactions do
 
   Each row: `%{month: Date (first of month), income: Decimal, expenses: Decimal,
   net: Decimal}` — sorted ascending so it plots left-to-right. Sums are formed
-  in `:currency` (default EUR); amounts are never converted.
+  in `:currency` (default EUR); amounts are never converted. Transfer
+  categories are left out.
 
   Months with no booking are omitted from the result set; callers that need a
   dense series should zero-fill themselves.
@@ -368,20 +427,41 @@ defmodule Finance.Transactions do
       |> Date.beginning_of_month()
       |> Date.shift(month: -(months - 1))
 
+    # A refund (positive booking in a `net_refunds` category) lowers the
+    # month's expenses instead of raising its income.
     rows =
       from(t in Transaction,
+        left_join: g in TransactionGroup,
+        as: :flow_category,
+        on: g.id == t.group_id,
         where:
           t.user_id == ^scope.user.id and t.splitted != 1 and t.booking_date >= ^start and
             t.booking_date <= ^until,
         group_by: fragment("strftime('%Y-%m-01', ?)", t.booking_date),
         select: %{
           month: type(fragment("strftime('%Y-%m-01', ?)", t.booking_date), :date),
-          income: money_sum(fragment("CASE WHEN ? > 0 THEN ? ELSE 0 END", t.amount, t.amount)),
+          income:
+            money_sum(
+              fragment(
+                "CASE WHEN ? > 0 AND NOT coalesce(?, 0) THEN ? ELSE 0 END",
+                t.amount,
+                g.net_refunds,
+                t.amount
+              )
+            ),
           expenses:
-            money_sum(fragment("CASE WHEN ? < 0 THEN ABS(?) ELSE 0 END", t.amount, t.amount))
+            money_sum(
+              fragment(
+                "CASE WHEN ? < 0 OR coalesce(?, 0) THEN -? ELSE 0 END",
+                t.amount,
+                g.net_refunds,
+                t.amount
+              )
+            )
         },
         order_by: fragment("strftime('%Y-%m-01', ?)", t.booking_date)
       )
+      |> exclude_transfers()
       |> filter_currency(currency)
       |> restrict_accounts(opts[:account_ids])
       |> Repo.all()
@@ -395,14 +475,17 @@ defmodule Finance.Transactions do
   Sum of negative-amount transactions in `[from, to]`, returned as a positive
   `Decimal` (i.e. the absolute spend). Returns `Decimal.new(0)` when nothing
   matches. Summed in `:currency` (default EUR); amounts are never converted.
+  Transfer categories are left out; refunds in `net_refunds` categories
+  lower the sum.
   """
   def expenses_total(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
     from(t in Transaction,
       where:
         t.user_id == ^scope.user.id and t.splitted != 1 and t.booking_date >= ^from and
-          t.booking_date <= ^to and t.amount < 0,
-      select: money_sum(fragment("ABS(?)", t.amount))
+          t.booking_date <= ^to,
+      select: money_sum(fragment("-?", t.amount))
     )
+    |> filter_flow(:expenses)
     |> filter_currency(Keyword.get(opts, :currency, "EUR"))
     |> restrict_accounts(opts[:account_ids])
     |> Repo.one()
@@ -453,15 +536,17 @@ defmodule Finance.Transactions do
   @doc """
   Sum of positive-amount transactions in `[from, to]`. Returns `Decimal.new(0)`
   when nothing matches. Summed in `:currency` (default EUR); amounts are never
-  converted.
+  converted. Transfer categories and refunds in `net_refunds` categories do
+  not count.
   """
   def income_total(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
     from(t in Transaction,
       where:
         t.user_id == ^scope.user.id and t.splitted != 1 and t.booking_date >= ^from and
-          t.booking_date <= ^to and t.amount > 0,
+          t.booking_date <= ^to,
       select: money_sum(t.amount)
     )
+    |> filter_flow(:income)
     |> filter_currency(Keyword.get(opts, :currency, "EUR"))
     |> restrict_accounts(opts[:account_ids])
     |> Repo.one()
@@ -527,6 +612,7 @@ defmodule Finance.Transactions do
           spend: money_sum(fragment("ABS(?)", t.amount))
         }
       )
+      |> exclude_transfers()
       |> filter_currency(currency)
       |> Repo.all()
 
@@ -831,6 +917,7 @@ defmodule Finance.Transactions do
       iban: t.iban,
       currency: t.currency
     })
+    |> exclude_transfers()
     |> filter_currency(currency)
     |> Repo.all()
     |> BookingAnomalyDetector.detect(as_of: reference_date)

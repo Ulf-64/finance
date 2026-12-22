@@ -75,6 +75,41 @@ defmodule FinanceWeb.ReportLiveTest do
       assert html =~ "105,50"
     end
 
+    test "shows income per category next to the expenses", %{conn: conn, scope: scope} do
+      {:ok, salary} = Transactions.find_or_create_group(scope.user.id, "Gehalt")
+      {:ok, food} = Transactions.find_or_create_group(scope.user.id, "Lebensmittel")
+
+      create_transaction(scope, %{group_id: salary.id, amount: "3000.00"})
+      create_transaction(scope, %{group_id: food.id, amount: "-25.50"})
+
+      {:ok, view, _html} = live(conn, ~p"/reports")
+
+      assert has_element?(view, "#income-category-#{salary.id}", "3.000,00")
+      assert has_element?(view, "#income-chart circle[data-category='Gehalt']")
+      refute has_element?(view, "#income-category-#{food.id}")
+      assert has_element?(view, "#expense-category-#{food.id}", "25,50")
+      refute has_element?(view, "#expense-category-#{salary.id}")
+    end
+
+    test "leaves transfer categories out of income and expenses", %{conn: conn, scope: scope} do
+      {:ok, bitcoin} =
+        Transactions.create_group(scope, %{name: "Bitcoin", transfer: true})
+
+      create_transaction(scope, %{group_id: bitcoin.id, amount: "800.00"})
+      create_transaction(scope, %{group_id: bitcoin.id, amount: "-500.00"})
+
+      {:ok, view, _html} = live(conn, ~p"/reports")
+
+      refute has_element?(view, "#income-category-#{bitcoin.id}")
+      refute has_element?(view, "#expense-category-#{bitcoin.id}")
+      assert has_element?(view, "#income", "Keine Einnahmen im gewählten Zeitraum")
+    end
+
+    test "shows an empty state when there is no income in range", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/reports")
+      assert has_element?(view, "#income", "Keine Einnahmen im gewählten Zeitraum")
+    end
+
     test "sums per currency and switches with the filter", %{conn: conn, scope: scope} do
       {:ok, food} = Transactions.find_or_create_group(scope.user.id, "Lebensmittel")
 

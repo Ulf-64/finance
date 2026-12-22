@@ -803,6 +803,21 @@ defmodule Finance.AccountsTest do
       Accounts.delete_mcp_token(user, user_token.id)
       refute Accounts.get_user_by_mcp_token(token)
     end
+
+    test "a token is read-only unless created with write access" do
+      user = user_fixture()
+      {read_token, _} = Accounts.create_mcp_token(user)
+      {write_token, write_user_token} = Accounts.create_mcp_token(user, write: true)
+
+      assert {:ok, %{id: id}, false} = Accounts.verify_mcp_token(read_token)
+      assert id == user.id
+      assert {:ok, %{id: ^id}, true} = Accounts.verify_mcp_token(write_token)
+      assert Accounts.mcp_write_token?(write_user_token)
+      assert length(Accounts.list_mcp_tokens(user)) == 2
+
+      Accounts.delete_mcp_token(user, write_user_token.id)
+      assert Accounts.verify_mcp_token(write_token) == :error
+    end
   end
 
   describe "inspect/2 for the User module" do

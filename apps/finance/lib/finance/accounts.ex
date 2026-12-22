@@ -474,10 +474,13 @@ defmodule Finance.Accounts do
   @doc """
   Creates a personal MCP access token for the user and returns
   `{encoded_token, user_token}`. Only the hash is stored, so the encoded
-  token can be shown just once.
+  token can be shown just once. `write: true` creates a token that may also
+  change data; tokens are read-only by default.
   """
-  def create_mcp_token(%User{} = user) do
-    {encoded_token, user_token} = UserToken.build_mcp_token(user)
+  def create_mcp_token(%User{} = user, opts \\ []) do
+    {encoded_token, user_token} =
+      UserToken.build_mcp_token(user, Keyword.get(opts, :write, false))
+
     {encoded_token, Repo.insert!(user_token)}
   end
 
@@ -485,11 +488,26 @@ defmodule Finance.Accounts do
   Returns the user owning the given encoded MCP token, or `nil`.
   """
   def get_user_by_mcp_token(token) when is_binary(token) do
-    case UserToken.verify_mcp_token_query(token) do
-      {:ok, query} -> Repo.one(query)
+    case verify_mcp_token(token) do
+      {:ok, user, _write?} -> user
       :error -> nil
     end
   end
+
+  @doc """
+  Checks an encoded MCP token: `{:ok, user, write?}` or `:error`.
+  """
+  def verify_mcp_token(token) when is_binary(token) do
+    with {:ok, query} <- UserToken.verify_mcp_token_query(token),
+         {%User{} = user, context} <- Repo.one(query) do
+      {:ok, user, context == "mcp_write"}
+    else
+      _ -> :error
+    end
+  end
+
+  @doc "`true` for an MCP token that may change data."
+  def mcp_write_token?(%UserToken{context: context}), do: context == "mcp_write"
 
   @doc """
   Lists the user's MCP tokens, newest first.
@@ -497,7 +515,7 @@ defmodule Finance.Accounts do
   def list_mcp_tokens(%User{id: user_id}) do
     Repo.all(
       from(t in UserToken,
-        where: t.user_id == ^user_id and t.context == "mcp",
+        where: t.user_id == ^user_id and t.context in ^UserToken.mcp_contexts(),
         order_by: [desc: t.inserted_at, desc: t.id]
       )
     )
@@ -508,7 +526,9 @@ defmodule Finance.Accounts do
   """
   def delete_mcp_token(%User{id: user_id}, id) do
     Repo.delete_all(
-      from(t in UserToken, where: t.id == ^id and t.user_id == ^user_id and t.context == "mcp")
+      from(t in UserToken,
+        where: t.id == ^id and t.user_id == ^user_id and t.context in ^UserToken.mcp_contexts()
+      )
     )
 
     :ok

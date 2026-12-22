@@ -44,6 +44,53 @@ defmodule FinanceWeb.MCP.Helpers do
     end
   end
 
+  @doc "Parses a required ISO date; `{:ok, date}` or `{:error, msg}`."
+  def required_date(nil, name), do: {:error, "#{name} is required, expected YYYY-MM-DD"}
+  def required_date(value, _name), do: date(value, nil)
+
+  @doc "Checks that `from` is not after `to`."
+  def check_range(from, to) do
+    if Date.compare(from, to) == :gt, do: {:error, "from must not be after to"}, else: :ok
+  end
+
+  @doc "Loads one of the caller's transactions; `{:ok, t}` or `{:error, msg}`."
+  def fetch_transaction(scope, id) do
+    {:ok, Finance.Transactions.get_transaction!(scope, id)}
+  rescue
+    Ecto.NoResultsError -> {:error, "transaction #{id} not found"}
+  end
+
+  @doc """
+  Updates one of the caller's transactions with the attrs `fun` builds from
+  it, tells open pages about the change and replies with the transaction.
+  """
+  def update_transaction(scope, id, fun, frame) do
+    with {:ok, transaction} <- fetch_transaction(scope, id),
+         {:ok, _} <- Finance.Transactions.update_transaction(transaction, fun.(transaction)) do
+      reloaded = Finance.Transactions.get_transaction!(scope, id)
+      Finance.Transactions.broadcast(scope.user.id, {:transaction_updated, reloaded})
+
+      reloaded
+      |> transaction()
+      |> Map.merge(%{notes: reloaded.notes, tags: reloaded.tags})
+      |> reply(frame)
+    else
+      {:error, %Ecto.Changeset{} = changeset} -> error(changeset_error(changeset), frame)
+      {:error, message} -> error(message, frame)
+    end
+  end
+
+  @doc "Changeset errors as one readable line."
+  def changeset_error(%Ecto.Changeset{} = changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(fn {message, opts} ->
+      Enum.reduce(opts, message, fn {key, value}, acc ->
+        String.replace(acc, "%{#{key}}", to_string(value))
+      end)
+    end)
+    |> Enum.map_join("; ", fn {field, messages} -> "#{field}: #{Enum.join(messages, ", ")}" end)
+  end
+
   def decimal(nil), do: nil
   def decimal(value) when is_integer(value), do: Decimal.new(value)
   def decimal(value) when is_float(value), do: Decimal.from_float(value)

@@ -150,6 +150,26 @@ defmodule FinanceWeb.SettingsLiveTest do
       refute has_element?(view, "#mcp-token-#{mcp_token.id}")
       refute has_element?(view, "#new-mcp-token")
     end
+
+    test "creates a token with write access on request", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/einstellungen/sicherheit")
+
+      view |> element("#create-mcp-write-token") |> render_click()
+
+      token =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#new-mcp-token code")
+        |> Enum.at(0)
+        |> LazyHTML.text()
+        |> String.trim()
+
+      assert {:ok, %{id: user_id}, true} = Accounts.verify_mcp_token(token)
+      assert user_id == user.id
+      [mcp_token] = Accounts.list_mcp_tokens(user)
+      assert has_element?(view, "#mcp-token-#{mcp_token.id}", "Lesen und schreiben")
+    end
   end
 
   describe "account tab" do

@@ -78,14 +78,44 @@ defmodule Finance.Transactions do
   `nil` values are ignored.
   """
   def list_transactions(%Scope{} = scope, opts \\ []) do
-    Transaction
-    |> where(user_id: ^scope.user.id)
+    scope
+    |> filtered_query(opts)
     |> order_by([t],
       desc: t.booking_date,
       desc: fragment("coalesce(?, ?)", t.split_key, t.id),
       asc: t.id
     )
     |> preload([:group, parts: :group])
+    |> filter_before(opts[:before])
+    |> filter_limit(opts[:limit])
+    |> Repo.all()
+  end
+
+  @doc """
+  Count, income, expenses and net of the transactions matching the filters
+  of `list_transactions/2` (`:before` and `:limit` aside), one row per
+  currency: `[%{currency:, count:, income:, expenses:, net:}]`, EUR first.
+  `expenses` is the absolute sum of negative amounts. Amounts are never
+  converted.
+  """
+  def sum_transactions(%Scope{} = scope, opts \\ []) do
+    scope
+    |> filtered_query(opts)
+    |> group_by([t], fragment("coalesce(?, 'EUR')", t.currency))
+    |> select([t], %{
+      currency: fragment("coalesce(?, 'EUR')", t.currency),
+      count: count(t.id),
+      income: money_sum(fragment("CASE WHEN ? > 0 THEN ? ELSE 0 END", t.amount, t.amount)),
+      expenses: money_sum(fragment("CASE WHEN ? < 0 THEN -? ELSE 0 END", t.amount, t.amount)),
+      net: money_sum(t.amount)
+    })
+    |> Repo.all()
+    |> Enum.sort_by(&{&1.currency != "EUR", &1.currency})
+  end
+
+  defp filtered_query(scope, opts) do
+    Transaction
+    |> where(user_id: ^scope.user.id)
     |> filter_by_splits(opts[:splits])
     |> filter_by_group(opts[:group_id])
     |> filter_by_account(opts[:account_id])
@@ -98,9 +128,6 @@ defmodule Finance.Transactions do
     |> filter_by_min_amount(opts[:min_amount])
     |> filter_by_max_amount(opts[:max_amount])
     |> filter_by_status(opts[:status])
-    |> filter_before(opts[:before])
-    |> filter_limit(opts[:limit])
-    |> Repo.all()
   end
 
   # Status values for bookings that are not final yet. Providers and importers

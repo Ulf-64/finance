@@ -1,10 +1,11 @@
 defmodule FinanceWeb.MCP.Server do
   @moduledoc """
-  Read-only MCP server over the user's finance data, served at `/mcp`.
+  MCP server over the user's finance data, served at `/mcp`.
 
-  `FinanceWeb.MCPAuth` resolves the bearer token to `current_scope` before
-  every request; the transport copies conn assigns into the frame, so each
-  tool reads the scope from `frame.assigns`.
+  `FinanceWeb.MCPAuth` resolves the bearer token to `current_scope` and
+  `mcp_write?` before every request; the transport copies conn assigns into
+  the frame, so each tool reads the scope from `frame.assigns`. The tools
+  that change data are only listed and callable with a write token.
   """
 
   use Anubis.Server,
@@ -20,7 +21,29 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.ListRules)
   component(FinanceWeb.MCP.Tools.TestRule)
   component(FinanceWeb.MCP.Tools.UncategorizedTransactions)
+  component(FinanceWeb.MCP.Tools.SpendingTotal)
+  component(FinanceWeb.MCP.Tools.TopCounterparties)
+  component(FinanceWeb.MCP.Tools.ComparePeriods)
+  component(FinanceWeb.MCP.Tools.PortfolioSummary)
+  component(FinanceWeb.MCP.Tools.LiquidityForecast)
+  component(FinanceWeb.MCP.Tools.BudgetStatus)
+  component(FinanceWeb.MCP.Tools.TaxOverview)
+  component(FinanceWeb.MCP.Tools.AccountBalanceHistory)
+  component(FinanceWeb.MCP.Tools.Anomalies)
+  component(FinanceWeb.MCP.Tools.SetCategory)
+  component(FinanceWeb.MCP.Tools.CreateRule)
+  component(FinanceWeb.MCP.Tools.SetNote)
+  component(FinanceWeb.MCP.Tools.AddTags)
+
+  @write_tools ~w(set_category create_rule set_note add_tags)
 
   @impl true
   def init(_client_info, frame), do: {:ok, frame}
+
+  @impl true
+  def server_tools(tools, frame) do
+    if frame.assigns[:mcp_write?],
+      do: tools,
+      else: Enum.reject(tools, &(&1.name in @write_tools))
+  end
 end

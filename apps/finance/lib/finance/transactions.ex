@@ -284,6 +284,19 @@ defmodule Finance.Transactions do
   never converted.
   """
   def expenses_by_group(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
+    sum_by_group(scope, from, to, opts, :expenses)
+  end
+
+  @doc """
+  Aggregates income (positive `amount`) by group within `[from, to]`
+  (inclusive), the counterpart of `expenses_by_group/4` with the same row
+  shape, options and `"Sonstiges"` bucket.
+  """
+  def income_by_group(%Scope{} = scope, %Date{} = from, %Date{} = to, opts \\ []) do
+    sum_by_group(scope, from, to, opts, :income)
+  end
+
+  defp sum_by_group(scope, from, to, opts, direction) do
     fallback = "Sonstiges"
     currency = Keyword.get(opts, :currency, "EUR")
 
@@ -294,8 +307,7 @@ defmodule Finance.Transactions do
         where:
           t.user_id == ^scope.user.id and
             t.splitted != 1 and
-            t.booking_date >= ^from and t.booking_date <= ^to and
-            t.amount < 0,
+            t.booking_date >= ^from and t.booking_date <= ^to,
         group_by: [g.id, g.name],
         select: %{
           id: g.id,
@@ -306,11 +318,15 @@ defmodule Finance.Transactions do
       )
       |> filter_currency(currency)
       |> where([t, g], is_nil(g.id) or fragment("coalesce(?, 'EUR')", g.currency) == ^currency)
+      |> filter_direction(direction)
 
     query
     |> restrict_accounts(opts[:account_ids])
     |> Repo.all()
   end
+
+  defp filter_direction(query, :expenses), do: where(query, [t], t.amount < 0)
+  defp filter_direction(query, :income), do: where(query, [t], t.amount > 0)
 
   @doc """
   Top counterparties (by spend) within `[from, to]`.

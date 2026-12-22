@@ -3,6 +3,27 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.9
+
+- /reports shows income per category below the expenses, with the same
+  ring, category tree and change against the previous period.
+- Categories can be marked as "Umbuchung" (e.g. Bitcoin, Tagesgeld): their
+  bookings count neither as income nor as expenses anywhere in the reports,
+  the dashboard and the MCP tools. With "Erstattungen mit Ausgaben
+  verrechnen" a positive booking lowers the category's expenses instead of
+  counting as income. Adds a migration.
+- Dashboard: a click on a recent booking shows its details, where the
+  category can be changed directly; "Bearbeiten" opens the edit dialog.
+- Phones: the booking details and the edit dialog are bottom sheets with a
+  scrolling body, and their fields no longer make iOS zoom in. Account
+  rows on /accounts stay on one line; a tap reveals their actions.
+- MCP: new read-only tools `spending_total`, `top_counterparties`,
+  `compare_periods`, `portfolio_summary`, `liquidity_forecast`,
+  `budget_status`, `tax_overview`, `account_balance_history` and
+  `anomalies`. New write tools `set_category`, `create_rule`, `set_note` and
+  `add_tags`, only available with the new MCP token type with write access;
+  existing tokens stay read-only.
+
 ## 0.3.8
 
 - /reports shows the last 12 months above the expenses by category, across

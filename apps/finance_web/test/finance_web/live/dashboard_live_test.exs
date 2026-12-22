@@ -49,16 +49,36 @@ defmodule FinanceWeb.DashboardLiveTest do
     assert html =~ "REWE"
   end
 
-  test "edits a recent booking in the transaction dialog", %{
+  test "shows the details of a recent booking instead of the edit dialog", %{
+    conn: conn,
+    transaction: transaction
+  } do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    refute has_element?(view, "#transaction-details")
+
+    view |> element("#show-dashboard-transaction-#{transaction.id}") |> render_click()
+
+    assert has_element?(view, "#transaction-details h2", "REWE")
+    assert has_element?(view, "#transaction-details dd", "DKB Giro")
+    assert has_element?(view, "#transaction-details dd", "Einkauf")
+    refute has_element?(view, "#transaction-modal")
+
+    view |> element("#transaction-details button[aria-label='Schließen']") |> render_click()
+
+    refute has_element?(view, "#transaction-details")
+  end
+
+  test "edits a recent booking from its details", %{
     conn: conn,
     scope: scope,
     transaction: transaction
   } do
     {:ok, view, _html} = live(conn, ~p"/dashboard")
-    refute has_element?(view, "#transaction-modal")
 
-    view |> element("#edit-dashboard-transaction-#{transaction.id}") |> render_click()
+    view |> element("#show-dashboard-transaction-#{transaction.id}") |> render_click()
+    view |> element("#edit-dashboard-transaction") |> render_click()
 
+    refute has_element?(view, "#transaction-details")
     assert has_element?(view, "#transaction-modal")
     assert has_element?(view, "#transaction-form input[name='transaction[payee]'][value='REWE']")
 
@@ -77,7 +97,8 @@ defmodule FinanceWeb.DashboardLiveTest do
   test "closes the transaction dialog without saving", %{conn: conn, transaction: transaction} do
     {:ok, view, _html} = live(conn, ~p"/dashboard")
 
-    view |> element("#edit-dashboard-transaction-#{transaction.id}") |> render_click()
+    view |> element("#show-dashboard-transaction-#{transaction.id}") |> render_click()
+    view |> element("#edit-dashboard-transaction") |> render_click()
     view |> element("#transaction-modal button[aria-label='Schließen']") |> render_click()
 
     refute has_element?(view, "#transaction-modal")

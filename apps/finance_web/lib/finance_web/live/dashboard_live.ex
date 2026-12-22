@@ -29,18 +29,37 @@ defmodule FinanceWeb.DashboardLive do
      socket
      |> assign(:now, DateTime.utc_now())
      |> assign(editing_transaction: nil, transaction_form: nil)
+     |> assign(viewing_transaction: nil, viewing_account: nil)
      |> load_data()}
   end
 
-  # A click on a recent booking opens the shared edit dialog; accounts and
-  # categories are only loaded for it.
+  # A click on a recent booking shows its details; editing is one step
+  # further, so the small details sheet fits on a phone.
   @impl true
+  def handle_event("show_transaction", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+    transaction = Transactions.get_transaction!(scope, id)
+
+    account =
+      if transaction.account_id,
+        do: Finance.Accounts.get_account!(scope, transaction.account_id)
+
+    {:noreply, assign(socket, viewing_transaction: transaction, viewing_account: account)}
+  end
+
+  def handle_event("close_transaction_details", _params, socket) do
+    {:noreply, assign(socket, viewing_transaction: nil, viewing_account: nil)}
+  end
+
+  # "Bearbeiten" in the details opens the shared edit dialog; accounts and
+  # categories are only loaded for it.
   def handle_event("edit_transaction", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
     transaction = Transactions.get_transaction!(scope, id)
 
     {:noreply,
      socket
+     |> assign(viewing_transaction: nil, viewing_account: nil)
      |> assign(:editing_transaction, transaction)
      |> assign(:transaction_form, TransactionModal.build_form(transaction))
      |> assign(:accounts, Finance.Accounts.list_accounts(scope))
@@ -385,10 +404,10 @@ defmodule FinanceWeb.DashboardLive do
             <li :for={transaction <- @summary.recent} id={"dashboard-transaction-#{transaction.id}"}>
               <button
                 type="button"
-                id={"edit-dashboard-transaction-#{transaction.id}"}
-                phx-click="edit_transaction"
+                id={"show-dashboard-transaction-#{transaction.id}"}
+                phx-click="show_transaction"
                 phx-value-id={transaction.id}
-                title="Umsatz bearbeiten"
+                title="Details anzeigen"
                 class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[var(--bg-base)] focus-visible:bg-[var(--bg-base)] focus-visible:outline-none"
               >
                 <MerchantIcon.avatar transaction={transaction} icons={@merchant_icons} />
@@ -492,6 +511,13 @@ defmodule FinanceWeb.DashboardLive do
         </ul>
       </section>
 
+      <.transaction_details
+        :if={@viewing_transaction}
+        transaction={@viewing_transaction}
+        account={@viewing_account}
+        icons={@merchant_icons}
+      />
+
       <TransactionModal.transaction_modal
         :if={@transaction_form}
         form={@transaction_form}
@@ -500,6 +526,106 @@ defmodule FinanceWeb.DashboardLive do
         new?={false}
       />
     </Layouts.app>
+    """
+  end
+
+  # Read-only sheet for one booking: a bottom sheet on phones, a centered
+  # dialog from `sm` up.
+  attr :transaction, :map, required: true
+  attr :account, :map, default: nil
+  attr :icons, :map, required: true
+
+  defp transaction_details(assigns) do
+    ~H"""
+    <div
+      id="transaction-details"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
+      phx-window-keydown="close_transaction_details"
+      phx-key="escape"
+    >
+      <div
+        class="flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-2xl border border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-lg sm:pb-0"
+        phx-click-away="close_transaction_details"
+      >
+        <div class="flex items-center gap-3 border-b border-base-300 px-5 py-4">
+          <MerchantIcon.avatar transaction={@transaction} icons={@icons} />
+          <div class="min-w-0 flex-1">
+            <h2 class="truncate text-[15px] font-semibold text-strong">
+              {counterparty(@transaction)}
+            </h2>
+            <p class="text-xs text-muted">{format_date(@transaction.booking_date)}</p>
+          </div>
+          <button
+            type="button"
+            phx-click="close_transaction_details"
+            aria-label="Schließen"
+            class="text-base-content/40 hover:text-base-content"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <p class={[
+            "text-2xl font-semibold tracking-tight tabular-nums",
+            amount_class(@transaction.amount)
+          ]}>
+            {Format.signed_amount(@transaction.amount, @transaction.currency)}
+          </p>
+
+          <dl class="mt-4 divide-y divide-[var(--border-faint)] text-[13px]">
+            <.detail_row label="Konto">{(@account && @account.name) || "—"}</.detail_row>
+            <.detail_row label="Kategorie">
+              {(@transaction.group && @transaction.group.name) || "—"}
+            </.detail_row>
+            <.detail_row
+              :if={@transaction.value_date && @transaction.value_date != @transaction.booking_date}
+              label="Wertstellung"
+            >
+              {format_date(@transaction.value_date)}
+            </.detail_row>
+            <.detail_row :if={@transaction.purpose} label="Verwendungszweck">
+              {@transaction.purpose}
+            </.detail_row>
+            <.detail_row :if={@transaction.tags != []} label="Tags">
+              {Enum.join(@transaction.tags, ", ")}
+            </.detail_row>
+            <.detail_row :if={@transaction.notes} label="Notiz">{@transaction.notes}</.detail_row>
+          </dl>
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-base-300 px-5 py-3">
+          <button
+            type="button"
+            phx-click="close_transaction_details"
+            class="rounded-md border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200"
+          >
+            Schließen
+          </button>
+          <button
+            type="button"
+            id="edit-dashboard-transaction"
+            phx-click="edit_transaction"
+            phx-value-id={@transaction.id}
+            class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content hover:opacity-90"
+          >
+            Bearbeiten
+          </button>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  defp detail_row(assigns) do
+    ~H"""
+    <div class="flex gap-4 py-2.5">
+      <dt class="w-32 shrink-0 text-muted">{@label}</dt>
+      <dd class="min-w-0 flex-1 break-words text-strong">{render_slot(@inner_block)}</dd>
+    </div>
     """
   end
 

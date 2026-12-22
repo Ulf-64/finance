@@ -1416,9 +1416,10 @@ defmodule FinanceWeb.AccountLive do
         <div class={["text-[13.5px] font-medium tabular-nums", balance_class(@a.balances)]}>
           {Format.sums(@a.balances)}
         </div>
+        <%!-- Too wide for phones: it would squeeze the account name. --%>
         <div
           :if={stored_balance_differs?(@a)}
-          class="text-[11px] tabular-nums text-muted"
+          class="hidden text-[11px] tabular-nums text-muted sm:block"
           title="Saldo laut Bank bzw. Startsaldo"
         >
           Saldo {Format.amount(@a.balance, @a.currency)}
@@ -1441,13 +1442,15 @@ defmodule FinanceWeb.AccountLive do
     |> Enum.join(" · ")
   end
 
-  # Row actions show on hover or focus from tablet width on, so the row stays
-  # on one line. Touch devices have no hover: the row is focusable, the first
-  # tap reveals the actions, the second one hits them. Hidden actions ignore
-  # taps. On phones they stay visible on a line of their own below the name.
+  # Row actions show on hover or focus, so the row stays on one line. Touch
+  # devices have no hover: the row is focusable, the first tap reveals the
+  # actions, the second one hits them. From tablet width on they fade in
+  # within the row and hidden actions ignore taps; on phones they open on a
+  # line of their own below the name.
   defp row_actions_class do
-    "order-last flex w-full shrink-0 items-center gap-1.5 pl-12 transition-opacity " <>
-      "md:pointer-events-none md:order-none md:w-auto md:pl-0 md:opacity-0 " <>
+    "order-last hidden w-full shrink-0 items-center gap-1.5 pl-12 transition-opacity " <>
+      "group-focus-within/row:flex " <>
+      "md:pointer-events-none md:order-none md:flex md:w-auto md:pl-0 md:opacity-0 " <>
       "md:group-hover/row:pointer-events-auto md:group-hover/row:opacity-100 " <>
       "md:group-focus-within/row:pointer-events-auto md:group-focus-within/row:opacity-100"
   end

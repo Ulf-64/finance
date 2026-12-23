@@ -139,6 +139,35 @@ defmodule Finance.Depots.PerformanceTest do
     assert position.symbol == "GOOD.F"
   end
 
+  test "prefers a listing of the ISIN in another currency over a name match", %{
+    scope: scope,
+    depot: depot
+  } do
+    holding_fixture(depot, %{
+      symbol: nil,
+      name: "Vanguard FTSE All-World U.ETF Registered Shares USD Dis.oN",
+      isin: "IE00B3RBWM25",
+      type: "ETF",
+      current_price: "163"
+    })
+
+    prices(
+      Map.merge(@benchmark, %{
+        # 175 USD × 0.90 = 157.50 EUR.
+        "VWRD.L" => series("USD", [{~D[2025-12-31], "160"}, {~D[2026-12-17], "175"}]),
+        # The accumulating share class, close enough in price to pass the check.
+        "VWCE.DE" => share([{~D[2025-12-31], "140"}, {~D[2026-12-17], "158"}])
+      }),
+      %{
+        "IE00B3RBWM25" => ["VWRD.L"],
+        "Vanguard FTSE All World U.ETF" => ["VWCE.DE"]
+      }
+    )
+
+    assert {:ok, %{positions: [position]}} = Depots.performance(scope, @from, @to, "^GSPC")
+    assert position.symbol == "VWRD.L"
+  end
+
   test "lists positions without a price history as missing", %{scope: scope, depot: depot} do
     holding_fixture(depot, %{symbol: nil, isin: "DE0000000001", current_price: "110"})
 

@@ -9,7 +9,7 @@ defmodule Finance.Depots.Performance do
   money-weighted (Modified Dietz), so money put in never counts as a gain.
 
   A holding without a symbol is looked up by ISIN, then by the start of its
-  name. A candidate is only used when its latest close is within 10 % of the
+  name. A candidate is only used when its latest close is within 5 % of the
   holding's current price, which weeds out other share classes and listings
   with a different price.
 
@@ -24,7 +24,7 @@ defmodule Finance.Depots.Performance do
   alias Finance.Holding
   alias Finance.Trades
 
-  @tolerance Decimal.new("0.1")
+  @tolerance Decimal.new("0.05")
   # Fetch a little before `from` so a weekend or holiday start still has a
   # close; a series whose last close is older than this before `to` is stale.
   @lookback_days 10
@@ -118,13 +118,29 @@ defmodule Finance.Depots.Performance do
     |> Map.new()
   end
 
-  # Candidate series that reach back to `from`, best match first. Stops at the
-  # first one quoted in the holding's own currency at a matching price, so the
-  # common case costs one search and one history request.
+  # Candidate series that reach back to `from`, best match first. A symbol
+  # set on the holding is the only candidate. Otherwise the ISIN's listings
+  # come first and the name is only searched when none of them has a usable
+  # history: a name also matches other share classes of the same fund.
+  defp candidates(%Holding{symbol: symbol} = holding, fetch_from, from, to)
+       when is_binary(symbol) and symbol != "",
+       do: series_for(holding, [symbol], fetch_from, from, to)
+
   defp candidates(holding, fetch_from, from, to) do
-    holding
-    |> symbols()
-    |> Enum.reduce_while([], fn symbol, found ->
+    [holding.isin, name_query(holding.name)]
+    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.reduce_while([], fn query, [] ->
+      case series_for(holding, search(query), fetch_from, from, to) do
+        [] -> {:cont, []}
+        found -> {:halt, found}
+      end
+    end)
+  end
+
+  # Stops at the first series quoted in the holding's own currency at a
+  # matching price, so the common case costs one history request.
+  defp series_for(holding, symbols, fetch_from, from, to) do
+    Enum.reduce_while(symbols, [], fn symbol, found ->
       case PriceSource.impl().history(symbol, fetch_from, to) do
         {:ok, %{closes: closes} = series} ->
           if usable?(closes, from, to) do
@@ -144,18 +160,11 @@ defmodule Finance.Depots.Performance do
     end)
   end
 
-  defp symbols(%Holding{symbol: symbol}) when is_binary(symbol) and symbol != "", do: [symbol]
-
-  defp symbols(holding) do
-    [holding.isin, name_query(holding.name)]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.flat_map(fn query ->
-      case PriceSource.impl().search(query) do
-        {:ok, symbols} -> symbols
-        {:error, _} -> []
-      end
-    end)
-    |> Enum.uniq()
+  defp search(query) do
+    case PriceSource.impl().search(query) do
+      {:ok, symbols} -> symbols
+      {:error, _} -> []
+    end
   end
 
   # "Nordea 1-Asia ex Japan Equity Actions Nom. BP-USD o.N." → "Nordea 1 Asia ex Japan"

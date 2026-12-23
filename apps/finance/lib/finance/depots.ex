@@ -465,6 +465,11 @@ defmodule Finance.Depots do
     end
   end
 
+  @doc "See `Finance.Depots.Performance.compare/4`."
+  defdelegate performance(scope, from, to, benchmark),
+    to: Finance.Depots.Performance,
+    as: :compare
+
   ## Broker syncs
 
   @doc """

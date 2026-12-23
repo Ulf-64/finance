@@ -3,6 +3,19 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.11
+
+- FinTS transfers at DKB: instant transfers no longer carry an execution
+  date (DKB rejected them with 9150), and an order that DKB answers with
+  3945 after the name check is now sent again with `HKVPA`, so the bank
+  asks for the release. Before, such an order was shown as accepted but
+  never executed.
+- Internal transfers: the FinTS sync fills an empty account owner with the
+  holder the bank reports, so FinTS accounts can be the target of an
+  internal transfer. An owner entered by hand is kept.
+- Contract analysis no longer fails when two analyses of the same contract
+  run at the same time.
+
 ## 0.3.10
 
 - /transactions: a right-click on a booking opens a context menu. "Suche

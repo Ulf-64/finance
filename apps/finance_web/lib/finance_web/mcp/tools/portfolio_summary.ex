@@ -54,6 +54,7 @@ defmodule FinanceWeb.MCP.Tools.PortfolioSummary do
     %{
       name: h.name,
       isin: h.isin,
+      wkn: h.wkn,
       type: h.type,
       quantity: h.quantity,
       currency: h.currency,

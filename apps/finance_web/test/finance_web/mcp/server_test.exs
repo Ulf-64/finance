@@ -106,8 +106,8 @@ defmodule FinanceWeb.MCP.ServerTest do
 
   @read_tools ~w(account_balance_history anomalies budget_status compare_periods list_accounts
                  list_categories list_rules list_subscriptions liquidity_forecast
-                 portfolio_summary search_transactions spending_summary spending_total
-                 tax_overview test_rule top_counterparties uncategorized_transactions)
+                 portfolio_summary search_transactions simulate_sale spending_summary
+                 spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
   @write_tools ~w(add_tags create_rule set_category set_note)
 
   test "a read-only token lists only the read-only tools", %{token: token} do
@@ -316,6 +316,76 @@ defmodule FinanceWeb.MCP.ServerTest do
     assert result["year"] == 2026
     assert is_binary(result["allowance"])
     assert result["depots"] == []
+  end
+
+  describe "simulate_sale" do
+    setup %{scope: scope} do
+      depot = depot_fixture(scope, %{name: "Depot A"})
+
+      holding =
+        holding_fixture(depot, %{
+          name: "Symrise AG",
+          isin: "DE000SYM9999",
+          wkn: "SYM999",
+          current_price: "100",
+          purchase_price: "80"
+        })
+
+      %{depot: depot, holding: holding}
+    end
+
+    test "sells the whole position by default", %{token: token} do
+      result = token |> call_tool("simulate_sale", %{security: "DE000SYM9999"}) |> payload()
+
+      assert result["name"] == "Symrise AG"
+      assert result["proceeds_eur"] == "1000.00"
+      assert result["gain_eur"] == "200.00"
+      assert result["cost_basis"] =~ "estimated"
+      # A 200 EUR gain stays inside the Sparer-Pauschbetrag.
+      assert result["extra_tax"] == "0.00"
+    end
+
+    test "a price override above the allowance adds tax", %{token: token} do
+      result =
+        token
+        |> call_tool("simulate_sale", %{security: "DE000SYM9999", quantity: 10, price: 500})
+        |> payload()
+
+      # Gain 10 × (500 − 80) = 4,200; taxable 3,200 → 800 + 44 Soli.
+      assert result["gain_eur"] == "4200.00"
+      assert result["extra_tax"] == "844.00"
+    end
+
+    test "finds the position by WKN or part of its name", %{token: token} do
+      for security <- ["sym999", "symrise"] do
+        result = token |> call_tool("simulate_sale", %{security: security}) |> payload()
+        assert result["isin"] == "DE000SYM9999"
+      end
+    end
+
+    test "reports an unknown ISIN and a quantity above the position", %{token: token} do
+      assert %{"isError" => true} = call_tool(token, "simulate_sale", %{security: "XX0000000000"})
+
+      assert %{"isError" => true} =
+               call_tool(token, "simulate_sale", %{security: "DE000SYM9999", quantity: 11})
+    end
+
+    test "asks for depot_id when several depots hold the ISIN", %{scope: scope, token: token} do
+      other = depot_fixture(scope, %{name: "Depot B"})
+      holding_fixture(other, %{isin: "DE000SYM9999", current_price: "100"})
+
+      assert %{"isError" => true, "content" => [%{"text" => text}]} =
+               call_tool(token, "simulate_sale", %{security: "DE000SYM9999"})
+
+      assert text =~ "depot_id #{other.id}"
+
+      result =
+        token
+        |> call_tool("simulate_sale", %{security: "DE000SYM9999", depot_id: other.id})
+        |> payload()
+
+      assert result["depot"] == "Depot B"
+    end
   end
 
   test "account_balance_history returns month-end balances", %{scope: scope, token: token} do

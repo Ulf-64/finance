@@ -28,6 +28,7 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.LiquidityForecast)
   component(FinanceWeb.MCP.Tools.BudgetStatus)
   component(FinanceWeb.MCP.Tools.TaxOverview)
+  component(FinanceWeb.MCP.Tools.SimulateSale)
   component(FinanceWeb.MCP.Tools.AccountBalanceHistory)
   component(FinanceWeb.MCP.Tools.Anomalies)
   component(FinanceWeb.MCP.Tools.SetCategory)

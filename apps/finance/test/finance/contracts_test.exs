@@ -247,6 +247,18 @@ defmodule Finance.ContractsTest do
       refute is_nil(analyzed.last_analyzed_at)
       assert Contracts.count_pending(scope) == 0
     end
+
+    # The agent loads a queued contract with its bookings and analyzes it a
+    # moment later; a booking assigned in between must still be counted, or
+    # the contract ends up analyzed without it.
+    test "analyzes the current bookings, not the ones loaded earlier", %{scope: scope} do
+      [first, second, third] = insurance_series(scope)
+      contract = contract_with(scope, [first, second])
+      {:ok, _} = Contracts.add_transaction(scope, contract, third.id)
+
+      assert {:ok, analyzed} = Contracts.analyze(scope, contract)
+      assert analyzed.occurrences == 3
+    end
   end
 
   describe "AnalyzeContracts action" do

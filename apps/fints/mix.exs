@@ -1,7 +1,7 @@
 defmodule FinTS.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "0.2.1"
   @repo_url "https://gitlab.com/elixir7442752/finance"
   @source_url "#{@repo_url}/-/tree/main/apps/fints"
   # Library releases are tagged separately from the app: fints-v<version>.

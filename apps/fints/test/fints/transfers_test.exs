@@ -107,6 +107,72 @@ defmodule FinTS.TransfersTest do
     assert hnsha.fields.user_defined_signature.tan == "987654"
   end
 
+  # DKB answers the VoP check with 3945 and no TAN challenge: the order must be
+  # sent again together with HKVPA before the bank asks for the TAN.
+  test "resends the order with HKVPA when the bank answers 3945", %{
+    session: session,
+    params: params
+  } do
+    parent = self()
+    calls = :counters.new(1, [])
+
+    transport = fn _url, body, _opts ->
+      request = Wire.decode!(body)
+      send(parent, {:request, request})
+      :counters.add(calls, 1, 1)
+
+      case :counters.get(calls, 1) do
+        1 -> {:ok, vop_release_response()}
+        2 -> {:ok, tan_response()}
+        _ -> {:ok, File.read!(@confirm)}
+      end
+    end
+
+    assert {:ok, result, _session} =
+             Transfers.execute(%{session | transport: transport}, params,
+               on_challenge: fn _challenge -> "987654" end,
+               bics: %{"20041111" => "COBADEHDXXX"}
+             )
+
+    assert result["status"] == "accepted"
+    assert result["vop"] == "RVMC"
+
+    assert_receive {:request, check_request}
+    assert types(inner_segments(check_request)) == ["HNSHK", "HKVPP", "HKCCS", "HKTAN", "HNSHA"]
+
+    assert_receive {:request, release_request}
+    release_inner = inner_segments(release_request)
+    assert types(release_inner) == ["HNSHK", "HKVPA", "HKCCS", "HKTAN", "HNSHA"]
+
+    hkvpa = Enum.find(release_inner, &(segment_type(&1) == "HKVPA"))
+    assert {:ok, %{fields: %{vop_id: <<1, 2, 3>>}}} = Segments.decode(hkvpa)
+
+    hktan = Enum.find(release_inner, &(segment_type(&1) == "HKTAN"))
+    assert {:ok, %{fields: %{tan_process: "4"}}} = Segments.decode(hktan)
+
+    assert_receive {:request, tan_request}
+    tan_inner = inner_segments(tan_request)
+    assert types(tan_inner) == ["HNSHK", "HKTAN", "HNSHA"]
+
+    hnsha = Enum.find(tan_inner, &(segment_type(&1) == "HNSHA"))
+    assert {:ok, hnsha} = Segments.decode(hnsha)
+    assert hnsha.fields.user_defined_signature.tan == "987654"
+  end
+
+  test "asks for the vop decision before resending on 3945 with a mismatch", %{
+    session: session,
+    params: params
+  } do
+    transport = fn _url, _body, _opts -> {:ok, vop_release_response("RVNM")} end
+
+    assert {:vop, challenge, _session} =
+             Transfers.execute(%{session | transport: transport}, params,
+               on_challenge: fn _challenge -> "987654" end
+             )
+
+    assert challenge["result"] == "RVNM"
+  end
+
   test "returns a vop challenge when the name check is required", %{
     session: session,
     params: params
@@ -164,6 +230,45 @@ defmodule FinTS.TransfersTest do
         message_number: 2,
         security: nil,
         segments: [hirms, hitan, hivpp]
+      })
+
+    binary
+  end
+
+  defp vop_release_response(result \\ "RVMC") do
+    hirms = [
+      ["HIRMS", "4", "2", "3"],
+      ["3090", "", "Ergebnis Namensabgleich prüfen"],
+      ["3945", "", "Freigabe erst nach Empfängerabgleich möglich."]
+    ]
+
+    hivpp = [
+      ["HIVPP", "5", "1", "4"],
+      {:binary, <<1, 2, 3>>},
+      ["20261121", "120000"],
+      "",
+      "sepade.pain.002.001.10.xsd",
+      "",
+      ["DE02120300000000202051", "", "REWE Markt GmbH", "", result, ""],
+      ""
+    ]
+
+    envelope([hirms, hivpp])
+  end
+
+  defp tan_response do
+    hirms = [["HIRMS", "4", "2", "3"], ["0030", "", "TAN-Eingabe erforderlich."]]
+    hitan = [["HITAN", "5", "6", "3"], "4", "", "47289990", "Bitte freigeben"]
+    envelope([hirms, hitan])
+  end
+
+  defp envelope(segments) do
+    {:ok, binary} =
+      FinTS.Envelope.encode(%FinTS.Envelope{
+        dialog_id: "DIALOG",
+        message_number: 2,
+        security: nil,
+        segments: segments
       })
 
     binary

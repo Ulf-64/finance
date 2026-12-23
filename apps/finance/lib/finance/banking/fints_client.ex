@@ -411,6 +411,7 @@ defmodule Finance.Banking.FinTSClient do
       "iban" => account.iban,
       "currency" => account.currency || "EUR",
       "type_label" => account.product || "Bankkonto",
+      "owner" => account.owner_1,
       "balance" => balance_payload(balance),
       "transactions" => Enum.map(transactions, &transaction_payload/1),
       "pending_complete" => true

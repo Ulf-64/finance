@@ -6,6 +6,10 @@ defmodule FinTS.Transfers do
   normal transfer, `HKIPZ` for instant). The bank answers with `HIVPP` and a
   TAN challenge; a name deviation is returned as a `"vop"` challenge. After
   the VoP decision the client sends `HKVPA` with the VoP id plus `HKTAN`.
+
+  Banks such as DKB answer the first message with `3945` and no TAN
+  challenge; the client then sends `HKVPA` with the payment order again and
+  gets the TAN challenge for it.
   """
 
   alias FinTS.{Dialog, Params, Quirks, Sepa, VoP}
@@ -69,10 +73,44 @@ defmodule FinTS.Transfers do
            allow_bank_errors: true
          ) do
       {:ok, segments, session} ->
-        finish(session, segments, VoP.parse(segments), opts)
+        details = VoP.parse(segments)
+
+        if release_required?(segments, details) do
+          release(session, type, payment_segment, details, opts)
+        else
+          finish(session, segments, details, opts)
+        end
 
       {:tan, challenge, session} ->
         continue(session, challenge, opts)
+
+      error ->
+        error
+    end
+  end
+
+  # Some banks (DKB) answer the VoP check with 3945 and no TAN challenge: the
+  # order is executed only when sent again together with HKVPA.
+  defp release_required?(segments, details) do
+    VoP.code?(segments, "3945") and is_map(details) and is_binary(details.vop_id)
+  end
+
+  defp release(session, type, payment_segment, details, opts) do
+    case vop_decision(VoP.mismatch?(details), VoP.challenge(details), opts) do
+      :ok ->
+        hkvpa = %{type: "HKVPA", number: 99, version: 1, fields: %{vop_id: details.vop_id}}
+
+        case Dialog.request(session, [hkvpa, payment_segment],
+               tan: type,
+               allow_bank_errors: true
+             ) do
+          {:ok, segments, session} -> finish(session, segments, details, opts)
+          {:tan, challenge, session} -> continue(session, challenge, opts, details)
+          error -> error
+        end
+
+      {:vop, challenge} ->
+        {:vop, challenge, session}
 
       error ->
         error
@@ -123,6 +161,13 @@ defmodule FinTS.Transfers do
 
       error ->
         error
+    end
+  end
+
+  # After a release with HKVPA the VoP step is done: only the TAN is left.
+  defp continue(session, challenge, opts, released_details) do
+    with {:ok, segments, session} <- submit_tan(session, challenge, nil, opts) do
+      finish(session, segments, released_details, opts)
     end
   end
 

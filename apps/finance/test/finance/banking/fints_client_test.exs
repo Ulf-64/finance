@@ -80,6 +80,51 @@ defmodule Finance.Banking.FinTSClientTest do
     assert credit.status == "BOOK"
   end
 
+  describe "account owner from the UPD" do
+    setup %{scope: scope} do
+      connection = connection(scope, "native")
+      state(connection, system_id: "SYSTEM")
+      transport = fn _url, body, _opts -> {:ok, response(Wire.decode!(body))} end
+      %{connection: connection, transport: transport}
+    end
+
+    test "fills an empty owner", %{scope: scope, transport: transport} do
+      assert {:ok, _summary} =
+               FinTSClient.sync(scope, "native",
+                 transport: transport,
+                 on_challenge: fn _challenge -> "12345" end
+               )
+
+      owners =
+        Repo.all(from(a in Finance.Account, where: a.user_id == ^scope.user.id, select: a.owner))
+
+      assert owners != []
+      assert Enum.all?(owners, &(&1 == "XXX XXXXXXXXX"))
+    end
+
+    test "keeps an owner the user entered",
+         %{scope: scope, connection: connection, transport: transport} do
+      {:ok, account} =
+        Accounts.create_account(scope, %{
+          name: "Girokonto",
+          iban: "XX99999999999999999999",
+          owner: "Eigener Name"
+        })
+
+      account
+      |> Ecto.Changeset.change(bank_connection_id: connection.id)
+      |> Repo.update!()
+
+      assert {:ok, _summary} =
+               FinTSClient.sync(scope, "native",
+                 transport: transport,
+                 on_challenge: fn _challenge -> "12345" end
+               )
+
+      assert Repo.get!(Finance.Account, account.id).owner == "Eigener Name"
+    end
+  end
+
   describe "cached PIN after a failed sync" do
     setup %{scope: scope} do
       connection = connection(scope, "native")

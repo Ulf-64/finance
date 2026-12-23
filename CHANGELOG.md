@@ -13,6 +13,15 @@ release is tagged `v<version>`.
   a rule from the booking and copies IBAN, amount or purpose. On a row that
   is part of a multi-row selection it acts on the whole selection. The
   selected account is kept for all searches.
+- MCP: new read-only tool `simulate_sale` estimates the tax of selling a
+  position today (FIFO gain, this year's tax without and with the sale). It
+  finds the position by ISIN, WKN, symbol or part of the name;
+  `portfolio_summary` now also lists the WKN.
+- MCP: new read-only tool `portfolio_performance` compares the depots with a
+  benchmark (default the S&P 500) in EUR over a period, with month-end values
+  and the return per position. Buys and sells count as cash flows, not as
+  gains. Prices come from Yahoo Finance, looked up by ISIN or name; paid-out
+  dividends and positions sold before today are not included.
 
 ## 0.3.9
 

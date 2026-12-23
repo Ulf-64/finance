@@ -326,6 +326,7 @@ defmodule FinanceWeb.MCP.ServerTest do
         holding_fixture(depot, %{
           name: "Symrise AG",
           isin: "DE000SYM9999",
+          wkn: "SYM999",
           current_price: "100",
           purchase_price: "80"
         })
@@ -334,7 +335,7 @@ defmodule FinanceWeb.MCP.ServerTest do
     end
 
     test "sells the whole position by default", %{token: token} do
-      result = token |> call_tool("simulate_sale", %{isin: "DE000SYM9999"}) |> payload()
+      result = token |> call_tool("simulate_sale", %{security: "DE000SYM9999"}) |> payload()
 
       assert result["name"] == "Symrise AG"
       assert result["proceeds_eur"] == "1000.00"
@@ -347,7 +348,7 @@ defmodule FinanceWeb.MCP.ServerTest do
     test "a price override above the allowance adds tax", %{token: token} do
       result =
         token
-        |> call_tool("simulate_sale", %{isin: "DE000SYM9999", quantity: 10, price: 500})
+        |> call_tool("simulate_sale", %{security: "DE000SYM9999", quantity: 10, price: 500})
         |> payload()
 
       # Gain 10 × (500 − 80) = 4,200; taxable 3,200 → 800 + 44 Soli.
@@ -355,11 +356,18 @@ defmodule FinanceWeb.MCP.ServerTest do
       assert result["extra_tax"] == "844.00"
     end
 
+    test "finds the position by WKN or part of its name", %{token: token} do
+      for security <- ["sym999", "symrise"] do
+        result = token |> call_tool("simulate_sale", %{security: security}) |> payload()
+        assert result["isin"] == "DE000SYM9999"
+      end
+    end
+
     test "reports an unknown ISIN and a quantity above the position", %{token: token} do
-      assert %{"isError" => true} = call_tool(token, "simulate_sale", %{isin: "XX0000000000"})
+      assert %{"isError" => true} = call_tool(token, "simulate_sale", %{security: "XX0000000000"})
 
       assert %{"isError" => true} =
-               call_tool(token, "simulate_sale", %{isin: "DE000SYM9999", quantity: 11})
+               call_tool(token, "simulate_sale", %{security: "DE000SYM9999", quantity: 11})
     end
 
     test "asks for depot_id when several depots hold the ISIN", %{scope: scope, token: token} do
@@ -367,13 +375,13 @@ defmodule FinanceWeb.MCP.ServerTest do
       holding_fixture(other, %{isin: "DE000SYM9999", current_price: "100"})
 
       assert %{"isError" => true, "content" => [%{"text" => text}]} =
-               call_tool(token, "simulate_sale", %{isin: "DE000SYM9999"})
+               call_tool(token, "simulate_sale", %{security: "DE000SYM9999"})
 
       assert text =~ "depot_id #{other.id}"
 
       result =
         token
-        |> call_tool("simulate_sale", %{isin: "DE000SYM9999", depot_id: other.id})
+        |> call_tool("simulate_sale", %{security: "DE000SYM9999", depot_id: other.id})
         |> payload()
 
       assert result["depot"] == "Depot B"

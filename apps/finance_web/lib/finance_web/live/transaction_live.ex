@@ -12,6 +12,10 @@ defmodule FinanceWeb.TransactionLive do
   # Rows per load; further pages are fetched when the list end scrolls into view.
   @page_size 50
 
+  # Events the row context menu may trigger (see the "context_menu" event).
+  @context_menu_events ~w(set_group toggle_checked edit_transaction open_split
+                          search_counterparty bulk_apply bulk_check clear_selection)
+
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket), do: Transactions.subscribe(socket.assigns.current_scope)
@@ -43,6 +47,8 @@ defmodule FinanceWeb.TransactionLive do
       |> assign(:saved_filters, SavedFilters.list(socket.assigns.current_scope))
       |> assign(:saving_filter, false)
       |> assign(:saved_filter_error, nil)
+      # Right-click menu: %{transaction, x, y, bulk_count} or nil.
+      |> assign(:context_menu, nil)
 
     {:ok, socket}
   end
@@ -60,6 +66,7 @@ defmodule FinanceWeb.TransactionLive do
      socket
      |> assign(:filter, filter)
      |> assign(:group_account_ids, group_account_ids)
+     |> assign(:context_menu, nil)
      |> load_first_page()}
   end
 
@@ -373,18 +380,36 @@ defmodule FinanceWeb.TransactionLive do
         {:noreply, socket}
 
       name ->
-        filter = socket.assigns.filter
-
-        query_params =
-          [
-            account_id: account_id_param(filter.account_id),
-            account_group_id: filter.account_group_id,
-            q: name
-          ]
-          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
-
-        {:noreply, push_patch(socket, to: ~p"/transactions?#{query_params}")}
+        {:noreply, push_patch(socket, to: scoped_search_path(socket.assigns.filter, q: name))}
     end
+  end
+
+  # ── Row context menu ─────────────────────────────────────────────────────
+  # The RowContextMenu hook sends the row and the pointer position. A row that
+  # is part of a multi-row selection gets the bulk actions for the selection.
+  def handle_event("open_context_menu", %{"id" => id, "x" => x, "y" => y}, socket) do
+    transaction = Transactions.get_transaction!(socket.assigns.current_scope, id)
+    selection = socket.assigns.selection
+
+    bulk_count =
+      if MapSet.member?(selection, transaction.id), do: MapSet.size(selection), else: 1
+
+    menu = %{transaction: transaction, x: pixel(x), y: pixel(y), bulk_count: bulk_count}
+    {:noreply, assign(socket, :context_menu, menu)}
+  end
+
+  def handle_event("close_context_menu", %{"copied" => label}, socket) do
+    {:noreply, socket |> assign(:context_menu, nil) |> put_flash(:info, "#{label} kopiert.")}
+  end
+
+  def handle_event("close_context_menu", _params, socket) do
+    {:noreply, assign(socket, :context_menu, nil)}
+  end
+
+  # Menu entries reuse the existing events; the menu closes first.
+  def handle_event("context_menu", %{"event" => event} = params, socket)
+      when event in @context_menu_events do
+    handle_event(event, Map.delete(params, "event"), assign(socket, :context_menu, nil))
   end
 
   def handle_event("clear_filter", _params, socket) do
@@ -885,6 +910,32 @@ defmodule FinanceWeb.TransactionLive do
 
   defp group_id_param(:none), do: "none"
   defp group_id_param(id), do: id
+
+  # /transactions with the given params, keeping the selected account or
+  # account group; every other filter is dropped.
+  defp scoped_search_path(filter, params) do
+    query_params =
+      [account_id: account_id_param(filter.account_id), account_group_id: filter.account_group_id]
+      |> Kernel.++(params)
+      |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+
+    ~p"/transactions?#{query_params}"
+  end
+
+  # Bookings within ±10 % of this amount, over the whole history.
+  defp similar_amount_path(filter, amount) do
+    abs = Decimal.abs(amount)
+    bound = fn factor -> abs |> Decimal.mult(factor) |> Decimal.round(2) |> amount_param() end
+
+    scoped_search_path(filter,
+      min_amount: bound.(Decimal.new("0.9")),
+      max_amount: bound.(Decimal.new("1.1")),
+      all: "1"
+    )
+  end
+
+  defp pixel(value) when is_number(value), do: max(trunc(value), 0)
+  defp pixel(_value), do: 0
 
   defp account_id_param(nil), do: nil
   defp account_id_param(:unassigned), do: "unassigned"
@@ -1477,7 +1528,7 @@ defmodule FinanceWeb.TransactionLive do
               :for={{dom_id, t} <- @streams.transactions}
               id={dom_id}
               data-day={Date.to_iso8601(t.booking_date)}
-              data-counterparty={counterparty_name(t)}
+              data-id={t.id}
               phx-mounted={JS.ignore_attributes(["data-day-start"])}
               class="tx-row"
             >
@@ -1583,24 +1634,16 @@ defmodule FinanceWeb.TransactionLive do
             </div>
           </div>
 
-          <%!-- Right-click menu for rows; filled and placed by the RowContextMenu hook. --%>
-          <div
-            id="tx-context-menu"
-            phx-hook="RowContextMenu"
-            phx-update="ignore"
-            data-target="transactions"
-            role="menu"
-            class="fixed z-50 hidden w-64 rounded-xl bg-[var(--bg-elevated)] p-1.5 shadow-xl ring-1 ring-[var(--border-faint)] print:hidden"
-          >
-            <button
-              type="button"
-              id="tx-context-search"
-              role="menuitem"
-              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-strong transition-colors hover:bg-[var(--bg-soft)] focus:bg-[var(--bg-soft)] focus:outline-none"
-            >
-              <.icon name="hero-magnifying-glass-mini" class="size-4 shrink-0 text-muted" />
-              <span class="truncate">Suche nach „<span data-label></span>“</span>
-            </button>
+          <%!-- Right-click menu for rows: the RowContextMenu hook reports the
+                row and pointer position, keeps the menu on screen and closes it. --%>
+          <div id="tx-context-menu-root" phx-hook="RowContextMenu" data-target="transactions">
+            <.context_menu
+              :if={@context_menu}
+              menu={@context_menu}
+              filter={@filter}
+              groups={@groups}
+              rules={@rules}
+            />
           </div>
 
           <div :if={!@end_of_list?} class="flex justify-center pt-2 print:hidden">
@@ -1640,6 +1683,281 @@ defmodule FinanceWeb.TransactionLive do
       />
     </Layouts.app>
     """
+  end
+
+  # Right-click menu for one booking, or for the whole selection when the
+  # clicked row is part of it.
+  attr :menu, :map, required: true
+  attr :filter, :map, required: true
+  attr :groups, :list, required: true
+  attr :rules, :list, required: true
+
+  defp context_menu(%{menu: %{bulk_count: count}} = assigns) when count > 1 do
+    ~H"""
+    <div id="tx-context-menu" role="menu" class={context_menu_class()} style={menu_style(@menu)}>
+      <p class="truncate px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-muted">
+        {@menu.bulk_count} Buchungen
+      </p>
+      <.menu_submenu id="ctx-bulk-groups" icon="hero-tag-mini" label="Kategorie setzen">
+        <.menu_item
+          :for={{label, id} <- @groups}
+          id={"ctx-bulk-group-#{id}"}
+          phx-click="context_menu"
+          phx-value-event="bulk_apply"
+          phx-value-bulk_group_id={id}
+        >
+          {label}
+        </.menu_item>
+      </.menu_submenu>
+      <.menu_item
+        id="ctx-bulk-check"
+        icon="hero-check-circle-mini"
+        phx-click="context_menu"
+        phx-value-event="bulk_check"
+        phx-value-checked="true"
+      >
+        Als geprüft markieren
+      </.menu_item>
+      <.menu_item
+        id="ctx-bulk-uncheck"
+        icon="hero-minus-circle-mini"
+        phx-click="context_menu"
+        phx-value-event="bulk_check"
+        phx-value-checked="false"
+      >
+        Als ungeprüft markieren
+      </.menu_item>
+      <.menu_divider />
+      <.menu_item
+        id="ctx-clear-selection"
+        icon="hero-x-mark-mini"
+        phx-click="context_menu"
+        phx-value-event="clear_selection"
+      >
+        Auswahl aufheben
+      </.menu_item>
+    </div>
+    """
+  end
+
+  defp context_menu(assigns) do
+    t = assigns.menu.transaction
+
+    assigns =
+      assign(assigns,
+        t: t,
+        name: counterparty_name(t),
+        editable?: t.splitted != 1,
+        rule_term: rule_term(t)
+      )
+
+    ~H"""
+    <div id="tx-context-menu" role="menu" class={context_menu_class()} style={menu_style(@menu)}>
+      <p class="truncate px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-muted">
+        {counterparty(@t)}
+      </p>
+      <.menu_item
+        :if={@name}
+        id="ctx-search-counterparty"
+        icon="hero-magnifying-glass-mini"
+        phx-click="context_menu"
+        phx-value-event="search_counterparty"
+        phx-value-name={@name}
+      >
+        Suche nach „{@name}“
+      </.menu_item>
+      <.menu_item
+        :if={@t.group_id}
+        id="ctx-search-category"
+        icon="hero-funnel-mini"
+        patch={scoped_search_path(@filter, group_id: @t.group_id, all: "1")}
+      >
+        Alle in „{group_label(@groups, @t.group_id)}“
+      </.menu_item>
+      <.menu_item
+        :if={@t.amount && !Decimal.eq?(@t.amount, 0)}
+        id="ctx-search-amount"
+        icon="hero-scale-mini"
+        patch={similar_amount_path(@filter, @t.amount)}
+      >
+        Ähnlicher Betrag (±10 %)
+      </.menu_item>
+
+      <%= if @editable? do %>
+        <.menu_divider />
+        <.menu_submenu id="ctx-groups" icon="hero-tag-mini" label="Kategorie ändern">
+          <.menu_item
+            :for={{label, id} <- @groups}
+            id={"ctx-group-#{id}"}
+            icon={if(@t.group_id == id, do: "hero-check-mini")}
+            phx-click="context_menu"
+            phx-value-event="set_group"
+            phx-value-transaction_id={@t.id}
+            phx-value-group_id={id}
+          >
+            {label}
+          </.menu_item>
+        </.menu_submenu>
+        <.menu_item
+          id="ctx-toggle-checked"
+          icon={if(@t.checked, do: "hero-minus-circle-mini", else: "hero-check-circle-mini")}
+          phx-click="context_menu"
+          phx-value-event="toggle_checked"
+          phx-value-id={@t.id}
+        >
+          {if(@t.checked, do: "Als ungeprüft markieren", else: "Als geprüft markieren")}
+        </.menu_item>
+        <.menu_item
+          id="ctx-edit"
+          icon="hero-pencil-square-mini"
+          phx-click="context_menu"
+          phx-value-event="edit_transaction"
+          phx-value-id={@t.id}
+        >
+          Bearbeiten
+        </.menu_item>
+        <.menu_item
+          :if={!Transactions.pending_status?(@t.status)}
+          id="ctx-split"
+          icon="hero-squares-2x2-mini"
+          phx-click="context_menu"
+          phx-value-event="open_split"
+          phx-value-id={@t.id}
+        >
+          Aufteilen
+        </.menu_item>
+      <% end %>
+
+      <%= if @editable? and @rule_term != "" do %>
+        <.menu_divider />
+        <.menu_item id="ctx-new-rule" icon="hero-sparkles-mini" navigate={new_rule_path(@t)}>
+          Neue Regel
+        </.menu_item>
+        <.menu_submenu
+          :if={@rules != []}
+          id="ctx-rules"
+          icon="hero-plus-circle-mini"
+          label="Regel erweitern"
+        >
+          <.menu_item
+            :for={rule <- @rules}
+            id={"ctx-extend-rule-#{rule.id}"}
+            navigate={~p"/rules?#{%{extend: rule.id, term: @rule_term}}"}
+          >
+            {rule.name}
+          </.menu_item>
+        </.menu_submenu>
+      <% end %>
+
+      <.menu_divider />
+      <.menu_item
+        :for={{key, label, text} <- copy_values(@t)}
+        id={"ctx-copy-#{key}"}
+        icon="hero-clipboard-document-mini"
+        phx-click={
+          JS.dispatch("finance:copy", detail: %{text: text})
+          |> JS.push("close_context_menu", value: %{copied: label})
+        }
+      >
+        {label} kopieren
+      </.menu_item>
+    </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :icon, :string, default: nil
+  attr :patch, :string, default: nil
+  attr :navigate, :string, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  defp menu_item(%{patch: nil, navigate: nil} = assigns) do
+    ~H"""
+    <button type="button" id={@id} role="menuitem" class={menu_item_class()} {@rest}>
+      <.menu_icon name={@icon} />
+      <span class="truncate">{render_slot(@inner_block)}</span>
+    </button>
+    """
+  end
+
+  defp menu_item(assigns) do
+    ~H"""
+    <.link
+      id={@id}
+      role="menuitem"
+      patch={@patch}
+      navigate={@navigate}
+      class={menu_item_class()}
+      {@rest}
+    >
+      <.menu_icon name={@icon} />
+      <span class="truncate">{render_slot(@inner_block)}</span>
+    </.link>
+    """
+  end
+
+  attr :name, :string, default: nil
+
+  # An empty slot keeps the labels aligned when an entry has no icon.
+  defp menu_icon(assigns) do
+    ~H"""
+    <span class="grid size-4 shrink-0 place-items-center text-muted">
+      <.icon :if={@name} name={@name} class="size-4" />
+    </span>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :icon, :string, required: true
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  defp menu_submenu(assigns) do
+    ~H"""
+    <details id={@id} class="group/sub">
+      <summary class={[menu_item_class(), "list-none [&::-webkit-details-marker]:hidden"]}>
+        <.menu_icon name={@icon} />
+        <span class="flex-1 truncate">{@label}</span>
+        <.icon
+          name="hero-chevron-right-mini"
+          class="size-4 shrink-0 text-muted transition-transform group-open/sub:rotate-90"
+        />
+      </summary>
+      <div class="ml-4 max-h-56 overflow-y-auto border-l border-[var(--border-faint)] pl-1">
+        {render_slot(@inner_block)}
+      </div>
+    </details>
+    """
+  end
+
+  defp menu_divider(assigns) do
+    ~H"""
+    <div class="my-1 h-px bg-[var(--border-faint)]" role="separator"></div>
+    """
+  end
+
+  defp context_menu_class do
+    "fixed z-50 w-72 rounded-xl bg-[var(--bg-elevated)] p-1.5 shadow-xl ring-1 ring-[var(--border-faint)] print:hidden"
+  end
+
+  defp menu_item_class do
+    [
+      "flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-strong",
+      "transition-colors hover:bg-[var(--bg-soft)] focus:bg-[var(--bg-soft)] focus:outline-none"
+    ]
+  end
+
+  defp menu_style(menu), do: "left: #{menu.x}px; top: #{menu.y}px"
+
+  # Values offered for copying, as {dom key, label, text}; empty ones are left out.
+  defp copy_values(t) do
+    [
+      {"iban", "IBAN", t.iban},
+      {"amount", "Betrag", t.amount && Format.amount(t.amount, t.currency, show_currency: false)},
+      {"purpose", "Verwendungszweck", t.purpose}
+    ]
+    |> Enum.reject(fn {_key, _label, text} -> text in [nil, ""] end)
   end
 
   # Right-hand column (a full-screen sheet on phones) with everything that
@@ -1899,9 +2217,7 @@ defmodule FinanceWeb.TransactionLive do
           <span class="text-muted">Regel</span>
           <.link
             id={"new-rule-#{@transaction.id}"}
-            navigate={
-              ~p"/rules?#{%{new: rule_term(@transaction), name: counterparty(@transaction), group_id: @transaction.group_id || ""}}"
-            }
+            navigate={new_rule_path(@transaction)}
             class="text-[var(--accent)] hover:underline"
           >
             Neue Regel
@@ -2223,6 +2539,10 @@ defmodule FinanceWeb.TransactionLive do
       {"—", _iban} -> ""
       {name, _iban} -> ~s(name:"#{String.replace(name, "\"", "")}")
     end
+  end
+
+  defp new_rule_path(transaction) do
+    ~p"/rules?#{%{new: rule_term(transaction), name: counterparty(transaction), group_id: transaction.group_id || ""}}"
   end
 
   defp amount_class(nil), do: ""

@@ -184,57 +184,60 @@ const Hooks = {
     }
   },
 
-  // Right-click menu for the rows of the list named in data-target. A row
-  // offers "Suche nach …" when it carries data-counterparty; choosing it
-  // pushes search_counterparty. Rows without a name keep the browser menu.
+  // Right-click menu for the rows (data-id) of the list named in data-target.
+  // The server renders the menu (#tx-context-menu) into this element; the
+  // hook reports the row and pointer position, keeps the menu on screen and
+  // closes it on outside clicks, Escape, scrolling and resizing.
   RowContextMenu: {
     mounted() {
-      this.label = this.el.querySelector("[data-label]")
-      this.name = null
-
       this.onContextMenu = (event) => {
         const list = document.getElementById(this.el.dataset.target)
-        const row = event.target.closest("[data-counterparty]")
-        if (!list || !row || !list.contains(row)) return this.hide()
+        const row = event.target.closest("[data-id]")
+        if (!list || !row || !list.contains(row)) return this.close()
 
         event.preventDefault()
-        this.open(row.dataset.counterparty, event.clientX, event.clientY)
+        this.pushEvent("open_context_menu", {id: row.dataset.id, x: event.clientX, y: event.clientY})
       }
-      this.onPointerDown = (event) => { if (!this.el.contains(event.target)) this.hide() }
-      this.onKeyDown = (event) => { if (event.key === "Escape") this.hide() }
+      this.onPointerDown = (event) => {
+        // Right-clicks are handled by onContextMenu and reopen the menu.
+        if (event.button !== 2 && !this.el.contains(event.target)) this.close()
+      }
+      // Captured on window so Escape does not also close the details column.
+      this.onKeyDown = (event) => {
+        if (event.key === "Escape" && this.menu()) {
+          event.stopPropagation()
+          this.close()
+        }
+      }
+      this.onScroll = (event) => { if (!this.el.contains(event.target)) this.close() }
+      this.onResize = () => this.close()
+      this.onToggle = () => this.fit()
 
       document.addEventListener("contextmenu", this.onContextMenu)
       document.addEventListener("pointerdown", this.onPointerDown)
-      document.addEventListener("keydown", this.onKeyDown)
-      window.addEventListener("scroll", this.hideOnScroll = () => this.hide(), true)
-      window.addEventListener("resize", this.hideOnScroll)
-
-      this.el.querySelector("button").addEventListener("click", () => {
-        if (this.name) this.pushEvent("search_counterparty", {name: this.name})
-        this.hide()
-      })
+      window.addEventListener("keydown", this.onKeyDown, true)
+      window.addEventListener("scroll", this.onScroll, true)
+      window.addEventListener("resize", this.onResize)
+      // Opening a submenu (<details>) makes the menu taller.
+      this.el.addEventListener("toggle", this.onToggle, true)
     },
+    updated() { this.fit() },
     destroyed() {
       document.removeEventListener("contextmenu", this.onContextMenu)
       document.removeEventListener("pointerdown", this.onPointerDown)
-      document.removeEventListener("keydown", this.onKeyDown)
-      window.removeEventListener("scroll", this.hideOnScroll, true)
-      window.removeEventListener("resize", this.hideOnScroll)
+      window.removeEventListener("keydown", this.onKeyDown, true)
+      window.removeEventListener("scroll", this.onScroll, true)
+      window.removeEventListener("resize", this.onResize)
     },
-    open(name, x, y) {
-      this.name = name
-      this.label.textContent = name
-      this.el.classList.remove("hidden")
-
-      // Keep the menu inside the viewport near the right and bottom edges.
-      const {width, height} = this.el.getBoundingClientRect()
-      this.el.style.left = `${Math.min(x, window.innerWidth - width - 8)}px`
-      this.el.style.top = `${Math.min(y, window.innerHeight - height - 8)}px`
-      this.el.querySelector("button").focus()
-    },
-    hide() {
-      this.name = null
-      this.el.classList.add("hidden")
+    menu() { return this.el.querySelector("#tx-context-menu") },
+    close() { if (this.menu()) this.pushEvent("close_context_menu", {}) },
+    // Moves the menu back inside the viewport near the right and bottom edges.
+    fit() {
+      const menu = this.menu()
+      if (!menu) return
+      const {left, top, width, height} = menu.getBoundingClientRect()
+      menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`
+      menu.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`
     }
   },
 
@@ -285,6 +288,11 @@ window.liveSocket = liveSocket
 // Print buttons (`<.print_button>`) dispatch this event. iOS silently ignores
 // window.print() in home-screen web apps (`navigator.standalone`), so there
 // the button's hint dialog offers to open the page in Safari instead.
+// Context-menu "… kopieren" entries: <button phx-click={JS.dispatch("finance:copy", detail: %{text: …})}>.
+window.addEventListener("finance:copy", event => {
+  navigator.clipboard.writeText(event.detail.text)
+})
+
 window.addEventListener("finance:print", event => {
   const hint = navigator.standalone && document.getElementById(`${event.target.id}-hint`)
 

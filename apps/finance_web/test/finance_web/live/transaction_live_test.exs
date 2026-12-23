@@ -14,6 +14,12 @@ defmodule FinanceWeb.TransactionLiveTest do
     view
   end
 
+  # The browser hook pushes the row id and the pointer position on right-click.
+  defp open_context_menu(view, transaction) do
+    render_hook(view, "open_context_menu", %{"id" => transaction.id, "x" => 120, "y" => 80})
+    view
+  end
+
   defp create_transaction(scope, attrs) do
     base = %{
       booking_date: ~D[2026-01-15],
@@ -659,15 +665,34 @@ defmodule FinanceWeb.TransactionLiveTest do
   end
 
   describe "search by counterparty" do
-    test "rows carry their counterparty for the context menu", %{conn: conn, scope: scope} do
+    test "the context menu offers the search only when there is a name", %{
+      conn: conn,
+      scope: scope
+    } do
       named = create_transaction(scope, %{payee: "Telekom"})
       nameless = create_transaction(scope, %{payee: nil, payer: nil})
 
       {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
 
-      assert has_element?(view, ~s|#transactions-#{named.id}[data-counterparty="Telekom"]|)
-      refute has_element?(view, "#transactions-#{nameless.id}[data-counterparty]")
+      open_context_menu(view, named)
+      assert has_element?(view, "#ctx-search-counterparty", "Telekom")
+
+      open_context_menu(view, nameless)
       assert has_element?(view, "#tx-context-menu")
+      refute has_element?(view, "#ctx-search-counterparty")
+    end
+
+    test "the context menu search patches to the counterparty", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{payee: "Telekom"})
+      _other = create_transaction(scope, %{payee: "REWE"})
+
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-search-counterparty") |> render_click()
+
+      assert_patch(view, ~p"/transactions?#{[q: "Telekom"]}")
+      refute has_element?(view, "#tx-context-menu")
+      refute render(view) =~ "REWE"
     end
 
     test "searches the whole history, keeps the account, drops other filters", %{
@@ -713,6 +738,198 @@ defmodule FinanceWeb.TransactionLiveTest do
       render_hook(view, "search_counterparty", %{"name" => " "})
 
       refute_patched(view)
+    end
+  end
+
+  describe "row context menu" do
+    test "opens on right-click at the pointer and closes again", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      assert has_element?(view, ~s|#transactions-#{t.id}[data-id="#{t.id}"]|)
+      refute has_element?(view, "#tx-context-menu")
+
+      open_context_menu(view, t)
+      assert has_element?(view, ~s|#tx-context-menu[style*="left: 120px"][style*="top: 80px"]|)
+
+      render_hook(view, "close_context_menu", %{})
+      refute has_element?(view, "#tx-context-menu")
+    end
+
+    test "sets the category", %{conn: conn, scope: scope} do
+      {:ok, group} = Transactions.find_or_create_group(scope.user.id, "Versorger")
+      t = create_transaction(scope, %{})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-group-#{group.id}") |> render_click()
+
+      assert Transactions.get_transaction!(scope, t.id).group_id == group.id
+      refute has_element?(view, "#tx-context-menu")
+    end
+
+    test "toggles the checked flag", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-toggle-checked") |> render_click()
+      assert Transactions.get_transaction!(scope, t.id).checked
+
+      view
+      |> open_context_menu(t)
+      |> element("#ctx-toggle-checked", "ungeprüft")
+      |> render_click()
+
+      refute Transactions.get_transaction!(scope, t.id).checked
+    end
+
+    test "opens the edit and split dialogs", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-edit") |> render_click()
+      assert has_element?(view, "#transaction-modal")
+      render_hook(view, "close_transaction_form", %{})
+
+      view |> open_context_menu(t) |> element("#ctx-split") |> render_click()
+      assert has_element?(view, "#split-modal")
+    end
+
+    test "offers no split for pending bookings", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{status: "Vorgemerkt"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      open_context_menu(view, t)
+      assert has_element?(view, "#ctx-edit")
+      refute has_element?(view, "#ctx-split")
+    end
+
+    test "searches the category over the whole history", %{conn: conn, scope: scope} do
+      {:ok, group} = Transactions.find_or_create_group(scope.user.id, "Versorger")
+      t = create_transaction(scope, %{group_id: group.id})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-search-category") |> render_click()
+
+      assert_patch(view, ~p"/transactions?#{[group_id: group.id, all: "1"]}")
+      refute has_element?(view, "#tx-context-menu")
+    end
+
+    test "searches bookings with a similar amount", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{amount: "-42.50"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_context_menu(t) |> element("#ctx-search-amount") |> render_click()
+
+      assert_patch(
+        view,
+        ~p"/transactions?#{[min_amount: "38.25", max_amount: "46.75", all: "1"]}"
+      )
+    end
+
+    test "creates a new rule from the booking", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{payee: "Telekom"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      assert {:error, {:live_redirect, %{to: to}}} =
+               view |> open_context_menu(t) |> element("#ctx-new-rule") |> render_click()
+
+      assert to =~ "/rules?"
+      assert to =~ URI.encode_www_form(~s(name:"Telekom"))
+    end
+
+    test "extends an existing rule", %{conn: conn, scope: scope} do
+      {:ok, group} = Transactions.find_or_create_group(scope.user.id, "Haushalt")
+
+      {:ok, %{rule: rule}} =
+        Transactions.create_rule(scope, %{
+          "name" => "Haushalt",
+          "group_id" => group.id,
+          "expression" => "name:OBI"
+        })
+
+      t = create_transaction(scope, %{payee: "toom BM"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      assert {:error, {:live_redirect, %{to: to}}} =
+               view
+               |> open_context_menu(t)
+               |> element("#ctx-extend-rule-#{rule.id}")
+               |> render_click()
+
+      assert to == ~p"/rules?#{%{extend: rule.id, term: ~s(name:"toom BM")}}"
+    end
+
+    test "copies IBAN, amount and purpose", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      open_context_menu(view, t)
+      assert has_element?(view, "#ctx-copy-amount")
+      assert has_element?(view, "#ctx-copy-purpose")
+
+      view |> element("#ctx-copy-iban") |> render_click()
+      assert render(view) =~ "IBAN kopiert"
+      refute has_element?(view, "#tx-context-menu")
+    end
+
+    test "offers only the safe actions for a split parent", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{amount: "-100.00"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_details(t) |> element("#split-#{t.id}") |> render_click()
+
+      view
+      |> form("#split-form", %{"split" => %{"amount" => "30"}})
+      |> render_submit()
+
+      open_context_menu(view, Transactions.get_transaction!(scope, t.id))
+      assert has_element?(view, "#ctx-search-counterparty")
+      refute has_element?(view, "#ctx-edit")
+      refute has_element?(view, "#ctx-split")
+      refute has_element?(view, "#ctx-toggle-checked")
+      refute has_element?(view, "[id^=ctx-group-]")
+    end
+
+    test "acts on the whole selection when the row is part of it", %{conn: conn, scope: scope} do
+      {:ok, group} = Transactions.find_or_create_group(scope.user.id, "Versorger")
+      a = create_transaction(scope, %{purpose: "a"})
+      b = create_transaction(scope, %{purpose: "b"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> element("#select-#{a.id}") |> render_click()
+      view |> element("#select-#{b.id}") |> render_click()
+
+      open_context_menu(view, a)
+      assert has_element?(view, "#tx-context-menu", "2 Buchungen")
+      refute has_element?(view, "#ctx-edit")
+
+      view |> element("#ctx-bulk-group-#{group.id}") |> render_click()
+      assert Transactions.get_transaction!(scope, a.id).group_id == group.id
+      assert Transactions.get_transaction!(scope, b.id).group_id == group.id
+
+      view |> element("#select-#{a.id}") |> render_click()
+      view |> element("#select-#{b.id}") |> render_click()
+      view |> open_context_menu(b) |> element("#ctx-bulk-check") |> render_click()
+      assert Transactions.get_transaction!(scope, a.id).checked
+      assert Transactions.get_transaction!(scope, b.id).checked
+      refute has_element?(view, "#tx-context-menu")
+    end
+
+    test "a row outside the selection gets the single-booking menu", %{
+      conn: conn,
+      scope: scope
+    } do
+      a = create_transaction(scope, %{purpose: "a"})
+      b = create_transaction(scope, %{purpose: "b"})
+      c = create_transaction(scope, %{purpose: "c"})
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> element("#select-#{a.id}") |> render_click()
+      view |> element("#select-#{b.id}") |> render_click()
+
+      open_context_menu(view, c)
+      assert has_element?(view, "#ctx-edit")
+      refute has_element?(view, "#ctx-bulk-check")
     end
   end
 

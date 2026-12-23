@@ -19,6 +19,7 @@ defmodule Finance.Banking.LedgerImport do
             "iban" => "DE...",        # or "accountnumber"
             "currency" => "EUR",
             "type_label" => "Girokonto",
+            "owner" => "Max Mustermann", # optional, fills an empty owner
             "balance" => %{"amount" => "12.34", "currency" => "EUR", "date" => "2026-11-11"},
             "transactions" => [
               %{
@@ -185,6 +186,7 @@ defmodule Finance.Banking.LedgerImport do
     account_record =
       %{existing | bank_connection_id: connection.id}
       |> Account.banking_changeset(attrs)
+      |> fill_owner(existing, account["owner"])
       |> Repo.insert_or_update!()
 
     insert_snapshot!(account_record, attrs, captured_at)
@@ -335,6 +337,20 @@ defmodule Finance.Banking.LedgerImport do
 
     "#{bank} #{product} #{String.slice(to_string(tail), -4, 4)}"
   end
+
+  # The bank's account holder (FinTS UPD) fills an empty owner, which internal
+  # transfers need as payee name. A name the user entered is never replaced.
+  defp fill_owner(changeset, %Account{owner: owner}, bank_owner) do
+    bank_owner = bank_owner && String.trim(bank_owner)
+
+    if blank?(owner) and not blank?(bank_owner) do
+      Ecto.Changeset.put_change(changeset, :owner, bank_owner)
+    else
+      changeset
+    end
+  end
+
+  defp blank?(value), do: is_nil(value) or String.trim(value) == ""
 
   defp put_optional(map, _key, nil), do: map
   defp put_optional(map, key, value), do: Map.put(map, key, value)

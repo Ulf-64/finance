@@ -658,6 +658,64 @@ defmodule FinanceWeb.TransactionLiveTest do
     end
   end
 
+  describe "search by counterparty" do
+    test "rows carry their counterparty for the context menu", %{conn: conn, scope: scope} do
+      named = create_transaction(scope, %{payee: "Telekom"})
+      nameless = create_transaction(scope, %{payee: nil, payer: nil})
+
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      assert has_element?(view, ~s|#transactions-#{named.id}[data-counterparty="Telekom"]|)
+      refute has_element?(view, "#transactions-#{nameless.id}[data-counterparty]")
+      assert has_element?(view, "#tx-context-menu")
+    end
+
+    test "searches the whole history, keeps the account, drops other filters", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, account} = Accounts.create_account(scope, %{name: "Giro"})
+
+      _old =
+        create_transaction(scope, %{
+          payee: "Telekom",
+          booking_date: ~D[2024-03-01],
+          account_id: account.id
+        })
+
+      _other = create_transaction(scope, %{payee: "REWE", account_id: account.id})
+
+      {:ok, view, _html} =
+        live(conn, ~p"/transactions?account_id=#{account.id}&tag=foo&from=2026-01-01")
+
+      render_hook(view, "search_counterparty", %{"name" => "Telekom"})
+
+      assert_patch(view, ~p"/transactions?#{[account_id: account.id, q: "Telekom"]}")
+      assert render(view) =~ "Telekom"
+      refute render(view) =~ "REWE"
+    end
+
+    test "the details column links to the counterparty search", %{conn: conn, scope: scope} do
+      t = create_transaction(scope, %{payee: "Telekom"})
+      _other = create_transaction(scope, %{payee: "REWE"})
+
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      view |> open_details(t) |> element("#search-counterparty") |> render_click()
+
+      assert_patch(view, ~p"/transactions?#{[q: "Telekom"]}")
+      refute render(view) =~ "REWE"
+    end
+
+    test "a blank name changes nothing", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+
+      render_hook(view, "search_counterparty", %{"name" => " "})
+
+      refute_patched(view)
+    end
+  end
+
   describe "Review-Banner (Sonstiges-Bucket)" do
     test "hidden when no Sonstiges group exists", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/subscriptions")

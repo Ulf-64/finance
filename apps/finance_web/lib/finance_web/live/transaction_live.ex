@@ -364,6 +364,29 @@ defmodule FinanceWeb.TransactionLive do
     {:noreply, push_patch(socket, to: ~p"/transactions?#{query_params}")}
   end
 
+  # "Suche nach …" from the row context menu or the details column. The
+  # account (group) stays, everything else — dates included — is dropped so the
+  # search covers the counterparty's whole history.
+  def handle_event("search_counterparty", %{"name" => name}, socket) do
+    case String.trim(name) do
+      "" ->
+        {:noreply, socket}
+
+      name ->
+        filter = socket.assigns.filter
+
+        query_params =
+          [
+            account_id: account_id_param(filter.account_id),
+            account_group_id: filter.account_group_id,
+            q: name
+          ]
+          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+
+        {:noreply, push_patch(socket, to: ~p"/transactions?#{query_params}")}
+    end
+  end
+
   def handle_event("clear_filter", _params, socket) do
     {:noreply, push_patch(socket, to: ~p"/transactions")}
   end
@@ -1454,6 +1477,7 @@ defmodule FinanceWeb.TransactionLive do
               :for={{dom_id, t} <- @streams.transactions}
               id={dom_id}
               data-day={Date.to_iso8601(t.booking_date)}
+              data-counterparty={counterparty_name(t)}
               phx-mounted={JS.ignore_attributes(["data-day-start"])}
               class="tx-row"
             >
@@ -1559,6 +1583,26 @@ defmodule FinanceWeb.TransactionLive do
             </div>
           </div>
 
+          <%!-- Right-click menu for rows; filled and placed by the RowContextMenu hook. --%>
+          <div
+            id="tx-context-menu"
+            phx-hook="RowContextMenu"
+            phx-update="ignore"
+            data-target="transactions"
+            role="menu"
+            class="fixed z-50 hidden w-64 rounded-xl bg-[var(--bg-elevated)] p-1.5 shadow-xl ring-1 ring-[var(--border-faint)] print:hidden"
+          >
+            <button
+              type="button"
+              id="tx-context-search"
+              role="menuitem"
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-strong transition-colors hover:bg-[var(--bg-soft)] focus:bg-[var(--bg-soft)] focus:outline-none"
+            >
+              <.icon name="hero-magnifying-glass-mini" class="size-4 shrink-0 text-muted" />
+              <span class="truncate">Suche nach „<span data-label></span>“</span>
+            </button>
+          </div>
+
           <div :if={!@end_of_list?} class="flex justify-center pt-2 print:hidden">
             <button id="load-more" type="button" phx-click="load_more" class={pill_class()}>
               Weitere Buchungen laden
@@ -1653,6 +1697,16 @@ defmodule FinanceWeb.TransactionLive do
         <h2 class="mt-3 text-[17px] font-semibold tracking-tight text-strong">
           {counterparty(@transaction)}
         </h2>
+        <button
+          :if={counterparty_name(@transaction)}
+          type="button"
+          id="search-counterparty"
+          phx-click="search_counterparty"
+          phx-value-name={counterparty_name(@transaction)}
+          class="mt-1 inline-flex items-center gap-1 text-xs text-[var(--accent)] transition-opacity hover:opacity-80"
+        >
+          <.icon name="hero-magnifying-glass-mini" class="size-3.5" /> Alle Umsätze anzeigen
+        </button>
         <p class={[
           "mt-2 text-4xl font-semibold tracking-tight tabular-nums",
           amount_class(@transaction.amount)
@@ -2152,6 +2206,14 @@ defmodule FinanceWeb.TransactionLive do
   defp counterparty(%{payee: payee}) when is_binary(payee) and payee != "", do: payee
   defp counterparty(%{payer: payer}) when is_binary(payer) and payer != "", do: payer
   defp counterparty(_), do: "—"
+
+  # Name to search for, nil when the booking has none.
+  defp counterparty_name(transaction) do
+    case counterparty(transaction) do
+      "—" -> nil
+      name -> name
+    end
+  end
 
   # Rule expression that matches this booking: the counterparty's name as a
   # phrase, or its IBAN when there is no name. Quotes would end the phrase.

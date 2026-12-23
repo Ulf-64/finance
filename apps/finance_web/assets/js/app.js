@@ -184,6 +184,60 @@ const Hooks = {
     }
   },
 
+  // Right-click menu for the rows of the list named in data-target. A row
+  // offers "Suche nach …" when it carries data-counterparty; choosing it
+  // pushes search_counterparty. Rows without a name keep the browser menu.
+  RowContextMenu: {
+    mounted() {
+      this.label = this.el.querySelector("[data-label]")
+      this.name = null
+
+      this.onContextMenu = (event) => {
+        const list = document.getElementById(this.el.dataset.target)
+        const row = event.target.closest("[data-counterparty]")
+        if (!list || !row || !list.contains(row)) return this.hide()
+
+        event.preventDefault()
+        this.open(row.dataset.counterparty, event.clientX, event.clientY)
+      }
+      this.onPointerDown = (event) => { if (!this.el.contains(event.target)) this.hide() }
+      this.onKeyDown = (event) => { if (event.key === "Escape") this.hide() }
+
+      document.addEventListener("contextmenu", this.onContextMenu)
+      document.addEventListener("pointerdown", this.onPointerDown)
+      document.addEventListener("keydown", this.onKeyDown)
+      window.addEventListener("scroll", this.hideOnScroll = () => this.hide(), true)
+      window.addEventListener("resize", this.hideOnScroll)
+
+      this.el.querySelector("button").addEventListener("click", () => {
+        if (this.name) this.pushEvent("search_counterparty", {name: this.name})
+        this.hide()
+      })
+    },
+    destroyed() {
+      document.removeEventListener("contextmenu", this.onContextMenu)
+      document.removeEventListener("pointerdown", this.onPointerDown)
+      document.removeEventListener("keydown", this.onKeyDown)
+      window.removeEventListener("scroll", this.hideOnScroll, true)
+      window.removeEventListener("resize", this.hideOnScroll)
+    },
+    open(name, x, y) {
+      this.name = name
+      this.label.textContent = name
+      this.el.classList.remove("hidden")
+
+      // Keep the menu inside the viewport near the right and bottom edges.
+      const {width, height} = this.el.getBoundingClientRect()
+      this.el.style.left = `${Math.min(x, window.innerWidth - width - 8)}px`
+      this.el.style.top = `${Math.min(y, window.innerHeight - height - 8)}px`
+      this.el.querySelector("button").focus()
+    },
+    hide() {
+      this.name = null
+      this.el.classList.add("hidden")
+    }
+  },
+
   // LiveView has no native dblclick binding. The element names the event to
   // push and carries the record id in data-id.
   DoubleClick: {

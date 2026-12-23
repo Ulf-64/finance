@@ -39,6 +39,27 @@ defmodule FinanceWeb.StatementSettingsLiveTest do
     assert has_element?(view, "#fetch-statement-#{account.id}")
   end
 
+  # Greying and the hint are pure CSS (:has) on the form; the test checks the
+  # elements the selectors rely on.
+  test "marks a schedule without automatic retrieval as reminder", %{conn: conn, scope: scope} do
+    account = connected_account(scope)
+
+    {:ok, view, _html} = live(conn, ~p"/statements/einstellungen")
+
+    assert has_element?(view, "form.group#statement-setting-form-#{account.id}")
+
+    assert has_element?(
+             view,
+             "#statement-setting-form-#{account.id} #statement-automatic-#{account.id} input[name=automatic]"
+           )
+
+    assert view
+           |> element(
+             "#statement-setting-form-#{account.id} #statement-manual-hint-#{account.id}"
+           )
+           |> render() =~ "Nur Erinnerung, Abruf manuell"
+  end
+
   test "saves the settings of an account", %{conn: conn, scope: scope} do
     account = connected_account(scope)
 

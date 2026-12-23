@@ -263,7 +263,12 @@ defmodule FinanceWeb.StatementSettingsLive do
             {capability_error(row.capability)}
           </p>
 
-          <form id={"statement-setting-form-#{row.account.id}"} phx-submit="save" class="space-y-3">
+          <%!-- `group` lets the checkboxes below react to "Abruf aktiv" before saving --%>
+          <form
+            id={"statement-setting-form-#{row.account.id}"}
+            phx-submit="save"
+            class="group space-y-3"
+          >
             <input type="hidden" name="account_id" value={row.account.id} />
 
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -277,7 +282,10 @@ defmodule FinanceWeb.StatementSettingsLive do
                 /> Abruf aktiv
               </label>
 
-              <label class="flex items-center gap-2 text-sm">
+              <label
+                id={"statement-automatic-#{row.account.id}"}
+                class="flex items-center gap-2 text-sm transition-opacity [.group:has([name=enabled]:not(:checked))_&]:pointer-events-none [.group:has([name=enabled]:not(:checked))_&]:opacity-40"
+              >
                 <input
                   type="checkbox"
                   name="automatic"
@@ -339,6 +347,12 @@ defmodule FinanceWeb.StatementSettingsLive do
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-3">
               <p class="text-xs text-base-content/60">
                 Nächster Abruf: {format_date(row.setting.next_run_on)}
+                <span
+                  id={"statement-manual-hint-#{row.account.id}"}
+                  class="hidden font-medium text-amber-700 [.group:has([name=enabled]:checked):not(:has([name=automatic]:checked))_&]:inline"
+                >
+                  · Nur Erinnerung, Abruf manuell
+                </span>
                 <span :if={row.setting.last_run_at}>
                   · Letzter Abruf: {format_datetime(row.setting.last_run_at)} ({status_label(
                     row.setting.last_status

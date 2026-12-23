@@ -106,7 +106,7 @@ defmodule FinanceWeb.MCP.ServerTest do
 
   @read_tools ~w(account_balance_history anomalies budget_status compare_periods list_accounts
                  list_categories list_rules list_subscriptions liquidity_forecast
-                 portfolio_summary search_transactions simulate_sale spending_summary
+                 portfolio_performance portfolio_summary search_transactions simulate_sale spending_summary
                  spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
   @write_tools ~w(add_tags create_rule set_category set_note)
 
@@ -284,6 +284,55 @@ defmodule FinanceWeb.MCP.ServerTest do
     assert holding["name"] == "SAP SE"
     assert holding["value_eur"] == "1000.00"
     assert holding["profit"] == "200.00"
+  end
+
+  describe "portfolio_performance" do
+    setup do
+      on_exit(fn ->
+        Application.delete_env(:finance, :price_stub_history)
+        Application.delete_env(:finance, :price_stub_search)
+      end)
+    end
+
+    test "compares the depot with the S&P 500 in EUR", %{scope: scope, token: token} do
+      depot = depot_fixture(scope)
+      holding_fixture(depot, %{symbol: nil, isin: "DE0000000001", current_price: "110"})
+
+      closes = fn pairs -> Enum.map(pairs, fn {d, v} -> {d, Decimal.new(v)} end) end
+
+      Application.put_env(:finance, :price_stub_history, %{
+        "AAA.DE" => %{
+          currency: "EUR",
+          closes: closes.([{~D[2025-12-31], "100"}, {~D[2026-12-17], "110"}])
+        },
+        "^GSPC" => %{
+          currency: "USD",
+          closes: closes.([{~D[2025-12-31], "1000"}, {~D[2026-12-17], "1050"}])
+        },
+        "USDEUR=X" => %{
+          currency: "EUR",
+          closes: closes.([{~D[2025-12-31], "0.85"}, {~D[2026-12-17], "0.90"}])
+        }
+      })
+
+      Application.put_env(:finance, :price_stub_search, %{"DE0000000001" => ["AAA.DE"]})
+
+      result =
+        token
+        |> call_tool("portfolio_performance", %{from: "2026-01-01", to: "2026-12-23"})
+        |> payload()
+
+      assert result["as_of"] == "2026-12-17"
+      assert result["portfolio"]["return_pct"] == "10.00"
+      assert result["benchmark"]["symbol"] == "^GSPC"
+      assert result["benchmark"]["return_pct"] == "11.18"
+      assert result["difference_pct"] == "-1.18"
+    end
+
+    test "reports a benchmark without data", %{token: token} do
+      assert %{"isError" => true} =
+               call_tool(token, "portfolio_performance", %{benchmark: "^NOPE"})
+    end
   end
 
   test "liquidity_forecast projects from the opening balance", %{scope: scope, token: token} do

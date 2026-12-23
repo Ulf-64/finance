@@ -25,6 +25,7 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.TopCounterparties)
   component(FinanceWeb.MCP.Tools.ComparePeriods)
   component(FinanceWeb.MCP.Tools.PortfolioSummary)
+  component(FinanceWeb.MCP.Tools.PortfolioPerformance)
   component(FinanceWeb.MCP.Tools.LiquidityForecast)
   component(FinanceWeb.MCP.Tools.BudgetStatus)
   component(FinanceWeb.MCP.Tools.TaxOverview)

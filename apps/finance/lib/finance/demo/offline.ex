@@ -11,4 +11,10 @@ defmodule Finance.Demo.Offline do
 
   @doc "Always `{:error, :demo_mode}`."
   def fetch(_symbol_or_url), do: {:error, :demo_mode}
+
+  @doc "Always `{:error, :demo_mode}`."
+  def history(_symbol, _from, _to), do: {:error, :demo_mode}
+
+  @doc "Always `{:error, :demo_mode}`."
+  def search(_query), do: {:error, :demo_mode}
 end

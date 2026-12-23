@@ -279,29 +279,45 @@ defmodule Finance.Contracts do
   price alert when the newest booking moved the price.
   """
   def analyze(%Scope{} = scope, %Contract{} = contract) do
-    contract = ensure_transactions(scope, contract)
-    result = PriceHistory.analyze(contract.transactions)
-    alert? = alert?(contract, result)
+    # Read the bookings and store the result under one write lock. A booking
+    # assigned meanwhile waits for it and then re-queues the contract; without
+    # the lock, a result computed from the older bookings would mark the
+    # contract analyzed and the new booking would never be analyzed.
+    Repo.transaction(
+      fn ->
+        contract = get_contract!(scope, contract.id)
+        result = PriceHistory.analyze(contract.transactions)
+        alert? = alert?(contract, result)
 
-    contract
-    |> Contract.analysis_changeset(%{
-      last_analyzed_at: DateTime.utc_now() |> DateTime.truncate(:second),
-      cadence: result.cadence && to_string(result.cadence),
-      occurrences: result.occurrences,
-      latest_amount: result.latest_amount,
-      previous_amount: result.previous_amount,
-      latest_delta_pct: result.latest_delta_pct,
-      trend: to_string(result.trend),
-      notified_transaction_id:
-        if(alert?, do: latest_transaction_id(contract), else: contract.notified_transaction_id)
-    })
-    |> Repo.update()
+        contract
+        |> Contract.analysis_changeset(%{
+          last_analyzed_at: DateTime.utc_now() |> DateTime.truncate(:second),
+          cadence: result.cadence && to_string(result.cadence),
+          occurrences: result.occurrences,
+          latest_amount: result.latest_amount,
+          previous_amount: result.previous_amount,
+          latest_delta_pct: result.latest_delta_pct,
+          trend: to_string(result.trend),
+          notified_transaction_id:
+            if(alert?,
+              do: latest_transaction_id(contract),
+              else: contract.notified_transaction_id
+            )
+        })
+        |> Repo.update()
+        |> case do
+          {:ok, updated} -> {updated, alert? && result}
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end,
+      mode: :immediate
+    )
     |> case do
-      {:ok, updated} ->
+      {:ok, {updated, alert_result}} ->
         # Persist first, then notify: if delivery fails we lose one message,
         # whereas notifying first and failing to persist would re-send it on
         # every later analysis run. Silence beats a notification loop.
-        if alert?, do: Notifier.notify(PriceAlert.message(updated, result))
+        if alert_result, do: Notifier.notify(PriceAlert.message(updated, alert_result))
         broadcast(scope.user.id, {:contract_analyzed, updated.id})
         {:ok, updated}
 
@@ -331,14 +347,6 @@ defmodule Finance.Contracts do
       transaction -> transaction.id
     end
   end
-
-  defp ensure_transactions(
-         %Scope{} = scope,
-         %Contract{transactions: %Ecto.Association.NotLoaded{}} = c
-       ),
-       do: get_contract!(scope, c.id)
-
-  defp ensure_transactions(_scope, %Contract{} = contract), do: contract
 
   @doc """
   Fire-and-forget trigger for the analysis agent. No-op when the agent isn't

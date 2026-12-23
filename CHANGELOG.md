@@ -3,6 +3,17 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## 0.3.10
+
+- /transactions: a right-click on a booking opens a context menu. "Suche
+  nach …" lists all bookings with the same payee or payer over the whole
+  history; the details column offers the same as "Alle Umsätze anzeigen".
+  The menu also searches the category and similar amounts (±10 %), changes
+  the category, toggles "geprüft", opens edit and split, creates or extends
+  a rule from the booking and copies IBAN, amount or purpose. On a row that
+  is part of a multi-row selection it acts on the whole selection. The
+  selected account is kept for all searches.
+
 ## 0.3.9
 
 - /reports shows income per category below the expenses, with the same

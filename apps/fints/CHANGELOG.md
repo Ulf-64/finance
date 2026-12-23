@@ -3,6 +3,17 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## 0.2.1
+
+- Instant transfers (`HKIPZ`) without a requested date use the DK
+  placeholder `1999-01-01` as execution date. DKB rejected today's date
+  with 9150 ("Ausführungsdatum darf nicht belegt werden").
+- `FinTS.Transfers.execute/3`: when the bank answers the VoP check with
+  3945 and no TAN challenge (DKB), the order is sent again together with
+  `HKVPA`, after the VoP decision on a name deviation, and the TAN
+  challenge follows. Before, such an order was returned as accepted
+  although the bank never executed it.
+
 ## 0.2.0
 
 - Statement PDFs via `HKEKP` for banks without `HKKAU`/`HKEKA` (e.g. DKB):

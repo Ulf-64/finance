@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.13
 
 - Connecting a PSD2 bank no longer fails with an internal server error when
   the provider sends an account without a name (e.g. Wise currency

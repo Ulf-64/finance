@@ -50,7 +50,7 @@ defmodule FinanceWeb.DemoGuard do
 
   # Events that upload files or reach the network, wherever they appear. The
   # pages hide their controls in demo mode; this catches crafted events.
-  @blocked_events ~w(save_upload fetch_catalog create_mcp_token)
+  @blocked_events ~w(save_upload fetch_catalog create_mcp_token hotkey_sync_all)
 
   @message "In der Demo nicht verfügbar."
 

@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Keyboard shortcuts: `g` plus a letter jumps to the main pages (`g d`
+  dashboard, `g t` transactions, `g k` accounts, …), `/` searches the
+  transactions, `n` adds a transaction, `s` syncs all PSD2 connections and
+  `?` lists every shortcut. They are ignored while typing in a field.
+
 ## 0.3.14
 
 - Bank logos for Wise and Strike.me. An account whose bank has no logo now

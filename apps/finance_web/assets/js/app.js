@@ -33,6 +33,58 @@ const sessionLockActivityEvents = ["mousemove", "mousedown", "keydown", "wheel",
 const sessionLockHiddenGraceMs = 30_000
 
 const Hooks = {
+  // Global keyboard shortcuts, read from the rows (`data-hotkey`) of the help
+  // dialog in `Layouts.app`. Ignored while typing, with modifier keys and
+  // while another dialog is open. Actions targeting another page (`data-path`)
+  // navigate there first and run once the new page's hook has mounted.
+  Hotkeys: {
+    mounted() {
+      this.prefix = null
+      const pending = sessionStorage.getItem("finance:hotkey")
+      sessionStorage.removeItem("finance:hotkey")
+      const entry = pending && this.el.querySelector(`[data-hotkey="${CSS.escape(pending)}"]`)
+      if (entry) this.run(entry)
+
+      this.onKeyDown = (event) => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+        if (event.target.closest("input, textarea, select, [contenteditable]")) return
+        if (document.querySelector("dialog[open]:not(#hotkeys)")) return
+
+        const combo = this.prefix ? `${this.prefix} ${event.key}` : event.key
+        this.prefix = null
+        clearTimeout(this.prefixTimer)
+
+        const entry = this.el.querySelector(`[data-hotkey="${CSS.escape(combo)}"]`)
+        if (entry) {
+          event.preventDefault()
+          this.run(entry)
+        } else if (this.el.querySelector(`[data-hotkey^="${CSS.escape(combo)} "]`)) {
+          this.prefix = combo
+          this.prefixTimer = setTimeout(() => this.prefix = null, 1500)
+        }
+      }
+      window.addEventListener("keydown", this.onKeyDown)
+    },
+    destroyed() {
+      window.removeEventListener("keydown", this.onKeyDown)
+      clearTimeout(this.prefixTimer)
+    },
+    run(entry) {
+      const {navigate, path, focus, click, push, help, hotkey} = entry.dataset
+      if (help) return this.el.open ? this.el.close() : this.el.showModal()
+      if (this.el.open) this.el.close()
+      if (navigate) return this.js().navigate(navigate)
+      if (push) return this.pushEvent(push, {})
+
+      const target = document.getElementById(focus || click)
+      if (target) return focus ? target.focus() : target.click()
+      if (path && window.location.pathname !== path) {
+        sessionStorage.setItem("finance:hotkey", hotkey)
+        this.js().navigate(path)
+      }
+    }
+  },
+
   // Marks the first row of every booking day in a stream (`data-day` on each
   // row) with `data-day-start`, which reveals that row's day heading. Done in
   // the browser because only the DOM knows the order across "load more"

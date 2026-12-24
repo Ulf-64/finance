@@ -20,8 +20,8 @@ segment versions, TAN methods and formats from the bank parameters (BPD).
   registered with the Deutsche Kreditwirtschaft; registration is free. Banks
   reject unregistered clients (for example DKB with code `9078`). The library
   has no default product ID; pass yours as `:product_name`.
-* **No receipts for statements.** `HKEKP` is not implemented; a required
-  receipt is reported in the result but not sent.
+* **No receipts for statements.** The receipt message `HKQTG` is not
+  implemented; a required receipt is reported in the result but not sent.
 * **Standing orders are read-only.** `HKCDB` lists them; creating, changing
   or deleting them (`HKCDE`/`HKCDN`/`HKCDL`) is not implemented.
 * **Banks without FinTS** (neobanks, brokers with their own API) are out of

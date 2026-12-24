@@ -1,17 +1,18 @@
 defmodule Finance.Payments.StandingOrder do
   @moduledoc """
-  A locally managed standing order.
+  A standing order.
 
-  Enable Banking exposes neither fetching nor creating standing orders through
-  its PSD2 API, so the schedule lives here. When a due date arrives the
+  A `"local"` order is managed here: when a due date arrives the
   `Finance.Payments.StandingOrderWorker` creates a draft in the outbox; sending
-  it stays an explicit user decision with bank approval.
+  it stays an explicit user decision with bank approval. A `"bank"` order is
+  read from the bank via FinTS (`HKCDB`); the bank executes it, so it is
+  read-only here and never produces drafts.
   """
 
   use Ecto.Schema
   import Ecto.Changeset
 
-  @intervals ~w(weekly monthly quarterly yearly)
+  @intervals ~w(weekly monthly quarterly half_yearly yearly)
   @payment_types ~w(SEPA INST_SEPA)
 
   schema "standing_orders" do
@@ -29,6 +30,8 @@ defmodule Finance.Payments.StandingOrder do
     field :anchor_on, :date
     field :end_on, :date
     field :active, :boolean, default: true
+    field :source, :string, default: "local"
+    field :external_id, :string
 
     belongs_to :user, Finance.Accounts.User
     belongs_to :account, Finance.Account
@@ -60,6 +63,19 @@ defmodule Finance.Payments.StandingOrder do
 
   def intervals, do: @intervals
 
+  @doc "Changeset for an order read from the bank; source and id are set here."
+  def bank_changeset(order, attrs) do
+    order
+    |> changeset(attrs)
+    |> put_change(:source, "bank")
+    |> put_change(:external_id, attrs.external_id)
+    # The bank's first execution date anchors the schedule, not the next one.
+    |> put_change(:anchor_on, attrs.anchor_on)
+    |> unique_constraint([:account_id, :external_id])
+  end
+
+  def bank?(%__MODULE__{source: source}), do: source == "bank"
+
   # A user-set due date (or interval) starts a new schedule.
   defp put_anchor(changeset) do
     if get_change(changeset, :next_due_on) || get_change(changeset, :interval) ||
@@ -73,6 +89,7 @@ defmodule Finance.Payments.StandingOrder do
   def interval_label("weekly"), do: "wöchentlich"
   def interval_label("monthly"), do: "monatlich"
   def interval_label("quarterly"), do: "vierteljährlich"
+  def interval_label("half_yearly"), do: "halbjährlich"
   def interval_label("yearly"), do: "jährlich"
   def interval_label(other), do: other
 

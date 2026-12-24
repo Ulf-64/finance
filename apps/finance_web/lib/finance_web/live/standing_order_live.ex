@@ -1,10 +1,11 @@
 defmodule FinanceWeb.StandingOrderLive do
   @moduledoc """
-  Locally managed standing orders and the payments they will produce.
+  Standing orders and the payments they will produce.
 
-  PSD2 neither reads nor creates standing orders at the bank, so due dates
-  put a draft into the outbox (`Finance.Payments.StandingOrderWorker`); the
-  user still sends and approves it.
+  Local orders put a draft into the outbox on their due date
+  (`Finance.Payments.StandingOrderWorker`); the user still sends and approves
+  it. Orders read from the bank via FinTS are executed by the bank and only
+  shown here.
   """
 
   use FinanceWeb, :live_view
@@ -142,9 +143,10 @@ defmodule FinanceWeb.StandingOrderLive do
 
       <div class="mb-6 rounded-lg border border-base-300 bg-base-200/40 p-4 text-sm text-base-content/70">
         <.icon name="hero-information-circle" class="size-4 align-text-bottom" />
-        Daueraufträge werden hier verwaltet, nicht bei der Bank: PSD2 kann Daueraufträge weder
-        abrufen noch anlegen. Am Fälligkeitstag liegt die Überweisung als Entwurf im
-        Ausgangskorb und wird nach deiner Freigabe ausgeführt.
+        Hier angelegte Daueraufträge werden nicht bei der Bank eingerichtet. Am Fälligkeitstag
+        liegt die Überweisung als Entwurf im Ausgangskorb und wird nach deiner Freigabe
+        ausgeführt. Daueraufträge mit dem Hinweis „Bank“ werden beim FinTS-Abruf von der Bank
+        übernommen, dort ausgeführt und können nur in deinem Online-Banking geändert werden.
       </div>
 
       <div
@@ -232,7 +234,17 @@ defmodule FinanceWeb.StandingOrderLive do
           ]}
         >
           <div class="min-w-0 flex-1">
-            <div class="truncate font-medium">{o.creditor_name}</div>
+            <div class="flex items-center gap-2">
+              <span class="truncate font-medium">{o.creditor_name}</span>
+              <span
+                :if={StandingOrder.bank?(o)}
+                id={"standing-order-#{o.id}-bank"}
+                title="Von der Bank abgerufen, wird dort ausgeführt"
+                class="shrink-0 rounded bg-base-200 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-base-content/60"
+              >
+                Bank
+              </span>
+            </div>
             <div class="truncate text-xs text-base-content/60">
               {StandingOrder.interval_label(o.interval)}
               <span :if={o.active}>· nächste Ausführung {format_date(o.next_due_on)}</span>
@@ -243,6 +255,7 @@ defmodule FinanceWeb.StandingOrderLive do
           </div>
           <div class="font-mono text-sm tabular-nums">{Format.amount(o.amount)}</div>
           <button
+            :if={not StandingOrder.bank?(o)}
             type="button"
             phx-click="toggle"
             phx-value-id={o.id}
@@ -251,6 +264,7 @@ defmodule FinanceWeb.StandingOrderLive do
             {if o.active, do: "Pausieren", else: "Aktivieren"}
           </button>
           <button
+            :if={not StandingOrder.bank?(o)}
             type="button"
             phx-click="edit"
             phx-value-id={o.id}
@@ -260,6 +274,7 @@ defmodule FinanceWeb.StandingOrderLive do
             <.icon name="hero-pencil-square" class="size-4" />
           </button>
           <button
+            :if={not StandingOrder.bank?(o)}
             type="button"
             phx-click="delete"
             phx-value-id={o.id}

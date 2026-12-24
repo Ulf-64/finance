@@ -3,6 +3,14 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- The FinTS sync reads the standing orders held at the bank (e.g. DKB) and
+  shows them read-only with a "Bank" badge. They are part of the planned
+  payments and the liquidity forecast, but never create outbox drafts,
+  because the bank executes them itself. Standing orders the bank no longer
+  reports are removed; a failed retrieval does not stop the sync.
+
 ## 0.3.11
 
 - FinTS transfers at DKB: instant transfers no longer carry an execution

@@ -2,8 +2,8 @@ defmodule Finance.Banking.FinTSClient do
   @moduledoc """
   Native FinTS client facade for the `finance` app.
 
-  Talks to the bank through the `fints` app for setup, sync, transfers and
-  statement PDFs. The profile name stays in `metadata["profile"]`; system id,
+  Talks to the bank through the `fints` app for setup, sync (including the
+  bank's standing orders), transfers and statement PDFs. The profile name stays in `metadata["profile"]`; system id,
   BPD/UPD and versions live in `fints_states`.
   """
 
@@ -320,6 +320,7 @@ defmodule Finance.Banking.FinTSClient do
 
     with {:ok, session} <- open_session(connection, state, pin, opts),
          {:ok, results, session} <- fetch(session, from, to, opts),
+         {standing_orders, session} = fetch_standing_orders(session, opts),
          :ok <- close(session),
          {:ok, summary} <-
            import_payload(
@@ -333,9 +334,53 @@ defmodule Finance.Banking.FinTSClient do
            ),
          :ok <- store_state(summary.connection_id, state, session),
          :ok <- mark_profile(summary.connection_id, profile(connection)) do
+      import_standing_orders(scope, summary.connection_id, standing_orders)
       {:ok, summary}
     end
   end
+
+  # Standing orders are optional: a bank without HKCDB, a TAN request or a
+  # rejection must not fail the transaction sync, so errors only skip them.
+  defp fetch_standing_orders(session, opts) do
+    sync_opts = library_opts(on_challenge: opts[:on_challenge], bics: opts[:bics])
+
+    case FinTS.StandingOrders.fetch(session, sync_opts) do
+      {:ok, orders, session} ->
+        {orders, session}
+
+      {:error, :not_supported} ->
+        {nil, session}
+
+      {:tan, _challenge, session} ->
+        Logger.info("FinTS standing orders skipped: TAN required")
+        {nil, session}
+
+      {:error, reason} ->
+        Logger.warning("FinTS standing orders skipped: #{inspect(reason)}")
+        {nil, session}
+    end
+  end
+
+  defp import_standing_orders(_scope, _connection_id, nil), do: :ok
+
+  defp import_standing_orders(scope, connection_id, orders_by_iban) do
+    accounts =
+      Repo.all(
+        from account in Account,
+          where:
+            account.user_id == ^scope.user.id and account.bank_connection_id == ^connection_id
+      )
+
+    Enum.each(orders_by_iban, fn {iban, orders} ->
+      case Enum.find(accounts, &(normalize_iban(&1.iban) == normalize_iban(iban))) do
+        nil -> :ok
+        account -> Finance.StandingOrders.import_bank(scope, account, orders)
+      end
+    end)
+  end
+
+  defp normalize_iban(nil), do: nil
+  defp normalize_iban(iban), do: iban |> String.replace(" ", "") |> String.upcase()
 
   defp open_session(connection, state, pin, opts) do
     Dialog.open(dialog_open_opts(connection, state, pin, opts))

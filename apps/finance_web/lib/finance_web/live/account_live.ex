@@ -182,6 +182,21 @@ defmodule FinanceWeb.AccountLive do
     end
   end
 
+  def handle_event("remove_connection", %{"id" => id}, socket) do
+    connection = Banking.get_connection!(socket.assigns.current_scope, id)
+
+    case Banking.remove_connection(socket.assigns.current_scope, connection) do
+      {:ok, _connection} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Bankverbindung entfernt.")
+         |> load_banking()}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Bankverbindung konnte nicht entfernt werden.")}
+    end
+  end
+
   # Comdirect, Trade Republic and Hanseatic Bank have no PSD2 consent; their
   # accounts are pulled by an interactive login (new setups start in the
   # account setup wizard, syncs run from the connection card).
@@ -1266,6 +1281,17 @@ defmodule FinanceWeb.AccountLive do
                 class={[danger_pill_class(), "ml-auto"]}
               >
                 Trennen
+              </button>
+              <button
+                :if={connection.status != "active" and connection.accounts == []}
+                type="button"
+                id={"remove-connection-#{connection.id}"}
+                phx-click="remove_connection"
+                phx-value-id={connection.id}
+                data-confirm="Bankverbindung ohne Konten entfernen?"
+                class={danger_pill_class()}
+              >
+                Entfernen
               </button>
             </div>
           </div>

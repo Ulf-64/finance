@@ -8,6 +8,8 @@ release is tagged `v<version>`.
 - Connecting a PSD2 bank no longer fails with an internal server error when
   the provider sends an account without a name (e.g. Wise currency
   balances). Such accounts are named after their IBAN or currency.
+- A disconnected bank connection without accounts (e.g. left over from a
+  failed authorization) can be removed with "Entfernen".
 - When the Hanseatic Bank cannot be reached, the server log now names the
   cause (e.g. a connection timeout) instead of only showing "nicht
   erreichbar" in the browser.

@@ -75,6 +75,27 @@ defmodule FinanceWeb.AccountBankingTest do
     assert Banking.get_connection!(scope, connection.id).status == "revoked"
   end
 
+  test "removes a disconnected connection without accounts", %{conn: conn, scope: scope} do
+    connection = connect!(scope)
+
+    empty =
+      bank_connection_fixture(scope, %{
+        provider: "stub",
+        aspsp_name: "Wise",
+        status: "revoked"
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/accounts")
+
+    # Connections that still hold accounts cannot be removed.
+    refute has_element?(view, "#remove-connection-#{connection.id}")
+
+    view |> element("#remove-connection-#{empty.id}") |> render_click()
+
+    refute has_element?(view, "#remove-connection-#{empty.id}")
+    assert Repo.get(BankConnection, empty.id) == nil
+  end
+
   test "reconnect starts a new authorization for an expired connection", %{
     conn: conn,
     scope: scope

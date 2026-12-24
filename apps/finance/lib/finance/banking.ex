@@ -337,6 +337,24 @@ defmodule Finance.Banking do
   end
 
   @doc """
+  Deletes a connection the user no longer needs: only one that is not active
+  and holds no accounts, e.g. a leftover of a failed authorization. Anything
+  else must be disconnected (`disconnect/2`) so history stays in place.
+  """
+  def remove_connection(%Scope{} = scope, %BankConnection{} = connection) do
+    connection =
+      BankConnection
+      |> Repo.get_by!(id: connection.id, user_id: scope.user.id)
+      |> Repo.preload(:accounts)
+
+    cond do
+      connection.status == "active" -> {:error, :active}
+      connection.accounts != [] -> {:error, :has_accounts}
+      true -> delete_connection(connection)
+    end
+  end
+
+  @doc """
   Removes a connection row, revoking its provider session first when one is
   still present (best effort).
 

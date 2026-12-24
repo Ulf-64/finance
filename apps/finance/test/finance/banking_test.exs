@@ -68,6 +68,21 @@ defmodule Finance.BankingTest do
     assert Banking.list_connections(scope) == []
   end
 
+  test "remove_connection deletes only inactive connections without accounts", %{scope: scope} do
+    {:ok, %{connection: leftover}} = Banking.start_auth(scope, @aspsp, @redirect)
+    {:ok, revoked} = Banking.disconnect(scope, leftover)
+
+    assert {:ok, _deleted} = Banking.remove_connection(scope, revoked)
+    assert Repo.get(Finance.Banking.BankConnection, revoked.id) == nil
+
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+    {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+    assert {:error, :active} = Banking.remove_connection(scope, completed)
+
+    {:ok, revoked} = Banking.disconnect(scope, completed)
+    assert {:error, :has_accounts} = Banking.remove_connection(scope, revoked)
+  end
+
   test "disconnect revokes the connection but keeps local financial history", %{scope: scope} do
     {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
     {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")

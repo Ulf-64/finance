@@ -406,16 +406,24 @@ defmodule Finance.Banking do
     )
   end
 
+  # Providers may send blank names (e.g. Wise currency balances), so blank
+  # strings fall through to the next candidate.
   defp account_name(provider_account) do
-    field(provider_account, "name") ||
-      field(provider_account, "product") ||
-      field(provider_account, "details") ||
-      fallback_account_name(get_in(provider_account, ["account_id", "iban"]))
+    ["name", "product", "details"]
+    |> Enum.map(&field(provider_account, &1))
+    |> Enum.find(&(is_binary(&1) and String.trim(&1) != "")) ||
+      fallback_account_name(
+        get_in(provider_account, ["account_id", "iban"]),
+        field(provider_account, "currency")
+      )
   end
 
-  defp fallback_account_name(nil), do: "Bankkonto"
+  defp fallback_account_name(nil, currency) when is_binary(currency) and currency != "",
+    do: "Konto " <> currency
 
-  defp fallback_account_name(iban) when is_binary(iban) do
+  defp fallback_account_name(nil, _currency), do: "Bankkonto"
+
+  defp fallback_account_name(iban, _currency) when is_binary(iban) do
     "Konto " <> String.slice(iban, -4, 4)
   end
 

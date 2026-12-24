@@ -147,7 +147,9 @@ defmodule FinanceWeb.Layouts do
   end
 
   # Global keyboard shortcuts. Each row's data attributes drive the `Hotkeys`
-  # hook in app.js, so this table is also the help dialog (`?`).
+  # hook in app.js, so this table is also the help dialog (`?`). "|" separates
+  # alternative keys; `static` rows only document keys handled elsewhere
+  # (Enter on the focused row, Escape by the details column).
   @hotkeys [
     {"Navigation",
      [
@@ -167,11 +169,24 @@ defmodule FinanceWeb.Layouts do
        {"u", "Überweisung anlegen", path: "/payments", click: "new-payment"},
        {"s", "Konten synchronisieren", push: "hotkey_sync_all"},
        {"?", "Diese Übersicht", help: "true"}
+     ]},
+    {"Transaktionsliste",
+     [
+       {"j|ArrowDown", "Nächster Umsatz", list: "next"},
+       {"k|ArrowUp", "Vorheriger Umsatz", list: "prev"},
+       {"Enter", "Details öffnen", static: true},
+       {"Escape", "Details schließen", static: true},
+       {"c", "Kategorie wählen", list: "category"},
+       {"t", "Tags bearbeiten", list: "tags"},
+       {"o", "Notiz bearbeiten", list: "note"},
+       {"a", "Splitten", list: "split"}
      ]}
   ]
 
+  @key_labels %{"ArrowDown" => "↓", "ArrowUp" => "↑", "Escape" => "Esc"}
+
   defp hotkeys(assigns) do
-    assigns = assign(assigns, :groups, @hotkeys)
+    assigns = assign(assigns, groups: @hotkeys, key_labels: @key_labels)
 
     ~H"""
     <dialog
@@ -187,23 +202,27 @@ defmodule FinanceWeb.Layouts do
         <ul class="mt-1.5 divide-y divide-[var(--border)]">
           <li
             :for={{combo, label, opts} <- keys}
-            data-hotkey={combo}
+            data-hotkey={!opts[:static] && combo}
             data-navigate={opts[:navigate]}
             data-path={opts[:path]}
             data-focus={opts[:focus]}
             data-click={opts[:click]}
             data-push={opts[:push]}
             data-help={opts[:help]}
+            data-list={opts[:list]}
             class="flex items-center justify-between py-1.5 text-[13px]"
           >
             <span>{label}</span>
-            <span class="flex gap-1">
-              <kbd
-                :for={key <- String.split(combo)}
-                class="min-w-6 rounded-md border border-[var(--border-strong)] bg-[var(--bg-soft)] px-1.5 py-0.5 text-center font-mono text-xs"
-              >
-                {key}
-              </kbd>
+            <span class="flex items-center gap-1">
+              <%= for {alternative, index} <- Enum.with_index(String.split(combo, "|")) do %>
+                <span :if={index > 0} class="text-xs text-muted">/</span>
+                <kbd
+                  :for={key <- String.split(alternative)}
+                  class="min-w-6 rounded-md border border-[var(--border-strong)] bg-[var(--bg-soft)] px-1.5 py-0.5 text-center font-mono text-xs"
+                >
+                  {Map.get(@key_labels, key, key)}
+                </kbd>
+              <% end %>
             </span>
           </li>
         </ul>

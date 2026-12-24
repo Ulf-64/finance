@@ -3,6 +3,7 @@ defmodule FinanceWeb.HotkeysTest do
   use Oban.Testing, repo: Finance.Repo, engine: Oban.Engines.Lite
 
   import Finance.BankingFixtures
+  import Finance.TransactionsFixtures
   import Phoenix.LiveViewTest
 
   alias Finance.Banking.SyncWorker
@@ -31,6 +32,26 @@ defmodule FinanceWeb.HotkeysTest do
 
     assert has_element?(view, "input#transaction-search")
     assert has_element?(view, "button#new-transaction")
+  end
+
+  test "the list shortcuts find their targets in the details column", %{conn: conn, scope: scope} do
+    transaction = transaction_fixture(scope, %{booking_date: Date.utc_today()})
+    {:ok, view, _html} = live(conn, ~p"/transactions")
+
+    assert has_element?(view, "#hotkeys [data-hotkey='j|ArrowDown'][data-list='next']")
+
+    assert has_element?(
+             view,
+             "#transactions > [data-id='#{transaction.id}'] #open-#{transaction.id}"
+           )
+
+    view |> element("#open-#{transaction.id}") |> render_click()
+
+    assert has_element?(view, "#transaction-details[data-id='#{transaction.id}']")
+    assert has_element?(view, "#group-select-#{transaction.id}")
+    assert has_element?(view, "#edit-tags-#{transaction.id}")
+    assert has_element?(view, "#add-note-#{transaction.id}")
+    assert has_element?(view, "#split-#{transaction.id}")
   end
 
   test "s enqueues a sync for the PSD2 connections from any page", %{conn: conn, scope: scope} do

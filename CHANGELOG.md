@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.14
 
 - Bank logos for Wise and Strike.me. An account whose bank has no logo now
   shows the logo matching its own name, so "Strike.me" (bank: Banking

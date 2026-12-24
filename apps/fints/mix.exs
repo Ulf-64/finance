@@ -1,7 +1,7 @@
 defmodule FinTS.MixProject do
   use Mix.Project
 
-  @version "0.2.1"
+  @version "0.3.0"
   @repo_url "https://gitlab.com/elixir7442752/finance"
   @source_url "#{@repo_url}/-/tree/main/apps/fints"
   # Library releases are tagged separately from the app: fints-v<version>.
@@ -87,6 +87,7 @@ defmodule FinTS.MixProject do
           FinTS.Transactions,
           FinTS.Statements,
           FinTS.Depots,
+          FinTS.StandingOrders,
           FinTS.Transfers
         ],
         "Data types": [FinTS.Challenge, FinTS.Transaction, FinTS.Balance],

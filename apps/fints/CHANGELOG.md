@@ -3,7 +3,7 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
-## Unreleased
+## 0.3.0
 
 - `FinTS.StandingOrders.fetch/2` reads the SEPA standing orders held at the
   bank (`HKCDB` v1/`HICDB`), paged by touchdown point: payment from the

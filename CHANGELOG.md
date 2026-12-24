@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Connecting a PSD2 bank no longer fails with an internal server error when
+  the provider sends an account without a name (e.g. Wise currency
+  balances). Such accounts are named after their IBAN or currency.
+- When the Hanseatic Bank cannot be reached, the server log now names the
+  cause (e.g. a connection timeout) instead of only showing "nicht
+  erreichbar" in the browser.
+
 ## 0.3.12
 
 - The FinTS sync reads the standing orders held at the bank (e.g. DKB) and

@@ -70,6 +70,7 @@ defmodule Finance.Liquidity do
     "weekly" => :weekly,
     "monthly" => :monthly,
     "quarterly" => :quarterly,
+    "half_yearly" => :semi_annual,
     "yearly" => :annual
   }
 

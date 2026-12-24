@@ -3,6 +3,13 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## Unreleased
+
+- `FinTS.StandingOrders.fetch/2` reads the SEPA standing orders held at the
+  bank (`HKCDB` v1/`HICDB`), paged by touchdown point: payment from the
+  pain.001 message plus the schedule (first date, time unit, interval,
+  execution day, last date).
+
 ## 0.2.1
 
 - Instant transfers (`HKIPZ`) without a requested date use the DK

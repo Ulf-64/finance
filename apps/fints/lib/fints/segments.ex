@@ -522,6 +522,16 @@ defmodule FinTS.Segments do
      ]}
   end
 
+  def definition("HKCDB", 1) do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:supported_sepa_messages, {:group, [{:sepa_descriptor, :an, []}]}, optional: true},
+       {:max_number_responses, :num, optional: true},
+       {:touchdown_point, :an, optional: true}
+     ]}
+  end
+
   def definition(_type, _version), do: :error
 
   defp kti1_fields do

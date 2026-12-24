@@ -105,4 +105,86 @@ defmodule Finance.StandingOrdersTest do
 
     assert length(StandingOrders.planned(scope)) == 3
   end
+
+  defp bank_order(overrides \\ %{}) do
+    Map.merge(
+      %{
+        order_id: "ORDER-1",
+        account_iban: "DE89370400440532013000",
+        creditor_name: "Vermieter GmbH",
+        creditor_iban: "DE02120300000000202051",
+        creditor_bic: nil,
+        amount: Decimal.new("850.00"),
+        currency: "EUR",
+        remittance: "Miete",
+        end_to_end_id: nil,
+        first_date: ~D[2025-01-31],
+        time_unit: "M",
+        interval: 1,
+        execution_day: 31,
+        last_date: nil
+      },
+      overrides
+    )
+  end
+
+  describe "import_bank/4" do
+    test "stores bank orders with the next due date from the bank schedule", %{
+      scope: scope,
+      account: account
+    } do
+      assert StandingOrders.import_bank(scope, account, [bank_order()], ~D[2026-02-10]) == 1
+
+      assert [order] = StandingOrders.list(scope)
+      assert order.source == "bank"
+      assert order.external_id == "ORDER-1"
+      assert order.interval == "monthly"
+      assert order.anchor_on == ~D[2025-01-31]
+      assert order.next_due_on == ~D[2026-02-28]
+      assert order.active
+    end
+
+    test "updates known orders and removes the ones gone at the bank", %{
+      scope: scope,
+      account: account
+    } do
+      StandingOrders.import_bank(scope, account, [bank_order()], ~D[2026-02-10])
+      [%{id: id}] = StandingOrders.list(scope)
+
+      changed = bank_order(%{amount: Decimal.new("900.00")})
+      other = bank_order(%{order_id: "ORDER-2", time_unit: "M", interval: 6})
+
+      assert StandingOrders.import_bank(scope, account, [changed, other], ~D[2026-02-10]) == 2
+      assert [first, second] = StandingOrders.list(scope)
+      assert first.id == id
+      assert Decimal.equal?(first.amount, Decimal.new("900.00"))
+      assert second.interval == "half_yearly"
+
+      assert StandingOrders.import_bank(scope, account, [other], ~D[2026-02-10]) == 1
+      assert [%{external_id: "ORDER-2"}] = StandingOrders.list(scope)
+    end
+
+    @tag :capture_log
+    test "skips schedules the app cannot represent", %{scope: scope, account: account} do
+      order = bank_order(%{interval: 2})
+      assert StandingOrders.import_bank(scope, account, [order], ~D[2026-02-10]) == 0
+    end
+
+    test "keeps local orders and never creates drafts for bank orders", %{
+      scope: scope,
+      account: account
+    } do
+      {:ok, local} = StandingOrders.create(scope, order_attrs(account))
+      StandingOrders.import_bank(scope, account, [bank_order()], ~D[2026-01-10])
+      [bank] = Enum.filter(StandingOrders.list(scope), &(&1.source == "bank"))
+
+      assert StandingOrders.materialize_due(~D[2026-01-31]) == 1
+      assert [_draft] = Payments.list_drafts(scope)
+      assert StandingOrders.get!(scope, local.id).next_due_on == ~D[2026-02-28]
+      assert StandingOrders.get!(scope, bank.id).next_due_on == ~D[2026-01-31]
+
+      assert {:error, :bank_order} = StandingOrders.update(scope, bank, %{"active" => false})
+      assert {:error, :bank_order} = StandingOrders.delete(scope, bank)
+    end
+  end
 end

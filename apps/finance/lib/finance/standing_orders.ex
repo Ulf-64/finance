@@ -1,11 +1,12 @@
 defmodule Finance.StandingOrders do
   @moduledoc """
-  Locally managed standing orders and the planned payments they produce.
+  Standing orders and the planned payments they produce.
 
-  Enable Banking's PSD2 API neither reads nor creates standing orders. The
-  schedule therefore lives in this app; when a due date arrives the
+  Local orders are scheduled in this app; when a due date arrives the
   `Finance.Payments.StandingOrderWorker` puts a draft into the outbox. Nothing
-  is sent without the customer's bank approval.
+  is sent without the customer's bank approval. Orders held at the bank are
+  read via FinTS (`import_bank/3`); the bank executes them, so they are
+  read-only here and only feed the planned payments and the forecast.
   """
 
   import Ecto.Query, warn: false, except: [update: 3]
@@ -45,6 +46,8 @@ defmodule Finance.StandingOrders do
     end
   end
 
+  def update(%Scope{}, %StandingOrder{source: "bank"}, _attrs), do: {:error, :bank_order}
+
   def update(%Scope{} = scope, %StandingOrder{} = order, attrs) do
     with {:ok, attrs} <- validate_account(scope, attrs) do
       order
@@ -53,6 +56,8 @@ defmodule Finance.StandingOrders do
       |> Repo.update()
     end
   end
+
+  def delete(%Scope{}, %StandingOrder{source: "bank"}), do: {:error, :bank_order}
 
   def delete(%Scope{} = scope, %StandingOrder{} = order) do
     order
@@ -69,7 +74,7 @@ defmodule Finance.StandingOrders do
   def materialize_due(date \\ Date.utc_today()) do
     due =
       from(o in StandingOrder,
-        where: o.active == true and o.next_due_on <= ^date,
+        where: o.active == true and o.source == "local" and o.next_due_on <= ^date,
         order_by: [asc: o.next_due_on],
         preload: [:user]
       )
@@ -133,6 +138,7 @@ defmodule Finance.StandingOrders do
   @doc "Shifts `date` by `n` intervals."
   def shift(%Date{} = date, "weekly", n), do: Date.shift(date, week: n)
   def shift(%Date{} = date, "quarterly", n), do: Date.shift(date, month: 3 * n)
+  def shift(%Date{} = date, "half_yearly", n), do: Date.shift(date, month: 6 * n)
   def shift(%Date{} = date, "yearly", n), do: Date.shift(date, year: n)
   def shift(%Date{} = date, _monthly, n), do: Date.shift(date, month: n)
 
@@ -151,6 +157,109 @@ defmodule Finance.StandingOrders do
     order
     |> Ecto.Changeset.change(%{next_due_on: next, active: active})
     |> Repo.update!()
+  end
+
+  @doc """
+  Replaces the bank standing orders of `account` with `orders` as read by
+  `FinTS.StandingOrders` (atom-keyed maps).
+
+  Orders are matched by bank order id (or a content key without one):
+  known ones are updated, new ones inserted and the ones no longer at the
+  bank deleted. Orders with a schedule this app cannot represent are
+  skipped. Returns the number of stored orders.
+  """
+  def import_bank(%Scope{} = scope, %Account{} = account, orders, today \\ Date.utc_today()) do
+    existing =
+      from(o in StandingOrder,
+        where: o.user_id == ^scope.user.id and o.account_id == ^account.id and o.source == "bank"
+      )
+      |> Repo.all()
+      |> Map.new(&{&1.external_id, &1})
+
+    stored =
+      orders
+      |> Enum.map(&bank_attrs(&1, account, today))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq_by(& &1.external_id)
+      |> Enum.flat_map(fn attrs ->
+        order = Map.get(existing, attrs.external_id, %StandingOrder{user_id: scope.user.id})
+
+        case order |> StandingOrder.bank_changeset(attrs) |> Repo.insert_or_update() do
+          {:ok, order} ->
+            [order.external_id]
+
+          {:error, changeset} ->
+            Logger.warning("bank standing order skipped: #{inspect(changeset.errors)}")
+            []
+        end
+      end)
+
+    existing
+    |> Map.drop(stored)
+    |> Map.values()
+    |> Enum.each(&Repo.delete!/1)
+
+    length(stored)
+  end
+
+  defp bank_attrs(order, account, today) do
+    interval = bank_interval(order.time_unit, order.interval)
+
+    if interval && order.first_date do
+      probe = %StandingOrder{interval: interval, anchor_on: order.first_date}
+
+      next =
+        probe
+        |> schedule()
+        |> Enum.find(&(Date.compare(&1, today) != :lt))
+
+      %{
+        external_id: order.order_id || content_key(order),
+        account_id: account.id,
+        payment_type: "SEPA",
+        creditor_name: order.creditor_name,
+        creditor_iban: order.creditor_iban,
+        creditor_bic: order.creditor_bic,
+        amount: order.amount,
+        currency: order.currency || "EUR",
+        remittance: order.remittance,
+        end_to_end_id: order.end_to_end_id,
+        interval: interval,
+        next_due_on: next,
+        anchor_on: order.first_date,
+        end_on: order.last_date,
+        active: is_nil(order.last_date) or Date.compare(next, order.last_date) != :gt
+      }
+    else
+      Logger.warning(
+        "bank standing order with unsupported schedule skipped: " <>
+          "#{inspect({order.time_unit, order.interval, order.first_date})}"
+      )
+
+      nil
+    end
+  end
+
+  defp bank_interval("W", 1), do: "weekly"
+  defp bank_interval("M", 1), do: "monthly"
+  defp bank_interval("M", 3), do: "quarterly"
+  defp bank_interval("M", 6), do: "half_yearly"
+  defp bank_interval("M", 12), do: "yearly"
+  defp bank_interval(_unit, _interval), do: nil
+
+  defp content_key(order) do
+    data =
+      [
+        order.creditor_iban,
+        order.amount && Decimal.to_string(order.amount, :normal),
+        order.remittance,
+        order.time_unit,
+        order.interval,
+        order.first_date && Date.to_iso8601(order.first_date)
+      ]
+      |> Enum.map_join("|", &to_string/1)
+
+    "key:" <> (:crypto.hash(:sha256, data) |> Base.encode16(case: :lower) |> binary_part(0, 32))
   end
 
   defp draft_attrs(order) do

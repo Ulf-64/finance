@@ -85,4 +85,30 @@ defmodule FinanceWeb.StandingOrderLiveTest do
     refute StandingOrders.get!(scope, order.id).active
     refute has_element?(view, "#planned-payments")
   end
+
+  test "shows bank orders read-only", %{conn: conn, scope: scope, account: account} do
+    StandingOrders.import_bank(scope, account, [
+      %{
+        order_id: "ORDER-1",
+        creditor_name: "Vermieter GmbH",
+        creditor_iban: "DE02120300000000202051",
+        creditor_bic: nil,
+        amount: Decimal.new("850.00"),
+        currency: "EUR",
+        remittance: "Miete",
+        end_to_end_id: nil,
+        first_date: Date.shift(Date.utc_today(), day: 1),
+        time_unit: "M",
+        interval: 1,
+        last_date: nil
+      }
+    ])
+
+    [order] = StandingOrders.list(scope)
+    {:ok, view, _html} = live(conn, ~p"/payments/standing-orders")
+
+    assert has_element?(view, "#standing-order-#{order.id}-bank")
+    refute has_element?(view, "#standing-order-#{order.id} button")
+    assert has_element?(view, "#planned-payments")
+  end
 end

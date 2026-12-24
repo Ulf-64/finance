@@ -41,7 +41,7 @@ defmodule Finance.Banking.Mapper do
   deterministic hash so a repeated sync can never duplicate a booking.
   """
   def transaction_attrs(tx, %Finance.Account{} = account) when is_map(tx) do
-    amount = decimal(get_in(tx, ["transaction_amount", "amount"]))
+    amount = signed(decimal(get_in(tx, ["transaction_amount", "amount"])), tx)
     currency = get_in(tx, ["transaction_amount", "currency"]) || account.currency
     booking_date = date(tx["booking_date"]) || date(tx["transaction_date"])
     value_date = date(tx["value_date"])
@@ -166,6 +166,16 @@ defmodule Finance.Banking.Mapper do
   defp stringify(%Date{} = date), do: Date.to_iso8601(date)
   defp stringify(%Decimal{} = decimal), do: Decimal.to_string(decimal, :normal)
   defp stringify(value), do: to_string(value)
+
+  # Many banks send unsigned amounts and mark the direction with
+  # `credit_debit_indicator`; an already signed amount is kept as it is.
+  defp signed(%Decimal{} = amount, %{"credit_debit_indicator" => "DBIT"}),
+    do: Decimal.negate(Decimal.abs(amount))
+
+  defp signed(%Decimal{} = amount, %{"credit_debit_indicator" => "CRDT"}),
+    do: Decimal.abs(amount)
+
+  defp signed(amount, _tx), do: amount
 
   ## Scalars
 

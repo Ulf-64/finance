@@ -54,6 +54,28 @@ defmodule Finance.BankingTest do
     assert names == ["Konto 6769", "Konto THB"]
   end
 
+  test "complete_auth adopts an existing account with the same IBAN", %{scope: scope} do
+    {:ok, account} =
+      Finance.Accounts.create_account(scope, %{
+        "name" => "Mein Girokonto",
+        "iban" => "DE89370400440532013000",
+        "balance" => "0"
+      })
+
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+
+    assert {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+
+    assert [adopted] = completed.accounts
+    assert adopted.id == account.id
+
+    reloaded = Repo.get!(Finance.Account, account.id)
+    assert reloaded.bank_connection_id == completed.id
+    assert reloaded.external_id == "stub-account-1"
+    # The user's own name survives the adoption.
+    assert reloaded.name == "Mein Girokonto"
+  end
+
   test "complete_auth rejects an unknown state", %{scope: scope} do
     assert {:error, :unknown_state} = Banking.complete_auth(scope, "does-not-exist", "code-1")
   end
@@ -66,6 +88,21 @@ defmodule Finance.BankingTest do
     assert {:error, :psd2_disabled} = Banking.start_auth(scope, @aspsp, @redirect)
     assert {:error, :psd2_disabled} = Banking.list_aspsps("DE")
     assert Banking.list_connections(scope) == []
+  end
+
+  test "remove_connection deletes only inactive connections without accounts", %{scope: scope} do
+    {:ok, %{connection: leftover}} = Banking.start_auth(scope, @aspsp, @redirect)
+    {:ok, revoked} = Banking.disconnect(scope, leftover)
+
+    assert {:ok, _deleted} = Banking.remove_connection(scope, revoked)
+    assert Repo.get(Finance.Banking.BankConnection, revoked.id) == nil
+
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+    {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+    assert {:error, :active} = Banking.remove_connection(scope, completed)
+
+    {:ok, revoked} = Banking.disconnect(scope, completed)
+    assert {:error, :has_accounts} = Banking.remove_connection(scope, revoked)
   end
 
   test "disconnect revokes the connection but keeps local financial history", %{scope: scope} do

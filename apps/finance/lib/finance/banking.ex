@@ -337,6 +337,24 @@ defmodule Finance.Banking do
   end
 
   @doc """
+  Deletes a connection the user no longer needs: only one that is not active
+  and holds no accounts, e.g. a leftover of a failed authorization. Anything
+  else must be disconnected (`disconnect/2`) so history stays in place.
+  """
+  def remove_connection(%Scope{} = scope, %BankConnection{} = connection) do
+    connection =
+      BankConnection
+      |> Repo.get_by!(id: connection.id, user_id: scope.user.id)
+      |> Repo.preload(:accounts)
+
+    cond do
+      connection.status == "active" -> {:error, :active}
+      connection.accounts != [] -> {:error, :has_accounts}
+      true -> delete_connection(connection)
+    end
+  end
+
+  @doc """
   Removes a connection row, revoking its provider session first when one is
   still present (best effort).
 
@@ -388,11 +406,17 @@ defmodule Finance.Banking do
         (iban && Repo.get_by(Account, user_id: scope.user.id, iban: iban)) ||
         %Account{user_id: scope.user.id, bank_connection_id: connection.id}
 
+    # An existing account keeps the name the user knows it by.
+    attrs = if account.id, do: Map.delete(attrs, :name), else: attrs
+
     # The IBAN fallback can belong to an earlier connection. Re-attach it to
     # the current one so a reconnect never duplicates the account.
-    account = %{account | bank_connection_id: connection.id}
+    {:ok, account} =
+      account
+      |> Account.banking_changeset(attrs)
+      |> Ecto.Changeset.put_change(:bank_connection_id, connection.id)
+      |> Repo.insert_or_update()
 
-    {:ok, account} = Repo.insert_or_update(Account.banking_changeset(account, attrs))
     account
   end
 

@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.16
 
 - Keyboard control of the transaction list: `j`/`k` or the arrow keys move
   to the next or previous transaction and show its details, `Enter` reopens

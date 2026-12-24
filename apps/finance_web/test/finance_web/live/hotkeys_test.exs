@@ -19,6 +19,11 @@ defmodule FinanceWeb.HotkeysTest do
              view,
              "#hotkeys [data-hotkey='/'][data-path='/transactions'][data-focus='transaction-search']"
            )
+
+    assert has_element?(
+             view,
+             "#hotkeys [data-hotkey='u'][data-path='/payments'][data-click='new-payment']"
+           )
   end
 
   test "the shortcut targets exist on the transactions page", %{conn: conn} do

@@ -94,6 +94,28 @@ defmodule FinanceWeb.AccountLiveTest do
 
       refute has_element?(view, "#account-row-#{account.id} .merchant-avatar")
     end
+
+    test "falls back to the account name's logo when the bank has none",
+         %{conn: conn, scope: scope} do
+      # The bank field holds the IBAN issuer, the account name the service.
+      {:ok, account} =
+        Accounts.create_account(scope, %{name: "Strike.me", bank: "Banking Circle", balance: "1"})
+
+      {:ok, _} =
+        Finance.Merchants.store_upload(
+          scope,
+          "bank:strike.me",
+          Finance.Merchants.IconSourceStub.png(),
+          "image/png"
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+
+      assert has_element?(
+               view,
+               "#account-row-#{account.id} img[src^='/merchants/bank%3Astrike.me']"
+             )
+    end
   end
 
   describe "removing an account" do

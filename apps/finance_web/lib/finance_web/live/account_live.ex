@@ -1397,6 +1397,7 @@ defmodule FinanceWeb.AccountLive do
       <FinanceWeb.MerchantIcon.bank_tile
         :if={not hero_icon?(@a.icon)}
         name={@a.bank || @a.name}
+        fallback={@a.name}
         icons={@icons}
       />
       <div class="min-w-0 flex-1">

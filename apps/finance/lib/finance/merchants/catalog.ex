@@ -49,7 +49,12 @@ defmodule Finance.Merchants.Catalog do
     # ICO up to 256×256; the site has no apple-touch icon
     "bank:trade republic" => "https://traderepublic.com/favicon.ico",
     # ICO with six sizes up to 256×256; no apple-touch icon (404 page)
-    "bank:crypto.com" => "https://crypto.com/favicon.ico"
+    "bank:crypto.com" => "https://crypto.com/favicon.ico",
+    # 180×180 PNG; the well-known paths answer 404, this is the declared one
+    "bank:wise" =>
+      "https://wise.com/public-resources/assets/icons/wise-personal/apple_touch_icon.png",
+    # 180×180 PNG, keyed by the account name: the bank field holds the issuer
+    "bank:strike.me" => "https://strike.me/apple-touch-icon.png"
   }
 
   @doc "Merchant key → verified logo URL."

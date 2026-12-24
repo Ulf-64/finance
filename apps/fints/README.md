@@ -22,6 +22,8 @@ segment versions, TAN methods and formats from the bank parameters (BPD).
   has no default product ID; pass yours as `:product_name`.
 * **No receipts for statements.** `HKEKP` is not implemented; a required
   receipt is reported in the result but not sent.
+* **Standing orders are read-only.** `HKCDB` lists them; creating, changing
+  or deleting them (`HKCDE`/`HKCDN`/`HKCDL`) is not implemented.
 * **Banks without FinTS** (neobanks, brokers with their own API) are out of
   scope.
 
@@ -103,6 +105,7 @@ Deutsche Kreditwirtschaft.
 | `FinTS.Sync`, `FinTS.Transactions` | balances and transactions |
 | `FinTS.Statements` | statement PDFs |
 | `FinTS.Depots` | securities accounts |
+| `FinTS.StandingOrders` | SEPA standing orders held at the bank (read-only) |
 | `FinTS.Transfers` | SEPA and instant transfers with VoP |
 | `FinTS.Params` | what the bank supports (BPD/UPD) |
 | `FinTS.Challenge`, `FinTS.Transaction`, `FinTS.Balance` | data types |

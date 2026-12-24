@@ -11,6 +11,7 @@ defmodule FinTS do
       (`HKSAL`, `HKCAZ`/`HKKAZ`) with touchdown paging and period windows.
     * `FinTS.Statements` — statement PDFs (`HKKAU`/`HKEKA` or `HKEKP`).
     * `FinTS.Depots` — securities accounts (`HKWPD`).
+    * `FinTS.StandingOrders` — SEPA standing orders held at the bank (`HKCDB`).
     * `FinTS.Transfers` — SEPA and instant transfers with VoP.
     * `FinTS.Params` — what the bank supports, read from BPD/UPD.
     * `FinTS.Camt`, `FinTS.Mt940`, `FinTS.Sepa`, `FinTS.VoP` — payload formats.

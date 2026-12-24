@@ -111,6 +111,21 @@ defmodule Finance.Banking.FinTSTest do
     assert credit.payee == nil
   end
 
+  test "moves an existing account with the same IBAN to the connection", %{scope: scope} do
+    {:ok, offline} =
+      Finance.Accounts.create_account(scope, %{
+        "name" => "Girokonto",
+        "iban" => @iban,
+        "balance" => "0"
+      })
+
+    assert {:ok, summary} = import_payload(scope, @payload)
+
+    account = Repo.get!(Account, offline.id)
+    assert account.bank_connection_id == summary.connection_id
+    assert count_transactions(account) == 2
+  end
+
   test "is idempotent on a second import", %{scope: scope} do
     assert {:ok, _summary} = import_payload(scope, @payload)
 

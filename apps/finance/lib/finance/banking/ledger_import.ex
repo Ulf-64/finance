@@ -183,9 +183,12 @@ defmodule Finance.Banking.LedgerImport do
         (iban && Repo.get_by(Account, user_id: scope.user.id, iban: iban)) ||
         %Account{user_id: scope.user.id, bank_connection_id: connection.id}
 
+    # The IBAN fallback can belong to another connection or none. Setting the
+    # field on the loaded struct is not tracked by Ecto, so put it as a change.
     account_record =
-      %{existing | bank_connection_id: connection.id}
+      existing
       |> Account.banking_changeset(attrs)
+      |> Ecto.Changeset.put_change(:bank_connection_id, connection.id)
       |> fill_owner(existing, account["owner"])
       |> Repo.insert_or_update!()
 

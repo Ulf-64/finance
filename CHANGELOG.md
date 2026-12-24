@@ -15,6 +15,8 @@ release is tagged `v<version>`.
   IBAN (e.g. from a web login or an offline account) to the new connection.
   Before, only its name was overwritten and the account stayed on the old
   connection. Existing accounts keep their name.
+- The FinTS import and the Trade Republic and Hanseatic Bank web logins
+  also move an existing account with the same IBAN to their connection.
 - A disconnected bank connection without accounts (e.g. left over from a
   failed authorization) can be removed with "Entfernen".
 - When the Hanseatic Bank cannot be reached, the server log now names the

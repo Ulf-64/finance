@@ -1989,6 +1989,7 @@ defmodule FinanceWeb.TransactionLive do
     ~H"""
     <aside
       id="transaction-details"
+      data-id={@transaction.id}
       phx-window-keydown="close_details"
       phx-key="Escape"
       class={[

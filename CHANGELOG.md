@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Keyboard control of the transaction list: `j`/`k` or the arrow keys move
+  to the next or previous transaction and show its details, `Enter` reopens
+  them, `c` picks the category, `t` edits the tags, `o` the note and `a`
+  splits the transaction. The `?` dialog lists these keys.
+
 ## 0.3.15
 
 - Keyboard shortcuts: `g` plus a letter jumps to the main pages (`g d`

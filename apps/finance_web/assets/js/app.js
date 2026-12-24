@@ -33,16 +33,18 @@ const sessionLockActivityEvents = ["mousemove", "mousedown", "keydown", "wheel",
 const sessionLockHiddenGraceMs = 30_000
 
 const Hooks = {
-  // Global keyboard shortcuts, read from the rows (`data-hotkey`) of the help
-  // dialog in `Layouts.app`. Ignored while typing, with modifier keys and
-  // while another dialog is open. Actions targeting another page (`data-path`)
-  // navigate there first and run once the new page's hook has mounted.
+  // Global keyboard shortcuts, read from the rows (`data-hotkey`, alternatives
+  // separated by "|") of the help dialog in `Layouts.app`. Ignored while
+  // typing, with modifier keys and while another dialog is open. Actions
+  // targeting another page (`data-path`) navigate there first and run once the
+  // new page's hook has mounted. `data-list` rows drive the transaction list
+  // and its details column and only act on /transactions.
   Hotkeys: {
     mounted() {
       this.prefix = null
       const pending = sessionStorage.getItem("finance:hotkey")
       sessionStorage.removeItem("finance:hotkey")
-      const entry = pending && this.el.querySelector(`[data-hotkey="${CSS.escape(pending)}"]`)
+      const entry = pending && this.find(combos => combos.includes(pending))
       if (entry) this.run(entry)
 
       this.onKeyDown = (event) => {
@@ -54,11 +56,11 @@ const Hooks = {
         this.prefix = null
         clearTimeout(this.prefixTimer)
 
-        const entry = this.el.querySelector(`[data-hotkey="${CSS.escape(combo)}"]`)
+        const entry = this.find(combos => combos.includes(combo))
         if (entry) {
-          event.preventDefault()
-          this.run(entry)
-        } else if (this.el.querySelector(`[data-hotkey^="${CSS.escape(combo)} "]`)) {
+          // Unhandled keys (e.g. arrows outside the list) keep their default.
+          if (this.run(entry) !== false) event.preventDefault()
+        } else if (this.find(combos => combos.some(c => c.startsWith(`${combo} `)))) {
           this.prefix = combo
           this.prefixTimer = setTimeout(() => this.prefix = null, 1500)
         }
@@ -69,9 +71,14 @@ const Hooks = {
       window.removeEventListener("keydown", this.onKeyDown)
       clearTimeout(this.prefixTimer)
     },
+    find(test) {
+      return [...this.el.querySelectorAll("[data-hotkey]")]
+        .find(entry => test(entry.dataset.hotkey.split("|")))
+    },
     run(entry) {
-      const {navigate, path, focus, click, push, help, hotkey} = entry.dataset
+      const {navigate, path, focus, click, push, help, list, hotkey} = entry.dataset
       if (help) return this.el.open ? this.el.close() : this.el.showModal()
+      if (list) return this.listAction(list)
       if (this.el.open) this.el.close()
       if (navigate) return this.js().navigate(navigate)
       if (push) return this.pushEvent(push, {})
@@ -82,6 +89,47 @@ const Hooks = {
         sessionStorage.setItem("finance:hotkey", hotkey)
         this.js().navigate(path)
       }
+    },
+    // Returns false when the action does not apply, so the key keeps its
+    // default (arrows scroll other pages).
+    listAction(action) {
+      const list = document.getElementById("transactions")
+      if (!list || this.el.open) return false
+      const id = document.getElementById("transaction-details")?.dataset.id
+
+      if (action === "next" || action === "prev") {
+        const rows = [...list.querySelectorAll(":scope > [data-id]")]
+        const index = rows.findIndex(row => row.dataset.id === id)
+        const step = action === "next" ? 1 : -1
+        const row = index < 0 ? rows[0] : rows[Math.min(Math.max(index + step, 0), rows.length - 1)]
+        if (!row) return false
+
+        const button = document.getElementById(`open-${row.dataset.id}`)
+        // The focused row button reopens the details with Enter after Escape.
+        button.focus({preventScroll: true})
+        row.scrollIntoView({block: "nearest"})
+        if (row.dataset.id !== id) button.click()
+        return true
+      }
+
+      const ids = {
+        category: ["group-select"],
+        tags: ["edit-tags"],
+        note: ["add-note", "edit-note"],
+        split: ["split"]
+      }[action] || []
+      const target = id && ids.map(prefix => document.getElementById(`${prefix}-${id}`)).find(Boolean)
+      if (!target) return false
+
+      if (target.tagName === "SELECT") {
+        // Leave the select after a choice so j/k move on right away.
+        target.addEventListener("change", () => target.blur(), {once: true})
+        target.focus()
+        try { target.showPicker() } catch (_error) { /* not supported: focus only */ }
+      } else {
+        target.click()
+      }
+      return true
     }
   },
 

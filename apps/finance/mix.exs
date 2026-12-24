@@ -4,7 +4,7 @@ defmodule Finance.MixProject do
   def project do
     [
       app: :finance,
-      version: "0.3.12",
+      version: "0.3.13",
       build_path: "../../_build",
       config_path: "../../config/config.exs",
       deps_path: "../../deps",

@@ -406,11 +406,17 @@ defmodule Finance.Banking do
         (iban && Repo.get_by(Account, user_id: scope.user.id, iban: iban)) ||
         %Account{user_id: scope.user.id, bank_connection_id: connection.id}
 
+    # An existing account keeps the name the user knows it by.
+    attrs = if account.id, do: Map.delete(attrs, :name), else: attrs
+
     # The IBAN fallback can belong to an earlier connection. Re-attach it to
     # the current one so a reconnect never duplicates the account.
-    account = %{account | bank_connection_id: connection.id}
+    {:ok, account} =
+      account
+      |> Account.banking_changeset(attrs)
+      |> Ecto.Changeset.put_change(:bank_connection_id, connection.id)
+      |> Repo.insert_or_update()
 
-    {:ok, account} = Repo.insert_or_update(Account.banking_changeset(account, attrs))
     account
   end
 

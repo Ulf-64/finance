@@ -54,6 +54,28 @@ defmodule Finance.BankingTest do
     assert names == ["Konto 6769", "Konto THB"]
   end
 
+  test "complete_auth adopts an existing account with the same IBAN", %{scope: scope} do
+    {:ok, account} =
+      Finance.Accounts.create_account(scope, %{
+        "name" => "Mein Girokonto",
+        "iban" => "DE89370400440532013000",
+        "balance" => "0"
+      })
+
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+
+    assert {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+
+    assert [adopted] = completed.accounts
+    assert adopted.id == account.id
+
+    reloaded = Repo.get!(Finance.Account, account.id)
+    assert reloaded.bank_connection_id == completed.id
+    assert reloaded.external_id == "stub-account-1"
+    # The user's own name survives the adoption.
+    assert reloaded.name == "Mein Girokonto"
+  end
+
   test "complete_auth rejects an unknown state", %{scope: scope} do
     assert {:error, :unknown_state} = Banking.complete_auth(scope, "does-not-exist", "code-1")
   end

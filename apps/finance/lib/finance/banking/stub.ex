@@ -30,16 +30,18 @@ defmodule Finance.Banking.Stub do
      %{
        session_id: "stub-session",
        valid_until: DateTime.utc_now() |> DateTime.add(180, :day) |> DateTime.truncate(:second),
-       accounts: [
-         %{
-           "uid" => "stub-account-1",
-           "name" => "Stub Giro",
-           "currency" => "EUR",
-           "cash_account_type" => "CACC",
-           "account_id" => %{"iban" => "DE89370400440532013000"}
-         }
-       ]
+       accounts: Process.get({__MODULE__, :accounts}, [default_account()])
      }}
+  end
+
+  defp default_account do
+    %{
+      "uid" => "stub-account-1",
+      "name" => "Stub Giro",
+      "currency" => "EUR",
+      "cash_account_type" => "CACC",
+      "account_id" => %{"iban" => "DE89370400440532013000"}
+    }
   end
 
   @impl true

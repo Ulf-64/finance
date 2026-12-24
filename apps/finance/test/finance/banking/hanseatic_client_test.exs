@@ -42,6 +42,19 @@ defmodule Finance.Banking.HanseaticClientTest do
                HanseaticClient.login(@login_id, "wrong")
     end
 
+    test "logs the cause when the bank is unreachable", %{bypass: bypass} do
+      Bypass.down(bypass)
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, {:hanseatic, :http, %Req.TransportError{reason: :econnrefused}}} =
+                   HanseaticClient.login(@login_id, "secret")
+        end)
+
+      assert log =~ "Hanseatic request POST /token failed: connection refused"
+      refute log =~ "secret"
+    end
+
     test "returns a session with the SCA type from the id token", %{bypass: bypass} do
       Bypass.expect_once(bypass, "POST", "/token", fn conn ->
         assert Plug.Conn.get_req_header(conn, "authorization") == ["Basic test-basic"]

@@ -34,6 +34,26 @@ defmodule Finance.BankingTest do
     assert account.currency == "EUR"
   end
 
+  test "complete_auth names accounts the provider sends without a name", %{scope: scope} do
+    # Wise sends currency balances with a blank name and no IBAN.
+    Process.put({Finance.Banking.Stub, :accounts}, [
+      %{"uid" => "wise-thb", "name" => "", "currency" => "THB", "cash_account_type" => "CACC"},
+      %{
+        "uid" => "wise-eur",
+        "name" => " ",
+        "currency" => "EUR",
+        "account_id" => %{"iban" => "BE71096123456769"}
+      }
+    ])
+
+    {:ok, %{connection: connection}} = Banking.start_auth(scope, @aspsp, @redirect)
+
+    assert {:ok, completed} = Banking.complete_auth(scope, connection.state, "code-1")
+
+    names = completed.accounts |> Enum.map(& &1.name) |> Enum.sort()
+    assert names == ["Konto 6769", "Konto THB"]
+  end
+
   test "complete_auth rejects an unknown state", %{scope: scope} do
     assert {:error, :unknown_state} = Banking.complete_auth(scope, "does-not-exist", "code-1")
   end

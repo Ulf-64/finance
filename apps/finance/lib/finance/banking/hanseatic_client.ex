@@ -524,6 +524,12 @@ defmodule Finance.Banking.HanseaticClient do
         {:ok, %{status: status, body: normalize_body(body)}}
 
       {:error, reason} ->
+        # The UI only says "nicht erreichbar"; keep the cause in the log.
+        Logger.warning(
+          "Hanseatic request #{method |> to_string() |> String.upcase()} #{path} failed: " <>
+            transport_reason(reason)
+        )
+
         {:error, {:hanseatic, :http, reason}}
     end
   end
@@ -622,6 +628,9 @@ defmodule Finance.Banking.HanseaticClient do
   defp blank_to_nil(value), do: if(blank?(value), do: nil, else: value)
 
   defp config, do: Application.get_env(:finance, :hanseatic, [])
+
+  defp transport_reason(%{__exception__: true} = error), do: Exception.message(error)
+  defp transport_reason(reason), do: inspect(reason)
 
   defp base_url, do: Keyword.get(config(), :base_url) || @default_base_url
   defp user_agent, do: Keyword.get(config(), :user_agent) || @default_user_agent

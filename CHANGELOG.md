@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.15
 
 - Keyboard shortcuts: `g` plus a letter jumps to the main pages (`g d`
   dashboard, `g t` transactions, `g k` accounts, …), `/` searches the

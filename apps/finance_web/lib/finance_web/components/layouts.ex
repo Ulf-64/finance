@@ -140,7 +140,79 @@ defmodule FinanceWeb.Layouts do
       <div class="print:hidden">
         <.flash_group flash={@flash} />
       </div>
+
+      <.hotkeys :if={@current_view} />
     </div>
+    """
+  end
+
+  # Global keyboard shortcuts. Each row's data attributes drive the `Hotkeys`
+  # hook in app.js, so this table is also the help dialog (`?`).
+  @hotkeys [
+    {"Navigation",
+     [
+       {"g d", "Übersicht", navigate: "/dashboard"},
+       {"g t", "Transaktionen", navigate: "/transactions"},
+       {"g k", "Konten", navigate: "/accounts"},
+       {"g r", "Auswertungen", navigate: "/reports"},
+       {"g z", "Zahlungen", navigate: "/payments"},
+       {"g p", "Depots", navigate: "/depots"},
+       {"g l", "Liquidität", navigate: "/liquiditaet"},
+       {"g e", "Einstellungen", navigate: "/einstellungen"}
+     ]},
+    {"Aktionen",
+     [
+       {"/", "Transaktionen durchsuchen", path: "/transactions", focus: "transaction-search"},
+       {"n", "Umsatz hinzufügen", path: "/transactions", click: "new-transaction"},
+       {"s", "Konten synchronisieren", push: "hotkey_sync_all"},
+       {"?", "Diese Übersicht", help: "true"}
+     ]}
+  ]
+
+  defp hotkeys(assigns) do
+    assigns = assign(assigns, :groups, @hotkeys)
+
+    ~H"""
+    <dialog
+      id="hotkeys"
+      phx-hook="Hotkeys"
+      phx-update="ignore"
+      aria-labelledby="hotkeys-title"
+      class="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-[var(--bg-elevated)] p-5 text-strong shadow-[var(--card-shadow)] backdrop:bg-black/40 print:hidden"
+    >
+      <h2 id="hotkeys-title" class="text-[15px] font-semibold tracking-tight">Tastenkürzel</h2>
+      <section :for={{title, keys} <- @groups} class="mt-4">
+        <h3 class="text-xs font-medium uppercase tracking-wide text-muted">{title}</h3>
+        <ul class="mt-1.5 divide-y divide-[var(--border)]">
+          <li
+            :for={{combo, label, opts} <- keys}
+            data-hotkey={combo}
+            data-navigate={opts[:navigate]}
+            data-path={opts[:path]}
+            data-focus={opts[:focus]}
+            data-click={opts[:click]}
+            data-push={opts[:push]}
+            data-help={opts[:help]}
+            class="flex items-center justify-between py-1.5 text-[13px]"
+          >
+            <span>{label}</span>
+            <span class="flex gap-1">
+              <kbd
+                :for={key <- String.split(combo)}
+                class="min-w-6 rounded-md border border-[var(--border-strong)] bg-[var(--bg-soft)] px-1.5 py-0.5 text-center font-mono text-xs"
+              >
+                {key}
+              </kbd>
+            </span>
+          </li>
+        </ul>
+      </section>
+      <form method="dialog" class="mt-5 flex justify-end">
+        <button class="inline-flex cursor-pointer items-center rounded-full bg-[var(--bg-soft)] px-3.5 py-1.5 text-[13px] font-medium text-strong transition hover:bg-[var(--border-strong)]">
+          Schließen
+        </button>
+      </form>
+    </dialog>
     """
   end
 

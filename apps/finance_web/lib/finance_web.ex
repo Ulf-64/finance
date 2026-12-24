@@ -55,6 +55,8 @@ defmodule FinanceWeb do
 
       # Closes blocked pages in demo mode and assigns `@demo_mode?`.
       on_mount FinanceWeb.DemoGuard
+      # Handles the server events of the global keyboard shortcuts.
+      on_mount FinanceWeb.Hotkeys
 
       unquote(html_helpers())
     end

@@ -199,6 +199,27 @@ defmodule Finance.Banking do
   end
 
   @doc """
+  Enqueues an immediate sync for each of the user's active PSD2 connections
+  and returns how many were enqueued. FinTS and the web-login providers need
+  a PIN or TAN and keep their interactive flows on /accounts.
+  """
+  def request_sync_all(%Scope{} = scope) do
+    if psd2_enabled?() do
+      provider = Source.impl().provider()
+
+      BankConnection
+      |> where(user_id: ^scope.user.id, status: "active", provider: ^provider)
+      |> select([c], c.id)
+      |> Repo.all()
+      |> Enum.map(&Finance.Banking.SyncWorker.new(%{connection_id: &1}, unique: false))
+      |> Oban.insert_all()
+      |> length()
+    else
+      0
+    end
+  end
+
+  @doc """
   Phase 1 of the Hanseatic Bank sync: login id + password start the web login.
   If the bank requests a strong customer authentication, the returned session
   carries the SCA type (`"app"`, `"sms"` or `"email"`) for `hanseatic_sync/3`.

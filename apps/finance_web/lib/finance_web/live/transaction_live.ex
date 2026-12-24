@@ -1163,6 +1163,7 @@ defmodule FinanceWeb.TransactionLive do
                 />
                 <input
                   type="search"
+                  id="transaction-search"
                   name="filter[q]"
                   value={@filter.search || ""}
                   phx-debounce="300"

@@ -57,6 +57,43 @@ defmodule Finance.Banking.MapperTest do
     assert attrs.iban == "DE00000000000000000000"
   end
 
+  test "signs unsigned amounts by the credit/debit indicator" do
+    # Enable Banking (e.g. Wise, Trade Republic) sends positive amounts and
+    # marks outgoing bookings with DBIT.
+    debit =
+      Mapper.transaction_attrs(
+        provider_transaction(%{
+          "credit_debit_indicator" => "DBIT",
+          "transaction_amount" => %{"currency" => "EUR", "amount" => "10.00"}
+        }),
+        @account
+      )
+
+    credit =
+      Mapper.transaction_attrs(
+        provider_transaction(%{
+          "credit_debit_indicator" => "CRDT",
+          "transaction_amount" => %{"currency" => "EUR", "amount" => "20.00"}
+        }),
+        @account
+      )
+
+    assert Decimal.equal?(debit.amount, Decimal.new("-10.00"))
+    assert debit.iban == "DE89370400440532013000"
+    assert Decimal.equal?(credit.amount, Decimal.new("20.00"))
+    assert credit.iban == "DE00000000000000000000"
+  end
+
+  test "keeps an already negative amount marked as debit" do
+    attrs =
+      Mapper.transaction_attrs(
+        provider_transaction(%{"credit_debit_indicator" => "DBIT"}),
+        @account
+      )
+
+    assert Decimal.equal?(attrs.amount, Decimal.new("-42.50"))
+  end
+
   test "maps foreign-currency exchange details" do
     attrs =
       Mapper.transaction_attrs(

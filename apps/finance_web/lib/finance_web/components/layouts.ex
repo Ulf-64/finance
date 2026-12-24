@@ -164,6 +164,7 @@ defmodule FinanceWeb.Layouts do
      [
        {"/", "Transaktionen durchsuchen", path: "/transactions", focus: "transaction-search"},
        {"n", "Umsatz hinzufügen", path: "/transactions", click: "new-transaction"},
+       {"u", "Überweisung anlegen", path: "/payments", click: "new-payment"},
        {"s", "Konten synchronisieren", push: "hotkey_sync_all"},
        {"?", "Diese Übersicht", help: "true"}
      ]}

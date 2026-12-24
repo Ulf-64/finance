@@ -9,6 +9,7 @@ release is tagged `v<version>`.
   dashboard, `g t` transactions, `g k` accounts, …), `/` searches the
   transactions, `n` adds a transaction, `s` syncs all PSD2 connections and
   `?` lists every shortcut. They are ignored while typing in a field.
+- Keyboard shortcut `u` opens a new transfer on the payments page.
 
 ## 0.3.14
 

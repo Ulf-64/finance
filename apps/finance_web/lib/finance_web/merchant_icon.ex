@@ -181,12 +181,23 @@ defmodule FinanceWeb.MerchantIcon do
 
   `icons` is the map from `Finance.Merchants.list/1`. Decorative, like
   `avatar/1`: the bank is written next to it.
+
+  `fallback` is a second name whose logo is used when `name` has none, e.g. an
+  account named after the service ("Strike.me") whose bank field holds the
+  IBAN issuer ("Banking Circle").
   """
   attr :name, :string, required: true
+  attr :fallback, :string, default: nil
   attr :icons, :map, default: %{}
 
   def bank_tile(assigns) do
     key = bank_key(assigns.name)
+
+    key =
+      if Map.has_key?(assigns.icons, key) or is_nil(assigns.fallback),
+        do: key,
+        else: bank_key(assigns.fallback)
+
     assigns = assign(assigns, key: key, icon: Map.get(assigns.icons, key))
 
     ~H"""

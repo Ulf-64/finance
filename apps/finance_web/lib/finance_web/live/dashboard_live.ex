@@ -327,7 +327,11 @@ defmodule FinanceWeb.DashboardLive do
                 navigate={~p"/transactions?account_id=#{account.id}"}
                 class="flex items-center gap-3 py-2.5"
               >
-                <MerchantIcon.bank_tile name={account.bank || account.name} icons={@merchant_icons} />
+                <MerchantIcon.bank_tile
+                  name={account.bank || account.name}
+                  fallback={account.name}
+                  icons={@merchant_icons}
+                />
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-[13.5px] font-medium text-strong">{account.name}</div>
                   <div class="truncate text-xs text-muted">

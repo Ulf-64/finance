@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.12
 
 - The FinTS sync reads the standing orders held at the bank (e.g. DKB) and
   shows them read-only with a "Bank" badge. They are part of the planned

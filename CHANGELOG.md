@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.19
 
 - /merchants shows each merchant under its full name (the most frequent
   counterparty text, without the address) instead of only the first word.

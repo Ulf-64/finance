@@ -21,6 +21,11 @@ defmodule FinanceWeb.AccountLive do
      |> assign(:fints_syncing, false)
      |> assign(:tan, nil)
      |> assign(:tan_task, nil)
+     |> assign(
+       :strike_available,
+       Banking.strike_configured?() and
+         FinanceWeb.UserAuth.maintenance_admin?(socket.assigns.current_scope.user)
+     )
      |> load_accounts()
      |> load_banking()}
   end
@@ -105,6 +110,25 @@ defmodule FinanceWeb.AccountLive do
 
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, "Synchronisation konnte nicht gestartet werden.")}
+    end
+  end
+
+  # The Strike API key is server-wide, so only administrators may import it.
+  def handle_event("sync_strike", _params, %{assigns: %{strike_available: false}} = socket) do
+    {:noreply, put_flash(socket, :error, "Strike ist nicht eingerichtet.")}
+  end
+
+  def handle_event("sync_strike", _params, socket) do
+    case Banking.strike_sync(socket.assigns.current_scope) do
+      {:ok, summary} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Strike aktualisiert: #{summary.accounts} Konten.")
+         |> load_accounts()
+         |> load_banking()}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Strike-Salden konnten nicht abgerufen werden.")}
     end
   end
 
@@ -528,6 +552,15 @@ defmodule FinanceWeb.AccountLive do
             class={pill_class()}
           >
             <.icon name="hero-folder-plus-mini" class="size-4" /> Gruppe
+          </button>
+          <button
+            :if={@strike_available and not Enum.any?(@bank_connections, &(&1.provider == "strike"))}
+            type="button"
+            id="sync-strike"
+            phx-click="sync_strike"
+            class={pill_class()}
+          >
+            <.icon name="hero-bolt-mini" class="size-4" /> Strike verbinden
           </button>
           <.link
             navigate={~p"/accounts/connect"}
@@ -1105,6 +1138,11 @@ defmodule FinanceWeb.AccountLive do
                   </.link>
                   synchronisiert.
                 </p>
+                <p :if={connection.provider == "strike"} class="mt-1 text-xs text-muted">
+                  Salden über die Strike-API, stündlich aktualisiert. Das BTC-Guthaben wird
+                  zum aktuellen Strike-Kurs in Euro umgerechnet; Buchungen werden nicht
+                  abgerufen.
+                </p>
                 <p :if={connection.provider == "hanseatic"} class="mt-1 text-xs text-muted">
                   Gelesen über die Hanseatic-Bank-Web-App. „Jetzt synchronisieren“ holt Konten,
                   Salden und Buchungen. Überweisungen werden nicht unterstützt.
@@ -1122,6 +1160,15 @@ defmodule FinanceWeb.AccountLive do
                 id={"broker-sync-now-#{connection.id}"}
                 phx-click="broker_sync_start"
                 phx-value-provider={broker_provider_param(connection.provider)}
+                class={accent_pill_class()}
+              >
+                <.icon name="hero-arrow-path-mini" class="size-3.5" /> Jetzt synchronisieren
+              </button>
+              <button
+                :if={connection.provider == "strike" and @strike_available}
+                type="button"
+                id={"strike-sync-now-#{connection.id}"}
+                phx-click="sync_strike"
                 class={accent_pill_class()}
               >
                 <.icon name="hero-arrow-path-mini" class="size-3.5" /> Jetzt synchronisieren
@@ -1184,7 +1231,8 @@ defmodule FinanceWeb.AccountLive do
                       "fints",
                       "comdirect_rest",
                       "trade_republic",
-                      "hanseatic"
+                      "hanseatic",
+                      "strike"
                     ]
                 }
                 type="button"
@@ -1201,7 +1249,8 @@ defmodule FinanceWeb.AccountLive do
                     "fints",
                     "comdirect_rest",
                     "trade_republic",
-                    "hanseatic"
+                    "hanseatic",
+                    "strike"
                   ] and
                     (connection.status in ["expired", "denied", "revoked", "error"] or
                        (connection.status == "active" and consent_expiring?(connection)))

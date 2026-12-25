@@ -114,6 +114,9 @@ config :finance, :seed_default_labels, false
 # unreachable base URL. Tests that exercise it start Bypass and override both.
 config :finance, :wise, api_token: nil, base_url: "https://wise.invalid/2026Q4"
 
+# Same for the Strike client.
+config :finance, :strike, api_key: nil, base_url: "https://strike.invalid"
+
 # Disable swoosh api client as it is only required for production adapters
 config :swoosh, :api_client, false
 

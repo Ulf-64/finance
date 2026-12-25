@@ -16,6 +16,7 @@ defmodule Finance.Banking do
   alias Finance.Banking.FinTSClient
   alias Finance.Banking.LedgerImport
   alias Finance.Banking.Source
+  alias Finance.Banking.StrikeClient
   alias Finance.Repo
 
   @doc "Lists the user's connections, newest first, with their accounts."
@@ -244,6 +245,85 @@ defmodule Finance.Banking do
         institution_id: "20120700"
       )
     end
+  end
+
+  @doc "Whether a Strike API key is configured on the server."
+  def strike_configured?, do: StrikeClient.configured?()
+
+  @doc """
+  Reads the Strike balances and writes one account per currency through
+  `Finance.Banking.LedgerImport`. The BTC balance is booked as its EUR value
+  at the current Strike rate. Currencies with a zero balance are skipped
+  unless their account already exists, so a drained balance still updates.
+  """
+  def strike_sync(%Scope{} = scope) do
+    with {:ok, balances} when is_list(balances) <- StrikeClient.balances(),
+         {:ok, btc_eur} <- strike_btc_eur(balances) do
+      existing = strike_account_ids(scope)
+
+      accounts =
+        for %{"currency" => currency, "total" => total} <- balances,
+            amount = Decimal.new(total),
+            not Decimal.eq?(amount, 0) or currency in existing do
+          strike_account(currency, amount, btc_eur)
+        end
+
+      LedgerImport.import_payload(
+        scope,
+        %{
+          "bank_name" => "Strike",
+          "fetched_at" => DateTime.utc_now() |> DateTime.to_iso8601(),
+          "accounts" => accounts
+        },
+        provider: "strike",
+        source: "strike_api"
+      )
+    end
+  end
+
+  # The ticker is only needed when there is a BTC balance to convert.
+  defp strike_btc_eur(balances) do
+    if Enum.any?(balances, &(&1["currency"] == "BTC")) do
+      with {:ok, rates} when is_list(rates) <- StrikeClient.ticker() do
+        case Enum.find(rates, &(&1["sourceCurrency"] == "BTC" and &1["targetCurrency"] == "EUR")) do
+          %{"amount" => rate} -> {:ok, Decimal.new(rate)}
+          nil -> {:error, {:strike, :no_rate}}
+        end
+      end
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp strike_account_ids(scope) do
+    Account
+    |> join(:inner, [a], c in BankConnection, on: c.id == a.bank_connection_id)
+    |> where([a, c], a.user_id == ^scope.user.id and c.provider == "strike")
+    |> select([a], a.external_id)
+    |> Repo.all()
+  end
+
+  defp strike_account("BTC", amount, btc_eur) do
+    %{
+      "accountnumber" => "BTC",
+      "currency" => "EUR",
+      "type_label" => "Wallet",
+      "balance" => %{
+        "amount" => amount |> Decimal.mult(btc_eur) |> Decimal.round(2) |> Decimal.to_string(),
+        "currency" => "EUR"
+      },
+      "transactions" => []
+    }
+  end
+
+  defp strike_account(currency, amount, _btc_eur) do
+    %{
+      "accountnumber" => currency,
+      "currency" => currency,
+      "type_label" => "Wallet",
+      "balance" => %{"amount" => Decimal.to_string(amount), "currency" => currency},
+      "transactions" => []
+    }
   end
 
   @doc """

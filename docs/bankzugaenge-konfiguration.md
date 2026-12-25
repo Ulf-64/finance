@@ -606,6 +606,8 @@ abgerufen werden:
 | `HANSEATIC_CLIENT_ID` | optional: Open-API-Client-ID für SCA-Statusaufrufe |
 | `HANSEATIC_CLIENT_SECRET` | optional: Open-API-Client-Secret für SCA-Statusaufrufe |
 | `HANSEATIC_USER_AGENT` | optional: Browser-UA für den Hanseatic-Login |
+| `STRIKE_API_KEY` | optional: Strike-API-Key (Scopes `partner.balances.read`, `partner.rates.ticker`) für den stündlichen Saldo-Abruf |
+| `STRIKE_API_URL` | optional: API-Host von Strike |
 | `FINTS_PRODUCT_ID` | FinTS-Produktregistrierungsnummer |
 | `FINTS_USER` | FinTS-Benutzerkennung |
 | `FINTS_CUSTOMER_ID` | optionale Kunden-ID |

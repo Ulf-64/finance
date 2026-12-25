@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Strike: with `STRIKE_API_KEY` set, an administrator can import the Strike
+  balances from /accounts ("Strike verbinden"). Each currency becomes an
+  account; the BTC balance is booked as its EUR value at the current Strike
+  rate. Balances refresh hourly; transactions are not imported.
+
 ## 0.3.19
 
 - /merchants shows each merchant under its full name (the most frequent

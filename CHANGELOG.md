@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.20
 
 - Strike: with `STRIKE_API_KEY` set, an administrator can import the Strike
   balances from /accounts ("Strike verbinden"). Each currency becomes an

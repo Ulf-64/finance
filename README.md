@@ -64,7 +64,7 @@ All screenshots use the demo data from `scripts/demo_data.exs`.
 ### Try the demo
 
 ```bash
-docker run --rm -p 4000:4000 -e DEMO_MODE=true registry.gitlab.com/elixir7442752/finance:0.3.19
+docker run --rm -p 4000:4000 -e DEMO_MODE=true registry.gitlab.com/elixir7442752/finance:0.3.20
 ```
 
 Open http://localhost:4000 – the log-in page already holds the demo login.

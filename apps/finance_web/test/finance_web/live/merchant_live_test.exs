@@ -52,6 +52,47 @@ defmodule FinanceWeb.MerchantLiveTest do
     end
   end
 
+  describe "display name" do
+    test "defaults to the full counterparty name and can be renamed", %{
+      conn: conn,
+      scope: scope
+    } do
+      booking(scope, "Trade Republic Bank/Berlin", "Sparplan 1")
+      booking(scope, "Trade Republic Bank/Berlin", "Sparplan 2")
+      booking(scope, "TRADE.REPUBLIC", "Sparplan 3")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+
+      # The most frequent spelling wins, without the address after the slash.
+      assert render(element(view, "#merchant-TRADE")) =~ "Trade Republic Bank"
+
+      view |> element("#edit-name-TRADE") |> render_click()
+
+      html =
+        view
+        |> form("#merchant-name-form-TRADE", %{"name" => "Trade Republic (Depot)"})
+        |> render_submit()
+
+      assert html =~ "Name gespeichert."
+      assert render(element(view, "#merchant-TRADE")) =~ "Trade Republic (Depot)"
+      assert Merchants.list_names(scope) == %{"TRADE" => "Trade Republic (Depot)"}
+    end
+
+    test "an empty name brings the derived one back", %{conn: conn, scope: scope} do
+      booking(scope, "Trade Republic Bank/Berlin", "Sparplan")
+      {:ok, _} = Merchants.put_name(scope, "TRADE", "Mein Depot")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      assert render(element(view, "#merchant-TRADE")) =~ "Mein Depot"
+
+      view |> element("#edit-name-TRADE") |> render_click()
+      view |> form("#merchant-name-form-TRADE", %{"name" => ""}) |> render_submit()
+
+      assert render(element(view, "#merchant-TRADE")) =~ "Trade Republic Bank"
+      assert Merchants.list_names(scope) == %{}
+    end
+  end
+
   describe "Logos laden" do
     test "prefills the catalogue and reports what was blocked", %{conn: conn, scope: scope} do
       booking(scope, "EDEKA.KELS.0432/MUELHEIM", "Einkauf")

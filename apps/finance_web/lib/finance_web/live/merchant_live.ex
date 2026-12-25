@@ -24,6 +24,7 @@ defmodule FinanceWeb.MerchantLive do
     {:ok,
      socket
      |> assign(:selected, nil)
+     |> assign(:editing, nil)
      |> allow_upload(:logo,
        accept: ~w(.png .jpg .jpeg .svg .ico .webp .gif),
        max_entries: 1,
@@ -39,6 +40,30 @@ defmodule FinanceWeb.MerchantLive do
 
   def handle_event("cancel_select", _params, socket) do
     {:noreply, assign(socket, :selected, nil)}
+  end
+
+  def handle_event("edit_name", %{"key" => key}, socket) do
+    {:noreply, assign(socket, :editing, key)}
+  end
+
+  def handle_event("cancel_name", _params, socket) do
+    {:noreply, assign(socket, :editing, nil)}
+  end
+
+  def handle_event("save_name", %{"key" => key, "name" => name}, socket) do
+    socket =
+      case Merchants.put_name(socket.assigns.current_scope, key, name) do
+        {:ok, _name} ->
+          socket
+          |> put_flash(:info, "Name gespeichert.")
+          |> assign(:editing, nil)
+          |> load_merchants()
+
+        {:error, _changeset} ->
+          put_flash(socket, :error, "Der Name darf höchstens 140 Zeichen lang sein.")
+      end
+
+    {:noreply, socket}
   end
 
   # phx-change on the form is required for live uploads even when there's
@@ -116,27 +141,43 @@ defmodule FinanceWeb.MerchantLive do
   defp load_merchants(socket) do
     scope = socket.assigns.current_scope
     icons = Merchants.list(scope)
+    names = Merchants.list_names(scope)
 
     # Every merchant the user actually has bookings for, most frequent first —
-    # that's the order in which fixing a logo pays off.
+    # that's the order in which fixing a logo pays off. Without a saved name the
+    # most frequent full counterparty text is shown.
     merchants =
       scope
       |> Transactions.list_transactions(splits: :counted)
       |> Enum.flat_map(fn t ->
         case MerchantIcon.key(t) do
           nil -> []
-          key -> [key]
+          key -> [{key, MerchantIcon.counterparty_name(t)}]
         end
       end)
-      |> Enum.frequencies()
-      |> Enum.map(fn {key, count} ->
-        %{key: key, count: count, icon: Map.get(icons, key), curated?: Catalog.url(key) != nil}
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Enum.map(fn {key, texts} ->
+        %{
+          key: key,
+          name: Map.get(names, key) || most_frequent(texts) || key,
+          count: length(texts),
+          icon: Map.get(icons, key),
+          curated?: Catalog.url(key) != nil
+        }
       end)
       |> Enum.sort_by(&{-&1.count, &1.key})
 
     socket
     |> assign(:merchants, merchants)
     |> assign(:icons, icons)
+  end
+
+  defp most_frequent(texts) do
+    texts
+    |> Enum.reject(&is_nil/1)
+    |> Enum.frequencies()
+    |> Enum.max_by(fn {text, count} -> {count, text} end, fn -> {nil, 0} end)
+    |> elem(0)
   end
 
   defp catalog_message(stored, skipped, []) do
@@ -224,8 +265,55 @@ defmodule FinanceWeb.MerchantLive do
             </div>
 
             <div class="min-w-0 flex-1">
-              <div class="text-sm font-medium">{m.key}</div>
+              <form
+                :if={@editing == m.key}
+                id={"merchant-name-form-#{m.key}"}
+                phx-submit="save_name"
+                class="flex items-center gap-2"
+              >
+                <input type="hidden" name="key" value={m.key} />
+                <input
+                  type="text"
+                  name="name"
+                  value={m.name}
+                  maxlength="140"
+                  autocomplete="off"
+                  phx-mounted={JS.focus()}
+                  phx-keydown="cancel_name"
+                  phx-key="Escape"
+                  aria-label={"Name für „#{m.key}“"}
+                  class="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2 py-1 text-sm"
+                />
+                <button
+                  type="submit"
+                  class="rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-content hover:opacity-90"
+                >
+                  Speichern
+                </button>
+                <button
+                  type="button"
+                  phx-click="cancel_name"
+                  class="rounded-md border border-base-300 px-2 py-1 text-xs hover:bg-base-200"
+                >
+                  Abbrechen
+                </button>
+              </form>
+              <div :if={@editing != m.key} class="flex items-center gap-1.5">
+                <span class="truncate text-sm font-medium">{m.name}</span>
+                <button
+                  type="button"
+                  id={"edit-name-#{m.key}"}
+                  phx-click="edit_name"
+                  phx-value-key={m.key}
+                  title="Namen ändern"
+                  aria-label={"Namen von „#{m.name}“ ändern"}
+                  class="rounded p-0.5 text-base-content/40 transition hover:text-base-content"
+                >
+                  <.icon name="hero-pencil-square-mini" class="size-4" />
+                </button>
+              </div>
               <div class="text-xs text-base-content/60">
+                <span :if={m.name != m.key}>{m.key} ·</span>
                 {m.count} {ngettext("Buchung", "Buchungen", m.count)}
                 <span :if={m.icon}>· {source_label(m.icon.source)}</span>
                 <span :if={is_nil(m.icon) and m.curated?}>· im Katalog, noch nicht geladen</span>

@@ -128,6 +128,28 @@ defmodule FinanceWeb.MerchantIcon do
     |> unalias()
   end
 
+  @doc """
+  The counterparty as the bank wrote it, without the address DKB appends after
+  a slash. /merchants offers the most frequent one as the default display name.
+  """
+  @spec counterparty_name(map()) :: String.t() | nil
+  def counterparty_name(transaction) do
+    case counterparty_text(transaction) do
+      nil ->
+        nil
+
+      text ->
+        text
+        |> String.split(@address_separator, parts: 2)
+        |> hd()
+        |> String.trim()
+        |> case do
+          "" -> nil
+          name -> name
+        end
+    end
+  end
+
   defp unalias(nil), do: nil
   defp unalias(token), do: Map.get(@aliases, token, token)
 

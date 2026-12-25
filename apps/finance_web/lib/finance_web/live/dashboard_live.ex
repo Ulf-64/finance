@@ -1,6 +1,7 @@
 defmodule FinanceWeb.DashboardLive do
   use FinanceWeb, :live_view
 
+  alias Finance.AccountGroups
   alias Finance.Banking
   alias Finance.Dashboard
   alias Finance.Transactions
@@ -82,6 +83,14 @@ defmodule FinanceWeb.DashboardLive do
      |> assign(:groups, Finance.CategoryGroups.category_options(scope))}
   end
 
+  # Same collapse state as /accounts: it is stored on the group.
+  def handle_event("toggle_account_group", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+    group = AccountGroups.get!(scope, id)
+    {:ok, _group} = AccountGroups.update(scope, group, %{expanded: not group.expanded})
+    {:noreply, assign_account_rows(socket)}
+  end
+
   def handle_event("close_transaction_form", _params, socket) do
     {:noreply, assign(socket, editing_transaction: nil, transaction_form: nil)}
   end
@@ -121,6 +130,13 @@ defmodule FinanceWeb.DashboardLive do
     |> assign(:hero, hero_amount(summary.wealth_balances))
     |> assign(:month_net, Decimal.sub(summary.month_income, summary.month_expenses))
     |> assign(:merchant_icons, Finance.Merchants.list(scope))
+    |> assign_account_rows()
+  end
+
+  defp assign_account_rows(socket) do
+    scope = socket.assigns.current_scope
+    tree = AccountGroups.tree(scope, socket.assigns.summary.accounts)
+    assign(socket, :account_rows, AccountGroups.rows(tree))
   end
 
   @impl true
@@ -322,34 +338,74 @@ defmodule FinanceWeb.DashboardLive do
           </p>
 
           <ul class="mt-2 divide-y divide-[var(--border-faint)]">
-            <li :for={account <- @summary.accounts} id={"dashboard-account-#{account.id}"}>
-              <.link
-                navigate={~p"/transactions?account_id=#{account.id}"}
-                class="flex items-center gap-3 py-2.5"
+            <%= for row <- @account_rows do %>
+              <li
+                :if={row.kind == :group}
+                id={"dashboard-account-group-#{row.group.id}"}
+                style={"padding-left: #{row.depth * 1.25}rem"}
               >
-                <MerchantIcon.bank_tile
-                  name={account.bank || account.name}
-                  fallback={account.name}
-                  icons={@merchant_icons}
-                />
-                <div class="min-w-0 flex-1">
-                  <div class="truncate text-[13.5px] font-medium text-strong">{account.name}</div>
-                  <div class="truncate text-xs text-muted">
-                    {account.bank || "—"} · {account.transaction_count}
-                    {ngettext("Buchung", "Buchungen", account.transaction_count)}
+                <button
+                  type="button"
+                  id={"dashboard-toggle-group-#{row.group.id}"}
+                  phx-click="toggle_account_group"
+                  phx-value-id={row.group.id}
+                  aria-expanded={to_string(not row.collapsed)}
+                  title={if row.collapsed, do: "Gruppe aufklappen", else: "Gruppe zuklappen"}
+                  class="flex w-full cursor-pointer items-center gap-2 py-2.5 text-left"
+                >
+                  <.icon
+                    name="hero-chevron-right-mini"
+                    class={
+                      if(row.collapsed,
+                        do: "size-4 shrink-0 text-muted transition-transform duration-200",
+                        else: "size-4 shrink-0 rotate-90 text-muted transition-transform duration-200"
+                      )
+                    }
+                  />
+                  <.icon name={group_icon(row.group.icon)} class="size-4 shrink-0 text-muted" />
+                  <span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-strong">
+                    {row.group.name}
+                  </span>
+                  <span class="shrink-0 text-[13px] font-semibold tabular-nums text-strong">
+                    {Format.sums(row.totals)}
+                  </span>
+                </button>
+              </li>
+              <li
+                :if={row.kind == :account}
+                id={"dashboard-account-#{row.account.id}"}
+                style={"padding-left: #{row.depth * 1.25}rem"}
+              >
+                <.link
+                  navigate={~p"/transactions?account_id=#{row.account.id}"}
+                  class="flex items-center gap-3 py-2.5"
+                >
+                  <MerchantIcon.bank_tile
+                    name={row.account.bank || row.account.name}
+                    fallback={row.account.name}
+                    icons={@merchant_icons}
+                  />
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[13.5px] font-medium text-strong">
+                      {row.account.name}
+                    </div>
+                    <div class="truncate text-xs text-muted">
+                      {row.account.bank || "—"} · {row.account.transaction_count}
+                      {ngettext("Buchung", "Buchungen", row.account.transaction_count)}
+                    </div>
                   </div>
-                </div>
-                <div class={[
-                  "shrink-0 text-[13.5px] font-medium tabular-nums",
-                  if(Decimal.negative?(account.current_balance),
-                    do: "text-[var(--negative)]",
-                    else: "text-strong"
-                  )
-                ]}>
-                  {Format.sums(account.balances)}
-                </div>
-              </.link>
-            </li>
+                  <div class={[
+                    "shrink-0 text-[13.5px] font-medium tabular-nums",
+                    if(Decimal.negative?(row.account.current_balance),
+                      do: "text-[var(--negative)]",
+                      else: "text-strong"
+                    )
+                  ]}>
+                    {Format.sums(row.account.balances)}
+                  </div>
+                </.link>
+              </li>
+            <% end %>
 
             <li
               :for={depot <- @summary.depots}
@@ -812,6 +868,10 @@ defmodule FinanceWeb.DashboardLive do
   defp short_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.")
 
   defp month_name(%Date{month: month}), do: Enum.at(@months, month - 1)
+
+  # Group icons are hero icon names; anything else falls back to a folder.
+  defp group_icon("hero-" <> _ = name), do: name
+  defp group_icon(_), do: "hero-folder-mini"
 
   defp format_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.%Y")
   defp format_date(_), do: "—"

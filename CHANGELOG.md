@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- The dashboard's "Konten & Depots" widget shows the accounts in their
+  groups, as on /accounts, with the summed balance per group. Groups can be
+  collapsed there; the state is shared with /accounts and survives reloads.
+
 ## 0.3.16
 
 - Keyboard control of the transaction list: `j`/`k` or the arrow keys move

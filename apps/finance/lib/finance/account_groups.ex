@@ -136,6 +136,68 @@ defmodule Finance.AccountGroups do
   end
 
   @doc """
+  Flattens a `tree/2` into display rows: each group (with the summed current
+  balance of every account below it) followed by its subgroups and accounts,
+  ungrouped accounts at the end. Collapsed groups keep their own row only.
+  Used by /accounts and the dashboard, which share the collapse state.
+  """
+  def rows(%{groups: groups, accounts: accounts}) do
+    Enum.flat_map(groups, &group_rows(&1, 0)) ++
+      Enum.map(accounts, &account_row(&1, 0))
+  end
+
+  defp group_rows(%{group: group, children: children, accounts: accounts} = node, depth) do
+    open? = group.expanded
+
+    rows = [
+      %{
+        kind: :group,
+        group: group,
+        depth: depth,
+        totals: balance_totals(node),
+        collapsed: not open?
+      }
+    ]
+
+    rows =
+      if open? do
+        rows ++
+          Enum.flat_map(children, &group_rows(&1, depth + 1)) ++
+          Enum.map(accounts, &account_row(&1, depth + 1))
+      else
+        rows
+      end
+
+    rows
+  end
+
+  defp account_row(account, depth), do: %{kind: :account, account: account, depth: depth}
+
+  # Group totals are per currency (SPECIFICATION.md §6.11.1); the account's
+  # own currency comes first, others follow alphabetically.
+  defp balance_totals(%{children: children, accounts: accounts}) do
+    accounts
+    |> Enum.reject(& &1.closed)
+    |> Kernel.++(Enum.flat_map(children, &tree_accounts/1))
+    |> balance_sums()
+  end
+
+  defp tree_accounts(%{children: children, accounts: accounts}) do
+    accounts ++ Enum.flat_map(children, &tree_accounts/1)
+  end
+
+  @doc "Sums the current balances of the open `accounts` per currency, EUR first."
+  def balance_sums(accounts) do
+    accounts
+    |> Enum.reject(& &1.closed)
+    |> Enum.flat_map(& &1.balances)
+    |> Enum.reduce(%{}, fn {currency, amount}, acc ->
+      Map.update(acc, currency, amount, &Decimal.add(&1, amount))
+    end)
+    |> Enum.sort_by(fn {currency, _} -> {currency != "EUR", currency} end)
+  end
+
+  @doc """
   Ids of the user's accounts in group `group_id` or any of its subgroups.
   """
   @spec account_ids(Scope.t(), integer()) :: [integer()]

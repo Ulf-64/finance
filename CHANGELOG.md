@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.17
 
 - The dashboard's "Konten & Depots" widget shows the accounts in their
   groups, as on /accounts, with the summed balance per group. Groups can be

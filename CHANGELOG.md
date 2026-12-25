@@ -9,6 +9,8 @@ release is tagged `v<version>`.
   balances from /accounts ("Strike verbinden"). Each currency becomes an
   account; the BTC balance is booked as its EUR value at the current Strike
   rate. Balances refresh hourly; transactions are not imported.
+- The Strike connection and its accounts are named "Strike.me"; a migration
+  renames existing ones so the next sync keeps using them.
 
 ## 0.3.19
 

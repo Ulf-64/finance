@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.18
 
 - Security: after 10 wrong passwords within 15 minutes, log-in (per email)
   and unlocking (per user) pause until the window ends (not in demo mode).

@@ -15,7 +15,9 @@ defmodule Finance.Merchants.Icon do
   @content_types ~w(image/png image/jpeg image/gif image/webp image/svg+xml
                     image/x-icon image/vnd.microsoft.icon)
 
-  @sources ~w(upload fetch)
+  # upload: a file the user picked; url: fetched from a URL the user typed;
+  # fetch: fetched from the catalogue.
+  @sources ~w(upload url fetch)
 
   # A logo is a few KB. The cap is far above that and only exists so a
   # misdirected fetch can't stream a video into the database.

@@ -2,10 +2,11 @@ defmodule Finance.Merchants do
   @moduledoc """
   Stored merchant logos.
 
-  Two ways in, and the order matters: `fetch_catalog/1` prefills the handful of
-  chains with verified URLs, `store_upload/4` covers everything else and always
-  wins over a fetched icon. That split exists because the sites resist
-  automation — a browser (you) is the only reliable fetcher for the long tail.
+  Three ways in, and the order matters: `fetch_catalog/1` prefills the handful
+  of chains with verified URLs; `store_upload/4` and `fetch_from_url/3` (a
+  website the user names) cover everything else and always win over a
+  catalogue icon. Many sites resist automation, so an upload from the browser
+  stays the reliable fallback for the long tail.
 
   `merchant_key` is an opaque string here; `FinanceWeb.MerchantIcon.key/1` owns
   what a merchant is.
@@ -83,9 +84,10 @@ defmodule Finance.Merchants do
   @doc """
   Downloads every catalogue entry that isn't already covered by an upload.
 
-  Uploads are never overwritten — the user picked that file deliberately, and a
-  refetch shouldn't silently replace it with a 32px favicon. Previously fetched
-  icons *are* refreshed, which is the point of running this again.
+  Uploads and icons loaded from a user's URL are never overwritten — the user
+  picked them deliberately, and a refetch shouldn't silently replace them with a
+  32px favicon. Previously fetched catalogue icons *are* refreshed, which is the
+  point of running this again.
 
   Returns `%{stored: n, skipped: n, errors: [{merchant_key, reason}]}`.
   """
@@ -98,7 +100,7 @@ defmodule Finance.Merchants do
     uploaded =
       scope
       |> list()
-      |> Enum.filter(fn {_key, icon} -> icon.source == "upload" end)
+      |> Enum.filter(fn {_key, icon} -> icon.source in ["upload", "url"] end)
       |> MapSet.new(fn {key, _icon} -> key end)
 
     Catalog.urls()
@@ -113,6 +115,122 @@ defmodule Finance.Merchants do
       end
     end)
     |> then(&%{&1 | errors: Enum.reverse(&1.errors)})
+  end
+
+  @doc """
+  Loads the logo of the website at `url` (scheme optional) for `merchant_key`.
+
+  If `url` itself is an image, that is stored. Otherwise the page's
+  `<link rel="apple-touch-icon">` and `<link rel="icon">` entries are tried,
+  larger ones first, then `/apple-touch-icon.png` and `/favicon.ico` of the
+  site. Returns the URL of the stored image, or `{:error, :no_icon}` when no
+  candidate is a valid image.
+  """
+  @spec fetch_from_url(Scope.t(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  def fetch_from_url(%Scope{} = scope, merchant_key, url) do
+    with {:ok, url} <- normalize_url(url) do
+      candidates =
+        case IconSource.impl().fetch(url) do
+          {:ok, %{body: body, content_type: content_type}} ->
+            if validate_image(body, content_type) == :ok,
+              do: [{url, body, content_type}],
+              else: icon_links(url, body) ++ fallback_icons(url)
+
+          {:error, _reason} ->
+            fallback_icons(url)
+        end
+
+      Enum.find_value(candidates, {:error, :no_icon}, &store_candidate(scope, merchant_key, &1))
+    end
+  end
+
+  defp normalize_url(url) do
+    url = String.trim(url || "")
+
+    cond do
+      url == "" -> {:error, :invalid_url}
+      String.match?(url, ~r{^https?://}i) -> {:ok, url}
+      String.contains?(url, "://") -> {:error, :invalid_url}
+      true -> {:ok, "https://" <> url}
+    end
+  end
+
+  # Icon URLs declared in the page's <link> tags: apple-touch icons first, then
+  # the others by their largest declared size.
+  defp icon_links(page_url, html) do
+    ~r/<link\b[^>]*>/i
+    |> Regex.scan(html)
+    |> Enum.map(fn [tag] -> link_attributes(tag) end)
+    |> Enum.filter(&(icon_kind(&1) != nil and &1["href"] not in [nil, ""]))
+    |> Enum.sort_by(&{icon_kind(&1) != :touch, -icon_size(&1["sizes"])})
+    |> Enum.map(&absolute_url(page_url, &1["href"]))
+  end
+
+  defp icon_kind(attrs) do
+    rel = attrs |> Map.get("rel", "") |> String.downcase() |> String.split()
+
+    cond do
+      Enum.any?(rel, &String.starts_with?(&1, "apple-touch-icon")) -> :touch
+      "icon" in rel -> :icon
+      true -> nil
+    end
+  end
+
+  defp link_attributes(tag) do
+    ~r/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/
+    |> Regex.scan(tag)
+    |> Map.new(fn [_, name | values] ->
+      value = Enum.find(values, "", &(&1 != ""))
+      {String.downcase(name), String.replace(value, "&amp;", "&")}
+    end)
+  end
+
+  # "any" (SVG) counts as large; "32x32 16x16" counts its largest entry.
+  defp icon_size(nil), do: 0
+
+  defp icon_size(sizes) do
+    sizes
+    |> String.downcase()
+    |> String.split()
+    |> Enum.map(fn
+      "any" ->
+        1024
+
+      size ->
+        case Integer.parse(size) do
+          {width, _rest} -> width
+          :error -> 0
+        end
+    end)
+    |> Enum.max(fn -> 0 end)
+  end
+
+  defp fallback_icons(page_url) do
+    Enum.map(["/apple-touch-icon.png", "/favicon.ico"], &absolute_url(page_url, &1))
+  end
+
+  defp absolute_url(base, href), do: base |> URI.merge(href) |> URI.to_string()
+
+  defp store_candidate(scope, merchant_key, {url, body, content_type}) do
+    case upsert(scope, merchant_key, %{
+           data: body,
+           content_type: content_type,
+           source: "url",
+           source_url: url
+         }) do
+      {:ok, _icon} -> {:ok, url}
+      {:error, _changeset} -> nil
+    end
+  end
+
+  defp store_candidate(scope, merchant_key, url) do
+    with {:ok, %{body: body, content_type: content_type}} <- IconSource.impl().fetch(url),
+         :ok <- validate_image(body, content_type) do
+      store_candidate(scope, merchant_key, {url, body, content_type})
+    else
+      _ -> nil
+    end
   end
 
   defp fetch_one(scope, merchant_key, url) do

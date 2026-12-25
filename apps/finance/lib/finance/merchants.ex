@@ -18,6 +18,7 @@ defmodule Finance.Merchants do
   alias Finance.Merchants.Catalog
   alias Finance.Merchants.Icon
   alias Finance.Merchants.IconSource
+  alias Finance.Merchants.Name
   alias Finance.Repo
 
   ## Reads
@@ -49,6 +50,34 @@ defmodule Finance.Merchants do
   @spec fetch_data(Scope.t(), String.t()) :: %Icon{} | nil
   def fetch_data(%Scope{} = scope, merchant_key) do
     Repo.get_by(Icon, user_id: scope.user.id, merchant_key: merchant_key)
+  end
+
+  @doc "The display names the user set, keyed by merchant key."
+  @spec list_names(Scope.t()) :: %{String.t() => String.t()}
+  def list_names(%Scope{} = scope) do
+    from(n in Name, where: n.user_id == ^scope.user.id, select: {n.merchant_key, n.name})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  Saves the display name for `merchant_key`. A blank name removes it, so the
+  name derived from the bookings applies again.
+  """
+  @spec put_name(Scope.t(), String.t(), String.t()) ::
+          {:ok, %Name{} | nil} | {:error, Ecto.Changeset.t()}
+  def put_name(%Scope{} = scope, merchant_key, name)
+      when is_binary(merchant_key) and is_binary(name) do
+    existing = Repo.get_by(Name, user_id: scope.user.id, merchant_key: merchant_key)
+
+    if String.trim(name) == "" do
+      if existing, do: Repo.delete!(existing)
+      {:ok, nil}
+    else
+      (existing || %Name{user_id: scope.user.id, merchant_key: merchant_key})
+      |> Name.changeset(%{name: name})
+      |> Repo.insert_or_update()
+    end
   end
 
   ## Writes

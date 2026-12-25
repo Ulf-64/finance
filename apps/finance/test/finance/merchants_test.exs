@@ -168,4 +168,30 @@ defmodule Finance.MerchantsTest do
       assert Merchants.list(other) == %{}
     end
   end
+
+  describe "put_name/3 and list_names/1" do
+    test "saves, replaces and clears a display name", %{scope: scope} do
+      assert {:ok, _} = Merchants.put_name(scope, "TRADE", "  Trade Republic Bank GmbH  ")
+      assert Merchants.list_names(scope) == %{"TRADE" => "Trade Republic Bank GmbH"}
+
+      assert {:ok, _} = Merchants.put_name(scope, "TRADE", "Trade Republic")
+      assert Merchants.list_names(scope) == %{"TRADE" => "Trade Republic"}
+
+      # A blank name falls back to the derived one.
+      assert {:ok, nil} = Merchants.put_name(scope, "TRADE", " ")
+      assert Merchants.list_names(scope) == %{}
+    end
+
+    test "names are private to their user", %{scope: scope} do
+      {:ok, _} = Merchants.put_name(scope, "EDEKA", "Edeka Kels")
+      other = Finance.Accounts.Scope.for_user(Finance.AccountsFixtures.user_fixture())
+
+      assert Merchants.list_names(other) == %{}
+    end
+
+    test "rejects names over 140 characters", %{scope: scope} do
+      assert {:error, changeset} = Merchants.put_name(scope, "EDEKA", String.duplicate("x", 141))
+      assert %{name: [_]} = errors_on(changeset)
+    end
+  end
 end

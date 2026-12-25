@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- /merchants shows each merchant under its full name (the most frequent
+  counterparty text, without the address) instead of only the first word.
+  The name can be changed with the pencil next to it; an empty name brings
+  the derived one back. Grouping and logos are unchanged.
+
 ## 0.3.18
 
 - Security: after 10 wrong passwords within 15 minutes, log-in (per email)

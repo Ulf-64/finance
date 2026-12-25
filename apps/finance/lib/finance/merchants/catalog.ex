@@ -54,7 +54,9 @@ defmodule Finance.Merchants.Catalog do
     "bank:wise" =>
       "https://wise.com/public-resources/assets/icons/wise-personal/apple_touch_icon.png",
     # 180×180 PNG, keyed by the account name: the bank field holds the issuer
-    "bank:strike.me" => "https://strike.me/apple-touch-icon.png"
+    "bank:strike.me" => "https://strike.me/apple-touch-icon.png",
+    # 259×259 PNG from PayPal's own CDN; paypal.com has no apple-touch icon
+    "bank:paypal" => "https://www.paypalobjects.com/webstatic/icon/pp258.png"
   }
 
   @doc "Merchant key → verified logo URL."

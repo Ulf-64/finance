@@ -462,7 +462,11 @@ defmodule FinanceWeb.TransactionLive do
         MapSet.put(socket.assigns.selection, id)
       end
 
-    split_count = Transactions.count_split_transactions(MapSet.to_list(selection))
+    split_count =
+      Transactions.count_split_transactions(
+        socket.assigns.current_scope,
+        MapSet.to_list(selection)
+      )
 
     {:noreply,
      socket

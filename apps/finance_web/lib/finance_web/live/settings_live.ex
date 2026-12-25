@@ -31,7 +31,8 @@ defmodule FinanceWeb.SettingsLive do
        password_form: nil,
        current_email: nil,
        trigger_submit: false,
-       sudo: false
+       sudo: false,
+       telegram_admin?: FinanceWeb.UserAuth.maintenance_admin?(socket.assigns.current_scope.user)
      )}
   end
 
@@ -199,6 +200,14 @@ defmodule FinanceWeb.SettingsLive do
     Enum.each(params, fn {isin, class} -> {:ok, _} = Tax.put_fund_class(scope, isin, class) end)
 
     {:noreply, socket |> load_tab("steuern") |> put_flash(:info, "Fondsklassen gespeichert.")}
+  end
+
+  # The Telegram channel is shared by the whole instance, so only admins may
+  # change or test it. The form is hidden for others; this stops crafted events.
+  def handle_event(event, _params, socket)
+      when event in ["save_telegram", "test_telegram"] and
+             not socket.assigns.telegram_admin? do
+    {:noreply, put_flash(socket, :error, "Nur Administratoren können Telegram einrichten.")}
   end
 
   def handle_event("save_telegram", %{"telegram_channel" => attrs}, socket) do

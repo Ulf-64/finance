@@ -235,6 +235,21 @@ defmodule Finance.PaymentsTest do
       assert Payments.open_orders() == []
     end
 
+    test "create_draft/2 ignores a bank connection from the form", %{
+      scope: scope,
+      account: account
+    } do
+      foreign = bank_connection_fixture(Finance.Accounts.Scope.for_user(user_fixture()))
+
+      assert {:ok, draft} =
+               Payments.create_draft(
+                 scope,
+                 attrs(account, %{"bank_connection_id" => to_string(foreign.id)})
+               )
+
+      assert is_nil(draft.bank_connection_id)
+    end
+
     test "update_draft/3 and delete_draft/2 only touch drafts", %{scope: scope, account: account} do
       {:ok, draft} = Payments.create_draft(scope, attrs(account))
 

@@ -69,7 +69,7 @@ defmodule Finance.Banking.StrikeTest do
       assert accounts |> Map.keys() |> Enum.sort() == ["BTC", "EUR"]
 
       btc = accounts["BTC"]
-      assert btc.name == "Strike Wallet BTC"
+      assert btc.name == "Strike.me Wallet BTC"
       assert btc.currency == "EUR"
       assert Decimal.eq?(btc.balance, "900.00")
 

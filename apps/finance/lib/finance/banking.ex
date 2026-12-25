@@ -271,7 +271,7 @@ defmodule Finance.Banking do
       LedgerImport.import_payload(
         scope,
         %{
-          "bank_name" => "Strike",
+          "bank_name" => "Strike.me",
           "fetched_at" => DateTime.utc_now() |> DateTime.to_iso8601(),
           "accounts" => accounts
         },

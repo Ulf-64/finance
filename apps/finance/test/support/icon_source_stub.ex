@@ -11,6 +11,9 @@ defmodule Finance.Merchants.IconSourceStub do
       a server that misreports, which only a byte check catches
     * a URL containing `"missing"` → 404
     * a URL containing `"boom"` → transport error
+    * a URL ending in `"/linked"` → an HTML page whose `<link>` tags point at
+      a small icon that 404s (`/missing-16.png`), a 32px icon and an
+      apple-touch icon, for `Finance.Merchants.fetch_from_url/3`
     * anything else → a real 1×1 PNG
 
   One real catalogue host is wired to the blocked case: `rewe` behaves like a
@@ -29,11 +32,21 @@ defmodule Finance.Merchants.IconSourceStub do
 
   @html "<!DOCTYPE html><html><body>Access denied</body></html>"
 
+  @linked_page """
+  <html><head>
+    <link rel="icon" sizes="16x16" href="/missing-16.png">
+    <LINK REL="shortcut icon" href='/icon-32.png?v=1&amp;x=2' sizes="32x32">
+    <link rel="apple-touch-icon" href="https://cdn.example.test/touch.png">
+    <link rel="stylesheet" href="/app.css">
+  </head></html>
+  """
+
   def png, do: @png
 
   @impl true
   def fetch(url) when is_binary(url) do
     cond do
+      String.ends_with?(url, "/linked") -> {:ok, %{body: @linked_page, content_type: "text/html"}}
       String.contains?(url, "boom") -> {:error, :econnrefused}
       String.contains?(url, "missing") -> {:error, {:http_status, 404}}
       String.contains?(url, "lying") -> {:ok, %{body: @html, content_type: "image/png"}}

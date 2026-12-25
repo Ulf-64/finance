@@ -6,10 +6,10 @@ defmodule FinanceWeb.MerchantLive do
   from the payee text via `MerchantIcon.key/1`, not from a separate table — with
   its current tile, an upload, and a delete.
 
-  Two ways to fill it, and the split is deliberate: "Logos laden" prefills the
-  handful of chains with hand-verified URLs, uploading covers the rest. Most
-  retail sites are bot-protected or JavaScript-rendered, so a browser (the user)
-  is the only reliable fetcher for the long tail.
+  Three ways to fill it: "Logos laden" prefills the handful of chains with
+  hand-verified URLs; for the rest the user names the merchant's website (its
+  favicon is loaded) or uploads a file. Many retail sites are bot-protected, so
+  the upload stays the reliable fallback.
   """
   use FinanceWeb, :live_view
 
@@ -75,6 +75,23 @@ defmodule FinanceWeb.MerchantLive do
     {:noreply, load_merchants(socket)}
   end
 
+  def handle_event("fetch_logo_url", %{"url" => url}, socket) do
+    key = socket.assigns.selected
+
+    socket =
+      case Merchants.fetch_from_url(socket.assigns.current_scope, key, url) do
+        {:ok, icon_url} ->
+          socket
+          |> put_flash(:info, "Logo für „#{key}“ von #{URI.parse(icon_url).host} geladen.")
+          |> assign(:selected, nil)
+
+        {:error, reason} ->
+          put_flash(socket, :error, url_error(reason))
+      end
+
+    {:noreply, load_merchants(socket)}
+  end
+
   def handle_event("delete_icon", %{"key" => key}, socket) do
     :ok = Merchants.delete(socket.assigns.current_scope, key)
 
@@ -132,6 +149,14 @@ defmodule FinanceWeb.MerchantLive do
     "#{stored} #{ngettext("Logo", "Logos", stored)} geladen. Nicht abrufbar: #{failed}."
   end
 
+  defp url_error(:invalid_url), do: "Bitte eine Webadresse wie paypal.com eingeben."
+
+  defp url_error(:private_address),
+    do: "Adressen im lokalen Netz werden nicht abgerufen."
+
+  defp url_error(_no_icon),
+    do: "Auf dieser Seite wurde kein Logo gefunden. Lade die Bilddatei stattdessen hoch."
+
   defp upload_error({:unsupported_type, type}), do: "Dateityp #{type} wird nicht unterstützt."
   defp upload_error(:not_an_image), do: "Die Datei ist kein Bild."
   defp upload_error({:too_large, _}), do: "Die Datei ist zu groß."
@@ -162,9 +187,9 @@ defmodule FinanceWeb.MerchantLive do
       </.header>
 
       <p class="mb-4 text-sm text-base-content/70">
-        „Logos laden“ holt {length(Catalog.keys())} geprüfte Ketten-Logos. Alles andere lädst du
-        selbst hoch — bei lokalen Händlern gibt es nichts abzurufen, und viele Ketten sperren
-        automatische Zugriffe aus. Eigene Uploads werden nie überschrieben.
+        „Logos laden“ holt {length(Catalog.keys())} geprüfte Ketten-Logos. Für alle anderen
+        gibst du die Webseite des Händlers an oder lädst eine Bilddatei hoch — manche Seiten
+        sperren automatische Zugriffe aus. Eigene Logos werden nie überschrieben.
       </p>
 
       <div
@@ -228,7 +253,40 @@ defmodule FinanceWeb.MerchantLive do
               </button>
             </div>
 
-            <%!-- Upload panel, inline under the merchant it belongs to. --%>
+            <%!-- Logo panel, inline under the merchant it belongs to: load the
+                  favicon of a website, or upload a file. --%>
+            <form
+              :if={@selected == m.key && !@demo_mode?}
+              id="logo-url-form"
+              phx-submit="fetch_logo_url"
+              class="w-full rounded-md border border-base-300 bg-base-200/50 p-3"
+            >
+              <label for="logo-url" class="text-xs text-base-content/70">
+                Webseite von „{m.key}“ — das Logo wird von dort geladen
+              </label>
+              <div class="mt-2 flex gap-2">
+                <input
+                  type="text"
+                  id="logo-url"
+                  name="url"
+                  placeholder="z. B. paypal.com"
+                  autocomplete="off"
+                  inputmode="url"
+                  required
+                  phx-mounted={JS.focus()}
+                  class="min-w-0 flex-1 rounded-md border border-base-300 bg-base-100 px-2.5 py-1.5 text-sm"
+                />
+                <button
+                  type="submit"
+                  id="logo-url-submit"
+                  phx-disable-with="Lädt …"
+                  class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content hover:opacity-90"
+                >
+                  Laden
+                </button>
+              </div>
+            </form>
+
             <form
               :if={@selected == m.key && !@demo_mode?}
               id="upload-form"
@@ -293,6 +351,7 @@ defmodule FinanceWeb.MerchantLive do
 
   defp source_label("upload"), do: "eigener Upload"
   defp source_label("fetch"), do: "aus dem Katalog geladen"
+  defp source_label("url"), do: "von der Webseite geladen"
   defp source_label(other), do: other
 
   defp error_to_string(:too_large), do: "Datei ist zu groß."

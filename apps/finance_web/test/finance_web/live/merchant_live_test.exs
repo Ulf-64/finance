@@ -125,6 +125,36 @@ defmodule FinanceWeb.MerchantLiveTest do
     end
   end
 
+  describe "load from a website" do
+    test "loads the site's logo and shows it", %{conn: conn, scope: scope} do
+      booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#merchant-MALZERS button", "Logo hochladen") |> render_click()
+      assert has_element?(view, "#logo-url-form")
+
+      html = view |> form("#logo-url-form", url: "shop.example.test/linked") |> render_submit()
+
+      assert html =~ "Logo für „MALZERS“ von cdn.example.test geladen"
+      assert Merchants.fetch_data(scope, "MALZERS").source == "url"
+      assert render(element(view, "#merchant-MALZERS")) =~ "von der Webseite geladen"
+      refute has_element?(view, "#logo-url-form")
+    end
+
+    test "keeps the panel open and explains when no logo is found", %{conn: conn, scope: scope} do
+      booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#merchant-MALZERS button", "Logo hochladen") |> render_click()
+
+      html = view |> form("#logo-url-form", url: "missing.example.test") |> render_submit()
+
+      assert html =~ "kein Logo gefunden"
+      assert has_element?(view, "#logo-url-form")
+      assert Merchants.fetch_data(scope, "MALZERS") == nil
+    end
+  end
+
   describe "delete" do
     test "brings the monogram back", %{conn: conn, scope: scope} do
       booking(scope, "MALZERS.Backstube/Muelheim", "Brötchen")

@@ -116,6 +116,48 @@ defmodule Finance.MerchantsTest do
     end
   end
 
+  describe "fetch_from_url/3" do
+    test "stores a URL that is an image itself", %{scope: scope} do
+      assert {:ok, "https://example.test/logo.png"} =
+               Merchants.fetch_from_url(scope, "EDEKA", " example.test/logo.png ")
+
+      icon = Merchants.fetch_data(scope, "EDEKA")
+      assert icon.source == "url"
+      assert icon.source_url == "https://example.test/logo.png"
+      assert icon.data == @png
+    end
+
+    test "prefers the page's apple-touch icon over its other icons", %{scope: scope} do
+      assert {:ok, "https://cdn.example.test/touch.png"} =
+               Merchants.fetch_from_url(scope, "EDEKA", "https://shop.example.test/linked")
+    end
+
+    test "falls back to the site's well-known icon paths", %{scope: scope} do
+      # The stub answers this page with bot-protection HTML and no <link> tags.
+      assert {:ok, "https://shop.example.test/apple-touch-icon.png"} =
+               Merchants.fetch_from_url(scope, "EDEKA", "https://shop.example.test/html")
+    end
+
+    test "reports when no candidate is an image", %{scope: scope} do
+      assert {:error, :no_icon} =
+               Merchants.fetch_from_url(scope, "EDEKA", "https://missing.example.test")
+
+      assert Merchants.fetch_data(scope, "EDEKA") == nil
+    end
+
+    test "refuses URLs that are not http(s)", %{scope: scope} do
+      assert {:error, :invalid_url} = Merchants.fetch_from_url(scope, "EDEKA", "ftp://x.test")
+      assert {:error, :invalid_url} = Merchants.fetch_from_url(scope, "EDEKA", "  ")
+    end
+
+    test "is kept when the catalogue is fetched again", %{scope: scope} do
+      {:ok, _} = Merchants.fetch_from_url(scope, "EDEKA", "https://example.test/logo.png")
+
+      assert %{skipped: 1} = Merchants.fetch_catalog(scope)
+      assert Merchants.fetch_data(scope, "EDEKA").source == "url"
+    end
+  end
+
   describe "user isolation" do
     test "icons are per user", %{scope: scope} do
       other = Finance.AccountsFixtures.user_scope_fixture()

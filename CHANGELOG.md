@@ -9,6 +9,12 @@ release is tagged `v<version>`.
   groups, as on /accounts, with the summed balance per group. Groups can be
   collapsed there; the state is shared with /accounts and survives reloads.
 - Bank logo for PayPal.
+- /merchants: a merchant's logo can be loaded from its website. Enter the
+  address (e.g. `paypal.com`) and press "Laden"; the app takes the page's
+  apple-touch icon or favicon. Such logos are kept like uploads when the
+  catalogue is fetched again. Only public addresses are fetched; local,
+  private and tailnet addresses are refused, and the feature is off in demo
+  mode.
 
 ## 0.3.16
 

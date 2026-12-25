@@ -5,6 +5,14 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Security: after 10 wrong passwords within 15 minutes, log-in (per email)
+  and unlocking (per user) pause until the window ends (not in demo mode).
+- Security: locking the session replaces its token, so a cookie copy taken
+  before the lock no longer opens the app.
+- Security: in production only the first user can register; set
+  `ALLOW_REGISTRATION=true` to allow more accounts.
+- `make docker_image`/`docker_deploy` pass `SQLCIPHER` as build arg.
+- plug 1.21.0 (EEF-CVE-2026-155471).
 - Security: only admins can change or test the instance-wide Telegram
   channel; crafted LiveView events from other users are rejected.
 - Security: payment templates only accept the user's own template groups,

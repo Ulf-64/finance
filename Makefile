@@ -18,6 +18,9 @@ DOCKER_IMAGE = finance:latest
 # Set DOCKER_HOST_SSH (e.g. root@myserver) in .env or on the command line.
 DOCKER_HOST_SSH ?=
 DOCKER_DEPLOY_DIR = /opt/finance
+# SQLCIPHER=1 (e.g. in .env) builds the deploy image against SQLCipher, which
+# DATABASE_KEY_FILE requires. Released images stay plain SQLite.
+SQLCIPHER ?= 0
 
 # GitLab release: image in the project's container registry, DMG in its
 # generic package registry.
@@ -165,7 +168,7 @@ cp: cp_web
 # Builds the linux/amd64 image for the server. Always built here on the Mac,
 # never on the server itself.
 docker_image:
-	docker build --platform linux/amd64 -t $(DOCKER_IMAGE) .
+	docker build --platform linux/amd64 --build-arg SQLCIPHER=$(SQLCIPHER) -t $(DOCKER_IMAGE) .
 
 # Ships the image over ssh and restarts the container. Migrations run on
 # container start; the SQLite DB lives in $(DOCKER_DEPLOY_DIR)/data.

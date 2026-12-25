@@ -137,6 +137,10 @@ config :finance_web,
 # ADMIN_EMAILS in config/runtime.exs.
 config :finance_web, :maintenance_admin_emails, :all
 
+# Registration stays open in dev/test. In production only the first user may
+# register unless ALLOW_REGISTRATION=true (see config/runtime.exs).
+config :finance, :allow_registration, true
+
 # Automatic screen lock for authenticated sessions. The browser hook locks the
 # UI after this many minutes without activity, and after the tab stayed hidden
 # (minimized window, screen saver, system lock). Production can override this

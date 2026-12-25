@@ -2,6 +2,7 @@ defmodule FinanceWeb.SessionLockController do
   use FinanceWeb, :controller
 
   alias Finance.Accounts
+  alias FinanceWeb.LoginThrottle
 
   @doc """
   Locks the session and remembers the page to return to after unlocking.
@@ -18,6 +19,7 @@ defmodule FinanceWeb.SessionLockController do
   def lock(conn, params) do
     conn =
       conn
+      |> FinanceWeb.UserAuth.rotate_session_token()
       |> put_session(:session_locked, true)
       |> put_session(:session_locked_return_to, local_path(params["return_to"]))
 
@@ -33,16 +35,28 @@ defmodule FinanceWeb.SessionLockController do
   """
   def unlock(conn, %{"password" => password}) do
     user = conn.assigns.current_scope.user
+    throttle_key = {:unlock, user.id}
 
-    if Accounts.get_user_by_email_and_password(user.email, password) do
+    with :ok <- LoginThrottle.check(throttle_key),
+         %Accounts.User{} <- Accounts.get_user_by_email_and_password(user.email, password) do
+      LoginThrottle.reset(throttle_key)
+
       conn
       |> put_session(:session_locked, false)
       |> delete_session(:session_locked_return_to)
       |> redirect(to: return_to(conn))
     else
-      conn
-      |> put_flash(:error, "Falsches Passwort.")
-      |> redirect(to: ~p"/users/locked")
+      {:error, :throttled} ->
+        conn
+        |> put_flash(:error, LoginThrottle.message())
+        |> redirect(to: ~p"/users/locked")
+
+      nil ->
+        LoginThrottle.fail(throttle_key)
+
+        conn
+        |> put_flash(:error, "Falsches Passwort.")
+        |> redirect(to: ~p"/users/locked")
     end
   end
 

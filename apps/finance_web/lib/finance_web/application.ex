@@ -9,6 +9,7 @@ defmodule FinanceWeb.Application do
   def start(_type, _args) do
     children = [
       FinanceWeb.Telemetry,
+      FinanceWeb.LoginThrottle,
       # Started explicitly: Anubis skips HTTP servers when endpoints do not serve (tests).
       {FinanceWeb.MCP.Server, transport: {:streamable_http, start: true}},
       # Start a worker by calling: FinanceWeb.Worker.start_link(arg)

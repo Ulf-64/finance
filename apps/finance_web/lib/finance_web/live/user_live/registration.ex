@@ -66,6 +66,14 @@ defmodule FinanceWeb.UserLive.Registration do
   end
 
   def mount(_params, _session, socket) do
+    if Accounts.registration_open?() do
+      mount_form(socket)
+    else
+      {:ok, registration_closed(socket)}
+    end
+  end
+
+  defp mount_form(socket) do
     changeset = Accounts.change_user_registration(%User{})
 
     {:ok,
@@ -76,6 +84,19 @@ defmodule FinanceWeb.UserLive.Registration do
 
   @impl true
   def handle_event("save", %{"user" => user_params}, socket) do
+    if Accounts.registration_open?() do
+      save(socket, user_params)
+    else
+      {:noreply, registration_closed(socket)}
+    end
+  end
+
+  def handle_event("validate", %{"user" => user_params}, socket) do
+    changeset = Accounts.change_user_registration(%User{}, user_params)
+    {:noreply, assign_form(socket, Map.put(changeset, :action, :validate))}
+  end
+
+  defp save(socket, user_params) do
     case Accounts.register_user_with_password(user_params) do
       {:ok, _user} ->
         # The account is active immediately. Trigger a normal form POST to the
@@ -92,9 +113,10 @@ defmodule FinanceWeb.UserLive.Registration do
     end
   end
 
-  def handle_event("validate", %{"user" => user_params}, socket) do
-    changeset = Accounts.change_user_registration(%User{}, user_params)
-    {:noreply, assign_form(socket, Map.put(changeset, :action, :validate))}
+  defp registration_closed(socket) do
+    socket
+    |> put_flash(:error, "Die Registrierung ist geschlossen.")
+    |> redirect(to: ~p"/users/log-in")
   end
 
   defp assign_form(socket, %Ecto.Changeset{} = changeset) do

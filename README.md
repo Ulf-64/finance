@@ -185,6 +185,12 @@ Locked sessions are redirected to `/users/locked` and show no application data
 there. Unlocking takes the user's password; only then does the app return to
 the page that was open. The lock lives in the session, so it survives a reload.
 Opening a URL of a locked session directly lands on the lock page too.
+Locking replaces the session token, so a copy of the cookie taken before the
+lock no longer works. After 10 wrong passwords within 15 minutes, log-in (per
+email) and unlocking (per user) pause until the window ends.
+
+Only the first user can register on a production instance. Set
+`ALLOW_REGISTRATION=true` to let more people create accounts.
 
 Closing the last tab or the app window ends the session: the next new tab or
 window asks for the password again. A reload stays signed in. The macOS app

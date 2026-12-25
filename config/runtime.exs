@@ -262,6 +262,20 @@ if wise_url = System.get_env("WISE_API_URL") do
   config :finance, :wise, base_url: wise_url
 end
 
+# Strike API (balance sync, see Finance.Banking.strike_sync/1). Only set when
+# configured, so tests keep their own values.
+#
+#   STRIKE_API_KEY — API key from the Strike dashboard; read scopes
+#                    partner.balances.read and partner.rates.ticker suffice
+#   STRIKE_API_URL — defaults to https://api.strike.me
+if strike_key = System.get_env("STRIKE_API_KEY") do
+  config :finance, :strike, api_key: strike_key
+end
+
+if strike_url = System.get_env("STRIKE_API_URL") do
+  config :finance, :strike, base_url: strike_url
+end
+
 # Telegram bot for contract price alerts. Read in every environment so
 # `mix phx.server` picks them up locally too. Unset = notifications off.
 #

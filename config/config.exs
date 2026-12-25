@@ -101,6 +101,8 @@ config :finance, Oban,
        # Keep balances + transactions within typical bank rate limits.
        # The UI's "sync now" is always available on top of this.
        {"0 */12 * * *", Finance.Banking.ScheduleSyncsWorker},
+       # Strike balances (BTC valued in EUR); no-op without STRIKE_API_KEY.
+       {"15 * * * *", Finance.Banking.StrikeSyncWorker},
        # Due statement retrievals; retries daily while no new PDF exists.
        {"0 7 * * *", Finance.Statements.ScheduleWorker},
        {"0 8 * * *", Finance.Banking.ConsentWorker},

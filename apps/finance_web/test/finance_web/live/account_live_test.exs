@@ -445,4 +445,24 @@ defmodule FinanceWeb.AccountLiveTest do
       assert is_nil(Accounts.get_account!(scope, giro.id).account_group_id)
     end
   end
+
+  describe "Strike" do
+    test "hides the Strike button without an API key", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+
+      refute has_element?(view, "#sync-strike")
+    end
+
+    test "shows the Strike button and reports a failed sync", %{conn: conn} do
+      previous = Application.get_env(:finance, :strike)
+      # Port 1 refuses connections, so the sync fails without network access.
+      Application.put_env(:finance, :strike, api_key: "key", base_url: "http://127.0.0.1:1")
+      on_exit(fn -> Application.put_env(:finance, :strike, previous) end)
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+
+      assert view |> element("#sync-strike") |> render_click() =~
+               "Strike-Salden konnten nicht abgerufen werden."
+    end
+  end
 end

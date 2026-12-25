@@ -81,6 +81,12 @@ if config_env() == :prod do
          |> String.split(",", trim: true)
          |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
 
+  # Only the first user may register; set ALLOW_REGISTRATION=true to let
+  # more people create accounts on this instance.
+  config :finance,
+         :allow_registration,
+         System.get_env("ALLOW_REGISTRATION") in ["true", "1"]
+
   # Default lock minutes for users who never saved a preference
   # (see config/config.exs and the settings page).
   session_lock_timeout =

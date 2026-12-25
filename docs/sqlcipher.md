@@ -56,8 +56,8 @@ gesetztem `DATABASE_KEY_FILE` bewusst mit einer klaren Fehlermeldung fehl.
 docker build --platform linux/amd64 --build-arg SQLCIPHER=1 -t finance:latest .
 ```
 
-`make docker_image` setzt den Build-Arg nicht; entweder den Befehl oben direkt
-verwenden oder `--build-arg SQLCIPHER=1` dort ergänzen.
+`make docker_image` und `make docker_deploy` reichen `SQLCIPHER` als Build-Arg
+durch: `make docker_deploy SQLCIPHER=1` oder dauerhaft `SQLCIPHER=1` in `.env`.
 
 ### Compose konfigurieren
 

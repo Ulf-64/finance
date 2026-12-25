@@ -72,6 +72,29 @@ defmodule FinanceWeb.UserSessionControllerTest do
     end
   end
 
+  describe "POST /users/log-in - throttling" do
+    test "blocks the email after 10 wrong passwords, even with the right one", %{
+      conn: conn,
+      user: user
+    } do
+      user = set_password(user)
+      on_exit(fn -> FinanceWeb.LoginThrottle.reset({:login, user.email}) end)
+
+      for _ <- 1..10 do
+        post(conn, ~p"/users/log-in", %{"user" => %{"email" => user.email, "password" => "wrong"}})
+      end
+
+      conn =
+        post(conn, ~p"/users/log-in", %{
+          "user" => %{"email" => user.email, "password" => valid_user_password()}
+        })
+
+      refute get_session(conn, :user_token)
+      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Zu viele Fehlversuche"
+      assert redirected_to(conn) == ~p"/users/log-in"
+    end
+  end
+
   describe "DELETE /users/log-out" do
     test "logs the user out", %{conn: conn, user: user} do
       conn = conn |> log_in_user(user) |> delete(~p"/users/log-out")

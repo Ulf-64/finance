@@ -183,6 +183,30 @@ defmodule FinanceWeb.UserAuth do
   end
 
   @doc """
+  Replaces the session token with a fresh one and deletes the old one.
+
+  Used when the session gets locked: the lock flag lives in the cookie, so a
+  copy of the cookie taken before the lock would otherwise still open the
+  app. Deleting its token makes such a copy worthless. LiveViews still
+  running on the old token are disconnected.
+  """
+  def rotate_session_token(conn) do
+    old_token = get_session(conn, :user_token)
+    old_socket_id = get_session(conn, :live_socket_id)
+    token = Accounts.generate_user_session_token(conn.assigns.current_scope.user)
+    Accounts.delete_user_session_token(old_token)
+
+    conn = put_token_in_session(conn, token)
+    old_socket_id && FinanceWeb.Endpoint.broadcast(old_socket_id, "disconnect", %{})
+
+    if get_session(conn, :user_remember_me) do
+      put_resp_cookie(conn, @remember_me_cookie, token, @remember_me_options)
+    else
+      conn
+    end
+  end
+
+  @doc """
   Disconnects existing sockets for the given tokens.
   """
   def disconnect_sessions(tokens) do

@@ -279,6 +279,15 @@ defmodule Finance.Accounts do
   ## User registration
 
   @doc """
+  Whether new accounts may be registered: always for the very first user,
+  afterwards only with `:allow_registration` (`ALLOW_REGISTRATION=true` in
+  production).
+  """
+  def registration_open? do
+    Application.get_env(:finance, :allow_registration, false) or not Repo.exists?(User)
+  end
+
+  @doc """
   Registers a user.
 
   ## Examples

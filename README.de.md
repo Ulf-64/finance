@@ -191,6 +191,13 @@ Anwendungsdaten. Entsperrt wird mit dem Benutzerpasswort; erst danach führt die
 App zurück auf die zuvor geöffnete Seite. Die Sperre liegt in der Session, gilt
 also auch nach einem Neuladen. Öffnet jemand eine gesperrte URL direkt, landet
 er ebenfalls auf der Sperrseite.
+Beim Sperren wird der Session-Token ersetzt, eine vorher kopierte Cookie-Kopie
+funktioniert danach nicht mehr. Nach 10 falschen Passwörtern innerhalb von 15
+Minuten pausieren Anmeldung (pro E-Mail) und Entsperren (pro Benutzer) bis zum
+Ende dieses Zeitfensters.
+
+Auf einer Produktivinstanz kann sich nur der erste Benutzer registrieren. Mit
+`ALLOW_REGISTRATION=true` dürfen weitere Personen Konten anlegen.
 
 Beim Schließen des letzten Tabs bzw. des App-Fensters endet die Sitzung: Der
 nächste neue Tab oder das neu geöffnete Fenster verlangt wieder das Passwort.

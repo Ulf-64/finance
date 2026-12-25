@@ -79,4 +79,26 @@ defmodule FinanceWeb.UserLive.RegistrationTest do
       assert login_html =~ "Anmelden"
     end
   end
+
+  describe "closed registration" do
+    setup do
+      original = Application.get_env(:finance, :allow_registration)
+      Application.put_env(:finance, :allow_registration, false)
+      on_exit(fn -> Application.put_env(:finance, :allow_registration, original) end)
+    end
+
+    test "the first user may still register", %{conn: conn} do
+      assert {:ok, _lv, html} = live(conn, ~p"/users/register")
+      assert html =~ "Konto erstellen"
+    end
+
+    test "is closed once a user exists", %{conn: conn} do
+      user_fixture()
+
+      assert {:error, {:redirect, %{to: "/users/log-in", flash: flash}}} =
+               live(conn, ~p"/users/register")
+
+      assert flash["error"] == "Die Registrierung ist geschlossen."
+    end
+  end
 end

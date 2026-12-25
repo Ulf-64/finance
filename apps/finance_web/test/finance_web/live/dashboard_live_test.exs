@@ -37,6 +37,54 @@ defmodule FinanceWeb.DashboardLiveTest do
     assert view |> element("#app-version") |> render() =~ "v#{version}"
   end
 
+  test "groups the accounts like /accounts, without edit controls", %{conn: conn, scope: scope} do
+    {:ok, privat} = Finance.AccountGroups.create(scope, %{"name" => "Privat"})
+
+    {:ok, tagesgeld} =
+      Accounts.create_account(scope, %{
+        name: "Tagesgeld",
+        iban: "DE02120300000000202051",
+        balance: "500.00",
+        account_group_id: privat.id
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#dashboard-account-group-#{privat.id}", "500,00 €")
+    assert has_element?(view, "#dashboard-account-#{tagesgeld.id}[style*='1.25rem']")
+    refute has_element?(view, "#dashboard-accounts [phx-click='edit_group']")
+    refute has_element?(view, "#dashboard-accounts [phx-click='delete_group']")
+  end
+
+  test "collapsing a group hides its accounts and is shared with /accounts", %{
+    conn: conn,
+    scope: scope
+  } do
+    {:ok, privat} = Finance.AccountGroups.create(scope, %{"name" => "Privat"})
+
+    {:ok, tagesgeld} =
+      Accounts.create_account(scope, %{
+        name: "Tagesgeld",
+        iban: "DE02120300000000202051",
+        balance: "500.00",
+        account_group_id: privat.id
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    view |> element("#dashboard-toggle-group-#{privat.id}") |> render_click()
+
+    refute has_element?(view, "#dashboard-account-#{tagesgeld.id}")
+    assert has_element?(view, "#dashboard-toggle-group-#{privat.id}[aria-expanded='false']")
+    refute Finance.AccountGroups.get!(scope, privat.id).expanded
+
+    # The state survives a reload and applies to /accounts as well.
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+    refute has_element?(view, "#dashboard-account-#{tagesgeld.id}")
+
+    {:ok, accounts_view, _html} = live(conn, ~p"/accounts")
+    refute has_element?(accounts_view, "#account-row-#{tagesgeld.id}")
+  end
+
   test "renders the dashboard", %{conn: conn, account: account, transaction: transaction} do
     {:ok, view, html} = live(conn, ~p"/dashboard")
 

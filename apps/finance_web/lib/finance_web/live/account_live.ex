@@ -341,14 +341,14 @@ defmodule FinanceWeb.AccountLive do
     scope = socket.assigns.current_scope
     accounts = Accounts.list_accounts(scope)
 
-    total_balances = account_group_balances(accounts)
+    total_balances = AccountGroups.balance_sums(accounts)
 
     socket
     |> assign(:accounts, accounts)
     |> assign(:merchant_icons, Finance.Merchants.list(scope))
     |> assign(
       :rows,
-      tree_rows(AccountGroups.tree(scope, accounts))
+      AccountGroups.rows(AccountGroups.tree(scope, accounts))
     )
     |> assign(:group_options, AccountGroups.group_options(scope))
     |> assign(:total_balances, total_balances)
@@ -357,64 +357,6 @@ defmodule FinanceWeb.AccountLive do
       :unassigned_count,
       Accounts.count_unassigned_transactions(socket.assigns.current_scope)
     )
-  end
-
-  # Flattens the tree into table rows: each group (with the summed current
-  # balance of every account below it) followed by its subgroups and accounts,
-  # ungrouped accounts at the end. Collapsed groups keep their own row only.
-  defp tree_rows(%{groups: groups, accounts: accounts}) do
-    Enum.flat_map(groups, &group_rows(&1, 0)) ++
-      Enum.map(accounts, &account_row(&1, 0))
-  end
-
-  defp group_rows(%{group: group, children: children, accounts: accounts} = node, depth) do
-    open? = group.expanded
-
-    rows = [
-      %{
-        kind: :group,
-        group: group,
-        depth: depth,
-        totals: balance_totals(node),
-        collapsed: not open?
-      }
-    ]
-
-    rows =
-      if open? do
-        rows ++
-          Enum.flat_map(children, &group_rows(&1, depth + 1)) ++
-          Enum.map(accounts, &account_row(&1, depth + 1))
-      else
-        rows
-      end
-
-    rows
-  end
-
-  defp account_row(account, depth), do: %{kind: :account, account: account, depth: depth}
-
-  # Group totals are per currency (SPECIFICATION.md §6.11.1); the account's
-  # own currency comes first, others follow alphabetically.
-  defp balance_totals(%{children: children, accounts: accounts}) do
-    accounts
-    |> Enum.reject(& &1.closed)
-    |> Kernel.++(Enum.flat_map(children, &tree_accounts/1))
-    |> account_group_balances()
-  end
-
-  defp tree_accounts(%{children: children, accounts: accounts}) do
-    accounts ++ Enum.flat_map(children, &tree_accounts/1)
-  end
-
-  defp account_group_balances(accounts) do
-    accounts
-    |> Enum.reject(& &1.closed)
-    |> Enum.flat_map(& &1.balances)
-    |> Enum.reduce(%{}, fn {currency, amount}, acc ->
-      Map.update(acc, currency, amount, &Decimal.add(&1, amount))
-    end)
-    |> Enum.sort_by(fn {currency, _} -> {currency != "EUR", currency} end)
   end
 
   # Group options for the parent select: a group must not move into itself or

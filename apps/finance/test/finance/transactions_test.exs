@@ -768,6 +768,21 @@ defmodule Finance.TransactionsTest do
     end
   end
 
+  describe "count_split_transactions/2" do
+    test "only counts the user's own transactions", %{scope: scope} do
+      tx = transaction_fixture(scope, %{amount: "-100.00"})
+      food = group_fixture(scope, "Food")
+
+      {:ok, _remainder} =
+        Transactions.split_transaction(tx, %{"amount" => "70,00", "group_id" => food.id})
+
+      assert Transactions.count_split_transactions(scope, [tx.id]) == 1
+
+      other = Scope.for_user(user_fixture())
+      assert Transactions.count_split_transactions(other, [tx.id]) == 0
+    end
+  end
+
   describe "split_transaction/2" do
     test "turns the booking into a parent and creates a part plus remainder", %{scope: scope} do
       food = group_fixture(scope, "Food")

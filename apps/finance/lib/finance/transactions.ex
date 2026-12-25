@@ -1168,10 +1168,12 @@ defmodule Finance.Transactions do
   or part). Used by the bulk-action UI to warn that the chosen category will
   overwrite the parts' categories.
   """
-  def count_split_transactions([]), do: 0
+  def count_split_transactions(_scope, []), do: 0
 
-  def count_split_transactions(ids) when is_list(ids) do
-    from(t in Transaction, where: t.id in ^ids and t.splitted != 0)
+  def count_split_transactions(%Scope{} = scope, ids) when is_list(ids) do
+    from(t in Transaction,
+      where: t.user_id == ^scope.user.id and t.id in ^ids and t.splitted != 0
+    )
     |> Repo.aggregate(:count)
   end
 

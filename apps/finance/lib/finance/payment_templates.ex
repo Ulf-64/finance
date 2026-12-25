@@ -37,6 +37,7 @@ defmodule Finance.PaymentTemplates do
   def create(%Scope{} = scope, attrs) do
     %PaymentTemplate{user_id: scope.user.id}
     |> PaymentTemplate.changeset(attrs)
+    |> validate_own_group(scope)
     |> Repo.insert()
     |> tap_remember_recipient(scope)
   end
@@ -45,6 +46,7 @@ defmodule Finance.PaymentTemplates do
     template
     |> get_owned!(scope)
     |> PaymentTemplate.changeset(attrs)
+    |> validate_own_group(scope)
     |> Repo.update()
     |> tap_remember_recipient(scope)
   end
@@ -57,6 +59,19 @@ defmodule Finance.PaymentTemplates do
 
   defp get_owned!(%PaymentTemplate{} = template, %Scope{} = scope) do
     Repo.get_by!(PaymentTemplate, id: template.id, user_id: scope.user.id)
+  end
+
+  # `group_id` comes from the form, so it must name one of the user's groups.
+  defp validate_own_group(changeset, %Scope{} = scope) do
+    Ecto.Changeset.validate_change(changeset, :group_id, fn :group_id, group_id ->
+      if Repo.exists?(
+           from(g in PaymentTemplateGroup,
+             where: g.id == ^group_id and g.user_id == ^scope.user.id
+           )
+         ),
+         do: [],
+         else: [group_id: "ist keine eigene Gruppe"]
+    end)
   end
 
   defp tap_remember_recipient({:ok, template} = result, scope) do

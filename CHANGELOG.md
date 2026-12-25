@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Security: only admins can change or test the instance-wide Telegram
+  channel; crafted LiveView events from other users are rejected.
+- Security: payment templates only accept the user's own template groups,
+  payment drafts no longer take a bank connection from the form, and the
+  split count of the bulk selection only looks at the user's own
+  transactions.
+
 ## 0.3.17
 
 - The dashboard's "Konten & Depots" widget shows the accounts in their

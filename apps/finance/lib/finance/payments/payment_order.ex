@@ -59,7 +59,7 @@ defmodule Finance.Payments.PaymentOrder do
   end
 
   @required ~w(creditor_name creditor_iban amount)a
-  @fields ~w(account_id bank_connection_id payment_type target_account_id creditor_name
+  @fields ~w(account_id payment_type target_account_id creditor_name
              creditor_iban creditor_bic amount currency remittance requested_execution_date)a
 
   @doc """

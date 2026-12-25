@@ -60,4 +60,21 @@ defmodule Finance.PaymentTemplatesTest do
     assert_raise Ecto.NoResultsError, fn -> PaymentTemplates.get!(other, template.id) end
     assert_raise Ecto.NoResultsError, fn -> PaymentTemplates.delete(other, template) end
   end
+
+  test "rejects another user's group", %{scope: scope} do
+    other = Scope.for_user(user_fixture())
+    {:ok, foreign} = PaymentTemplates.create_group(other, %{"name" => "Fremd"})
+
+    assert {:error, changeset} =
+             PaymentTemplates.create(scope, template_attrs(%{"group_id" => foreign.id}))
+
+    assert %{group_id: ["ist keine eigene Gruppe"]} = errors_on(changeset)
+
+    {:ok, template} = PaymentTemplates.create(scope, template_attrs())
+
+    assert {:error, changeset} =
+             PaymentTemplates.update(scope, template, %{"group_id" => foreign.id})
+
+    assert %{group_id: ["ist keine eigene Gruppe"]} = errors_on(changeset)
+  end
 end

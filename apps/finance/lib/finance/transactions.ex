@@ -1993,6 +1993,62 @@ defmodule Finance.Transactions do
     end
   end
 
+  @doc """
+  Updates one of the user's categories by id, e.g. to rename it or move it
+  into another category group (`category_group_id`, `nil` for none).
+  """
+  @spec update_own_group(%Scope{}, integer(), map()) ::
+          {:ok, %TransactionGroup{}} | {:error, :not_found | Ecto.Changeset.t()}
+  def update_own_group(%Scope{} = scope, id, attrs) do
+    case Repo.get_by(TransactionGroup, id: id, user_id: scope.user.id) do
+      nil -> {:error, :not_found}
+      group -> update_group(group, attrs)
+    end
+  end
+
+  @doc """
+  Merges one of the user's categories into another: its transactions
+  (including split parts) and rules move to the target, then the source is
+  deleted. Both categories must share a currency.
+  """
+  @spec merge_group(%Scope{}, integer(), integer()) ::
+          {:ok,
+           %{
+             target: %TransactionGroup{},
+             transactions: non_neg_integer(),
+             rules: non_neg_integer()
+           }}
+          | {:error, :not_found | :same_category | :currency_mismatch}
+  def merge_group(%Scope{} = scope, source_id, target_id) do
+    source = Repo.get_by(TransactionGroup, id: source_id, user_id: scope.user.id)
+    target = Repo.get_by(TransactionGroup, id: target_id, user_id: scope.user.id)
+
+    cond do
+      is_nil(source) or is_nil(target) ->
+        {:error, :not_found}
+
+      source.id == target.id ->
+        {:error, :same_category}
+
+      source.currency != target.currency ->
+        {:error, :currency_mismatch}
+
+      true ->
+        Repo.transaction(fn ->
+          {transactions, _} =
+            from(t in Transaction, where: t.group_id == ^source.id)
+            |> Repo.update_all(set: [group_id: target.id])
+
+          {rules, _} =
+            from(r in Rule, where: r.group_id == ^source.id)
+            |> Repo.update_all(set: [group_id: target.id])
+
+          Repo.delete!(source)
+          %{target: target, transactions: transactions, rules: rules}
+        end)
+    end
+  end
+
   def change_group(%TransactionGroup{} = group, attrs \\ %{}),
     do: TransactionGroup.changeset(group, attrs)
 

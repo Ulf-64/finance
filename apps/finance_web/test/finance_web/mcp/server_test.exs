@@ -108,7 +108,8 @@ defmodule FinanceWeb.MCP.ServerTest do
                  list_categories list_rules list_subscriptions liquidity_forecast
                  portfolio_performance portfolio_summary search_transactions simulate_sale spending_summary
                  spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
-  @write_tools ~w(add_tags create_category create_rule delete_category set_category set_note)
+  @write_tools ~w(add_tags create_category create_rule delete_category merge_categories
+                  set_category set_note update_category)
 
   test "a read-only token lists only the read-only tools", %{token: token} do
     assert Enum.sort(tool_names(token)) == Enum.sort(@read_tools)
@@ -590,6 +591,100 @@ defmodule FinanceWeb.MCP.ServerTest do
 
       assert %{"isError" => true} =
                call_tool(token, "delete_category", %{category_id: foreign.id})
+
+      assert Finance.Repo.get(Finance.TransactionGroup, foreign.id)
+    end
+
+    test "update_category renames and moves a category", %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Tanken")
+      {:ok, folder} = Finance.CategoryGroups.create(scope, %{"name" => "Mobilität"})
+
+      result =
+        token
+        |> call_tool("update_category", %{
+          category_id: group.id,
+          name: "Tanken & ÖPNV",
+          category_group_id: folder.id
+        })
+        |> payload()
+
+      assert result["name"] == "Tanken & ÖPNV"
+      assert result["category_group_id"] == folder.id
+
+      assert [%{"category_group" => "Mobilität"}] =
+               token
+               |> call_tool("list_categories")
+               |> payload()
+               |> Enum.filter(&(&1["id"] == group.id))
+
+      result =
+        token
+        |> call_tool("update_category", %{category_id: group.id, remove_from_group: true})
+        |> payload()
+
+      assert result["category_group_id"] == nil
+    end
+
+    test "update_category refuses a foreign group and an empty change",
+         %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Tanken")
+      {:ok, foreign} = Finance.CategoryGroups.create(user_scope_fixture(), %{"name" => "Fremd"})
+
+      assert %{"isError" => true} =
+               call_tool(token, "update_category", %{
+                 category_id: group.id,
+                 category_group_id: foreign.id
+               })
+
+      assert %{"isError" => true} = call_tool(token, "update_category", %{category_id: group.id})
+    end
+
+    test "merge_categories moves transactions and rules, then deletes the source",
+         %{scope: scope, write_token: token} do
+      source = group_fixture(scope, "Netflix")
+      target = group_fixture(scope, "Streaming")
+      transaction = transaction_fixture(scope, %{payee: "Netflix"})
+      Finance.Transactions.assign_group(transaction, source, "manual")
+
+      {:ok, _} =
+        Finance.Transactions.create_rule(scope, %{
+          "expression" => "payee:*Netflix*",
+          "group_id" => source.id,
+          "name" => "Netflix"
+        })
+
+      result =
+        token
+        |> call_tool("merge_categories", %{
+          source_category_id: source.id,
+          target_category_id: target.id
+        })
+        |> payload()
+
+      assert result["moved_transactions"] == 1
+      assert result["moved_rules"] == 1
+      refute Finance.Repo.get(Finance.TransactionGroup, source.id)
+      assert Finance.Repo.get!(Finance.Transaction, transaction.id).group_id == target.id
+      assert [%{group_id: target_id}] = Finance.Transactions.list_rules(scope)
+      assert target_id == target.id
+    end
+
+    test "merge_categories refuses the same or a foreign category",
+         %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Streaming")
+      foreign = group_fixture(user_scope_fixture(), "Fremd")
+
+      assert %{"isError" => true} =
+               call_tool(token, "merge_categories", %{
+                 source_category_id: group.id,
+                 target_category_id: group.id
+               })
+
+      assert %{"isError" => true} =
+               call_tool(token, "merge_categories", %{
+                 source_category_id: foreign.id,
+                 target_category_id: group.id
+               })
 
       assert Finance.Repo.get(Finance.TransactionGroup, foreign.id)
     end

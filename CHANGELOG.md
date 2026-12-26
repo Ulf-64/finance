@@ -8,6 +8,10 @@ release is tagged `v<version>`.
 - MCP: write tokens get `create_category` and `delete_category`. A category
   is only deleted while no transaction or rule uses it; otherwise the tool
   returns an error with the number of transactions and rules.
+- MCP: write tokens get `update_category` (rename a category, move it into
+  another category group or out of any) and `merge_categories` (move all
+  transactions and rules of one category to another and delete it).
+  `list_categories` now also returns each category's group.
 
 ## 0.3.20
 

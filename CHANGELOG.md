@@ -12,6 +12,9 @@ release is tagged `v<version>`.
   another category group or out of any) and `merge_categories` (move all
   transactions and rules of one category to another and delete it).
   `list_categories` now also returns each category's group.
+- MCP: write tokens get `set_merchant_icon`, which loads a merchant's logo
+  from a website or image URL like "Logo von URL laden" on /merchants. The
+  merchant can be given as written on a booking or as its merchant key.
 
 ## 0.3.20
 

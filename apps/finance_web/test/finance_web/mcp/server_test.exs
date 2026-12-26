@@ -109,7 +109,7 @@ defmodule FinanceWeb.MCP.ServerTest do
                  portfolio_performance portfolio_summary search_transactions simulate_sale spending_summary
                  spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
   @write_tools ~w(add_tags create_category create_rule delete_category merge_categories
-                  set_category set_note update_category)
+                  set_category set_merchant_icon set_note update_category)
 
   test "a read-only token lists only the read-only tools", %{token: token} do
     assert Enum.sort(tool_names(token)) == Enum.sort(@read_tools)
@@ -687,6 +687,46 @@ defmodule FinanceWeb.MCP.ServerTest do
                })
 
       assert Finance.Repo.get(Finance.TransactionGroup, foreign.id)
+    end
+
+    test "set_merchant_icon stores the logo under the booking's merchant key",
+         %{scope: scope, write_token: token} do
+      result =
+        token
+        |> call_tool("set_merchant_icon", %{
+          merchant: "ROSSMANN 1137 MUELHEIM",
+          url: "https://example.test/logo.png"
+        })
+        |> payload()
+
+      assert result["merchant"] == "ROSSMANN"
+      assert result["icon_url"] == "https://example.test/logo.png"
+      assert %{source: "url"} = Finance.Merchants.list(scope)["ROSSMANN"]
+    end
+
+    test "set_merchant_icon accepts a bank key", %{scope: scope, write_token: token} do
+      token
+      |> call_tool("set_merchant_icon", %{merchant: "bank:DKB", url: "example.test/logo.png"})
+      |> payload()
+
+      assert Map.has_key?(Finance.Merchants.list(scope), "bank:dkb")
+    end
+
+    test "set_merchant_icon refuses a page without an icon and a nameless merchant",
+         %{scope: scope, write_token: token} do
+      assert %{"isError" => true} =
+               call_tool(token, "set_merchant_icon", %{
+                 merchant: "ROSSMANN",
+                 url: "https://missing.test/"
+               })
+
+      assert %{"isError" => true} =
+               call_tool(token, "set_merchant_icon", %{
+                 merchant: "1234",
+                 url: "https://example.test/logo.png"
+               })
+
+      assert Finance.Merchants.list(scope) == %{}
     end
 
     test "write tools only touch the caller's transactions", %{write_token: token} do

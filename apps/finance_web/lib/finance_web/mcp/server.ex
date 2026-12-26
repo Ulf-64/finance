@@ -38,8 +38,11 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.AddTags)
   component(FinanceWeb.MCP.Tools.CreateCategory)
   component(FinanceWeb.MCP.Tools.DeleteCategory)
+  component(FinanceWeb.MCP.Tools.UpdateCategory)
+  component(FinanceWeb.MCP.Tools.MergeCategories)
 
-  @write_tools ~w(set_category create_rule set_note add_tags create_category delete_category)
+  @write_tools ~w(set_category create_rule set_note add_tags create_category delete_category
+                   update_category merge_categories)
 
   @impl true
   def init(_client_info, frame), do: {:ok, frame}

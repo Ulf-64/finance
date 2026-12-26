@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.21
 
 - MCP: write tokens get `create_category` and `delete_category`. A category
   is only deleted while no transaction or rule uses it; otherwise the tool

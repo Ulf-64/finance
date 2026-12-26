@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- MCP: write tokens get `create_category` and `delete_category`. A category
+  is only deleted while no transaction or rule uses it; otherwise the tool
+  returns an error with the number of transactions and rules.
+
 ## 0.3.20
 
 - Strike: with `STRIKE_API_KEY` set, an administrator can import the Strike

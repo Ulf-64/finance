@@ -108,7 +108,7 @@ defmodule FinanceWeb.MCP.ServerTest do
                  list_categories list_rules list_subscriptions liquidity_forecast
                  portfolio_performance portfolio_summary search_transactions simulate_sale spending_summary
                  spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
-  @write_tools ~w(add_tags create_rule set_category set_note)
+  @write_tools ~w(add_tags create_category create_rule delete_category set_category set_note)
 
   test "a read-only token lists only the read-only tools", %{token: token} do
     assert Enum.sort(tool_names(token)) == Enum.sort(@read_tools)
@@ -537,6 +537,61 @@ defmodule FinanceWeb.MCP.ServerTest do
 
       assert result["notes"] == "Grillabend"
       assert result["tags"] == ["urlaub", "bar"]
+    end
+
+    test "create_category creates a category", %{scope: scope, write_token: token} do
+      result = token |> call_tool("create_category", %{name: "Haustiere"}) |> payload()
+
+      assert result["name"] == "Haustiere"
+      assert Enum.any?(Finance.Transactions.list_groups(scope), &(&1.id == result["id"]))
+    end
+
+    test "create_category rejects a duplicate name", %{scope: scope, write_token: token} do
+      group_fixture(scope, "Haustiere")
+
+      assert %{"isError" => true} = call_tool(token, "create_category", %{name: "Haustiere"})
+    end
+
+    test "delete_category deletes an unused category", %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Leer")
+
+      result = token |> call_tool("delete_category", %{category_id: group.id}) |> payload()
+
+      assert result["deleted"]["name"] == "Leer"
+      refute Enum.any?(Finance.Transactions.list_groups(scope), &(&1.id == group.id))
+    end
+
+    test "delete_category refuses a category used by a transaction",
+         %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Lebensmittel")
+      transaction = transaction_fixture(scope, %{payee: "REWE"})
+      Finance.Transactions.assign_group(transaction, group, "manual")
+
+      assert %{"isError" => true} = call_tool(token, "delete_category", %{category_id: group.id})
+      assert Enum.any?(Finance.Transactions.list_groups(scope), &(&1.id == group.id))
+    end
+
+    test "delete_category refuses a category used by a rule", %{scope: scope, write_token: token} do
+      group = group_fixture(scope, "Tanken")
+
+      {:ok, _} =
+        Finance.Transactions.create_rule(scope, %{
+          "expression" => "payee:*Aral*",
+          "group_id" => group.id,
+          "name" => "Aral"
+        })
+
+      assert %{"isError" => true} = call_tool(token, "delete_category", %{category_id: group.id})
+      assert Enum.any?(Finance.Transactions.list_groups(scope), &(&1.id == group.id))
+    end
+
+    test "delete_category cannot delete another user's category", %{write_token: token} do
+      foreign = group_fixture(user_scope_fixture(), "Fremd")
+
+      assert %{"isError" => true} =
+               call_tool(token, "delete_category", %{category_id: foreign.id})
+
+      assert Finance.Repo.get(Finance.TransactionGroup, foreign.id)
     end
 
     test "write tools only touch the caller's transactions", %{write_token: token} do

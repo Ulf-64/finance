@@ -1969,6 +1969,30 @@ defmodule Finance.Transactions do
     end)
   end
 
+  @doc """
+  Deletes one of the user's categories only when nothing uses it: no
+  transaction (including split parts) and no rule points to it.
+  """
+  @spec delete_unused_group(%Scope{}, integer()) ::
+          {:ok, %TransactionGroup{}}
+          | {:error, :not_found | {:in_use, non_neg_integer(), non_neg_integer()}}
+  def delete_unused_group(%Scope{} = scope, id) do
+    case Repo.get_by(TransactionGroup, id: id, user_id: scope.user.id) do
+      nil ->
+        {:error, :not_found}
+
+      group ->
+        transactions =
+          Repo.aggregate(from(t in Transaction, where: t.group_id == ^group.id), :count)
+
+        rules = Repo.aggregate(from(r in Rule, where: r.group_id == ^group.id), :count)
+
+        if transactions == 0 and rules == 0,
+          do: delete_group(group),
+          else: {:error, {:in_use, transactions, rules}}
+    end
+  end
+
   def change_group(%TransactionGroup{} = group, attrs \\ %{}),
     do: TransactionGroup.changeset(group, attrs)
 

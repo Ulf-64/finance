@@ -781,7 +781,7 @@ defmodule FinanceWeb.SettingsLive do
             id="create-mcp-write-token"
             phx-click="create_mcp_token"
             phx-value-write="true"
-            data-confirm="Token mit Schreibzugriff erzeugen? Clients damit können Kategorien setzen, anlegen, umbenennen, verschieben, zusammenlegen und löschen, Regeln anlegen sowie Notizen und Tags ändern."
+            data-confirm="Token mit Schreibzugriff erzeugen? Clients damit können Kategorien setzen, anlegen, umbenennen, verschieben, zusammenlegen und löschen, Regeln anlegen, Händler-Logos laden sowie Notizen und Tags ändern."
             class="rounded-md border border-warning/50 px-3 py-1.5 text-sm font-medium transition hover:bg-warning/10"
           >
             Token mit Schreibzugriff

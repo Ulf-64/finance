@@ -40,9 +40,10 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.DeleteCategory)
   component(FinanceWeb.MCP.Tools.UpdateCategory)
   component(FinanceWeb.MCP.Tools.MergeCategories)
+  component(FinanceWeb.MCP.Tools.SetMerchantIcon)
 
   @write_tools ~w(set_category create_rule set_note add_tags create_category delete_category
-                   update_category merge_categories)
+                   update_category merge_categories set_merchant_icon)
 
   @impl true
   def init(_client_info, frame), do: {:ok, frame}

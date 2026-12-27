@@ -12,7 +12,13 @@ defmodule FinanceWeb.AccountLive do
     scope = socket.assigns.current_scope
     if connected?(socket), do: Banking.subscribe(scope)
 
-    syncing = if connected?(socket), do: Banking.syncing_connection_ids(scope), else: MapSet.new()
+    syncing =
+      if connected?(socket) do
+        now = DateTime.utc_now()
+        Map.new(Banking.syncing_connections(scope), fn {id, at} -> {id, at || now} end)
+      else
+        %{}
+      end
 
     {:ok,
      socket
@@ -23,7 +29,9 @@ defmodule FinanceWeb.AccountLive do
      |> assign(:broker_sync, nil)
      |> assign(:fints_syncing, false)
      |> assign(:fints_connection_id, nil)
-     |> assign(:syncing, syncing)
+     |> assign(:syncing, %{})
+     |> assign(:sync_ticking, false)
+     |> assign(:now, DateTime.utc_now())
      |> assign(:tan, nil)
      |> assign(:tan_task, nil)
      |> assign(
@@ -32,16 +40,22 @@ defmodule FinanceWeb.AccountLive do
          FinanceWeb.UserAuth.maintenance_admin?(socket.assigns.current_scope.user)
      )
      |> load_accounts()
-     |> load_banking()}
+     |> load_banking()
+     |> put_syncing(syncing)}
   end
 
   @impl true
   def handle_info({:banking_sync_started, connection_id}, socket) do
-    {:noreply, update(socket, :syncing, &MapSet.put(&1, connection_id))}
+    {:noreply, put_syncing(socket, %{connection_id => DateTime.utc_now()})}
   end
 
   def handle_info({:banking_synced, connection_id}, socket) do
-    {:noreply, socket |> update(:syncing, &MapSet.delete(&1, connection_id)) |> load_banking()}
+    {:noreply, socket |> update(:syncing, &Map.delete(&1, connection_id)) |> load_banking()}
+  end
+
+  # Re-renders the elapsed time of running syncs once a second.
+  def handle_info(:sync_tick, socket) do
+    {:noreply, socket |> assign(sync_ticking: false, now: DateTime.utc_now()) |> schedule_tick()}
   end
 
   def handle_info({FinanceWeb.BrokerSyncComponent, :done}, socket) do
@@ -117,7 +131,7 @@ defmodule FinanceWeb.AccountLive do
       {:ok, _job} ->
         {:noreply,
          socket
-         |> update(:syncing, &MapSet.put(&1, connection.id))
+         |> put_syncing(%{connection.id => DateTime.utc_now()})
          |> put_flash(:info, "Synchronisation gestartet.")}
 
       {:error, _reason} ->
@@ -447,7 +461,7 @@ defmodule FinanceWeb.AccountLive do
            tan: nil,
            tan_task: nil
          )
-         |> update(:syncing, &MapSet.put(&1, connection_id))}
+         |> put_syncing(%{connection_id => DateTime.utc_now()})}
 
       {:error, reason} ->
         {:noreply,
@@ -461,9 +475,26 @@ defmodule FinanceWeb.AccountLive do
 
   defp finish_fints_sync(socket) do
     socket
-    |> update(:syncing, &MapSet.delete(&1, socket.assigns.fints_connection_id))
+    |> update(:syncing, &Map.delete(&1, socket.assigns.fints_connection_id))
     |> assign(tan: nil, tan_task: nil, fints_syncing: false, fints_connection_id: nil)
   end
+
+  # Keeps an already known start time, so the elapsed time does not reset
+  # when the job announces itself after a click.
+  defp put_syncing(socket, started) do
+    socket
+    |> update(:syncing, &Map.merge(started, &1))
+    |> assign(:now, DateTime.utc_now())
+    |> schedule_tick()
+  end
+
+  defp schedule_tick(%{assigns: %{sync_ticking: false, syncing: syncing}} = socket)
+       when map_size(syncing) > 0 do
+    Process.send_after(self(), :sync_tick, 1000)
+    assign(socket, :sync_ticking, true)
+  end
+
+  defp schedule_tick(socket), do: socket
 
   defp history_opts(nil), do: []
 
@@ -1215,7 +1246,7 @@ defmodule FinanceWeb.AccountLive do
                 disabled={@fints_syncing}
                 class={accent_pill_class()}
               >
-                <.sync_label syncing={MapSet.member?(@syncing, connection.id)} />
+                <.sync_label started_at={@syncing[connection.id]} now={@now} />
               </button>
               <button
                 :if={
@@ -1263,10 +1294,10 @@ defmodule FinanceWeb.AccountLive do
                 id={"sync-now-#{connection.id}"}
                 phx-click="sync_now"
                 phx-value-id={connection.id}
-                disabled={MapSet.member?(@syncing, connection.id)}
+                disabled={Map.has_key?(@syncing, connection.id)}
                 class={accent_pill_class()}
               >
-                <.sync_label syncing={MapSet.member?(@syncing, connection.id)} />
+                <.sync_label started_at={@syncing[connection.id]} now={@now} />
               </button>
               <button
                 :if={
@@ -1526,16 +1557,26 @@ defmodule FinanceWeb.AccountLive do
       "font-medium text-[var(--negative)] transition hover:brightness-95"
   end
 
-  attr :syncing, :boolean, required: true
+  attr :started_at, DateTime, default: nil, doc: "start of a running sync, nil when idle"
+  attr :now, DateTime, required: true
+
+  defp sync_label(%{started_at: nil} = assigns) do
+    ~H"""
+    <.icon name="hero-arrow-path-mini" class="size-3.5" /> Jetzt synchronisieren
+    """
+  end
 
   defp sync_label(assigns) do
     ~H"""
-    <.icon
-      name="hero-arrow-path-mini"
-      class={if(@syncing, do: "size-3.5 motion-safe:animate-spin", else: "size-3.5")}
-    />
-    {if @syncing, do: "Wird abgerufen …", else: "Jetzt synchronisieren"}
+    <.icon name="hero-arrow-path-mini" class="size-3.5 motion-safe:animate-spin" /> Wird abgerufen …
+    <span class="tabular-nums">{elapsed(@started_at, @now)}</span>
     """
+  end
+
+  defp elapsed(started_at, now) do
+    seconds = max(DateTime.diff(now, started_at), 0)
+
+    "#{div(seconds, 60)}:#{seconds |> rem(60) |> Integer.to_string() |> String.pad_leading(2, "0")}"
   end
 
   defp accent_pill_class do

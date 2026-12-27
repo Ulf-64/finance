@@ -6,7 +6,8 @@ release is tagged `v<version>`.
 ## Unreleased
 
 - Accounts: while a bank connection syncs, its "Jetzt synchronisieren"
-  button shows a spinning icon and "Wird abgerufen …" — also for scheduled
+  button shows a spinning icon, "Wird abgerufen …" and the elapsed time
+  (e.g. "0:42") — also for scheduled
   syncs, syncs started by the hotkey and syncs already running when the page
   opens. FinTS shows this only on the connection being fetched.
 

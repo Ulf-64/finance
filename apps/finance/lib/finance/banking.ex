@@ -221,10 +221,11 @@ defmodule Finance.Banking do
   end
 
   @doc """
-  Returns the ids of the user's connections with a sync job that is queued
-  or running, so a page opened mid-sync can show it.
+  Returns the user's connections with a sync job that is queued or running,
+  as a map of connection id to the time the job started (`nil` while
+  queued), so a page opened mid-sync can show it.
   """
-  def syncing_connection_ids(%Scope{} = scope) do
+  def syncing_connections(%Scope{} = scope) do
     connection_ids =
       BankConnection
       |> where(user_id: ^scope.user.id)
@@ -235,11 +236,11 @@ defmodule Finance.Banking do
     Oban.Job
     |> where(worker: "Finance.Banking.SyncWorker")
     |> where([j], j.state in ["available", "executing"])
-    |> select([j], j.args)
+    |> select([j], {j.args, j.attempted_at})
     |> Repo.all()
-    |> Enum.map(& &1["connection_id"])
-    |> Enum.filter(&MapSet.member?(connection_ids, &1))
-    |> MapSet.new()
+    |> Enum.map(fn {args, attempted_at} -> {args["connection_id"], attempted_at} end)
+    |> Enum.filter(fn {id, _} -> MapSet.member?(connection_ids, id) end)
+    |> Map.new()
   end
 
   @doc """

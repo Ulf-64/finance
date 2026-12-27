@@ -72,6 +72,7 @@ defmodule FinanceWeb.AccountBankingTest do
     send(view.pid, {:banking_sync_started, connection.id})
     assert has_element?(view, icon)
     assert has_element?(view, "#sync-now-#{connection.id}[disabled]")
+    assert view |> element("#sync-now-#{connection.id}") |> render() =~ ~r/0:0\d/
 
     send(view.pid, {:banking_synced, connection.id})
     refute has_element?(view, icon)

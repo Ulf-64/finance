@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Accounts: while a bank connection syncs, its "Jetzt synchronisieren"
+  button shows a spinning icon and "Wird abgerufen …" — also for scheduled
+  syncs, syncs started by the hotkey and syncs already running when the page
+  opens. FinTS shows this only on the connection being fetched.
+
 ## 0.3.21
 
 - MCP: write tokens get `create_category` and `delete_category`. A category

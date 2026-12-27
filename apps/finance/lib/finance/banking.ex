@@ -221,6 +221,28 @@ defmodule Finance.Banking do
   end
 
   @doc """
+  Returns the ids of the user's connections with a sync job that is queued
+  or running, so a page opened mid-sync can show it.
+  """
+  def syncing_connection_ids(%Scope{} = scope) do
+    connection_ids =
+      BankConnection
+      |> where(user_id: ^scope.user.id)
+      |> select([c], c.id)
+      |> Repo.all()
+      |> MapSet.new()
+
+    Oban.Job
+    |> where(worker: "Finance.Banking.SyncWorker")
+    |> where([j], j.state in ["available", "executing"])
+    |> select([j], j.args)
+    |> Repo.all()
+    |> Enum.map(& &1["connection_id"])
+    |> Enum.filter(&MapSet.member?(connection_ids, &1))
+    |> MapSet.new()
+  end
+
+  @doc """
   Phase 1 of the Hanseatic Bank sync: login id + password start the web login.
   If the bank requests a strong customer authentication, the returned session
   carries the SCA type (`"app"`, `"sms"` or `"email"`) for `hanseatic_sync/3`.

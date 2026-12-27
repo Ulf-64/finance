@@ -127,7 +127,7 @@ defmodule FinanceWeb.DashboardLive do
     |> assign(:summary, summary)
     |> assign(:now, DateTime.utc_now())
     |> assign(:chart, chart(summary.liquidity))
-    |> assign(:hero, hero_amount(summary.wealth_balances))
+    |> assign(:hero, hero_amount(Enum.take(summary.wealth_balances, 1)))
     |> assign(:month_net, Decimal.sub(summary.month_income, summary.month_expenses))
     |> assign(:merchant_icons, Finance.Merchants.list(scope))
     |> assign_account_rows()
@@ -183,11 +183,26 @@ defmodule FinanceWeb.DashboardLive do
               1
             )}</span>
           </p>
+          <%!-- Sums put EUR first; other currencies follow in small type --%>
+          <p
+            :if={length(@summary.wealth_balances) > 1}
+            id="dashboard-wealth-other"
+            class="mt-2 text-sm tabular-nums text-muted"
+          >
+            {Format.sums(Enum.drop(@summary.wealth_balances, 1))}
+          </p>
           <dl class="mt-8 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
             <div>
               <dt class="text-xs font-medium text-muted">Konten</dt>
               <dd class="mt-0.5 text-[15px] font-semibold text-strong">
-                {Format.sums(@summary.cash_balances)}
+                {Format.sums(Enum.take(@summary.cash_balances, 1))}
+              </dd>
+              <dd
+                :if={length(@summary.cash_balances) > 1}
+                id="dashboard-cash-other"
+                class="text-xs font-normal text-muted"
+              >
+                {Format.sums(Enum.drop(@summary.cash_balances, 1))}
               </dd>
             </div>
             <div>
@@ -777,7 +792,7 @@ defmodule FinanceWeb.DashboardLive do
   end
 
   # Splits "184.620,35 €" into "184.620" and ",35 €" so the cents can be set
-  # smaller. Several currencies are shown as they come.
+  # smaller. A non-euro amount is shown as it comes.
   defp hero_amount(balances) do
     text = Format.sums(balances)
 

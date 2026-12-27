@@ -6,7 +6,8 @@ release is tagged `v<version>`.
 ## Unreleased
 
 - Accounts: the total row shows the euro sum in large type; sums in other
-  currencies appear in small type below it instead of being appended.
+  currencies appear in small type below it instead of being appended. The
+  dashboard does the same for "Gesamtvermögen" and "Konten".
 - Accounts: while a bank connection syncs, its "Jetzt synchronisieren"
   button shows a spinning icon, "Wird abgerufen …" and the elapsed time
   (e.g. "0:42") — also for scheduled

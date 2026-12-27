@@ -634,11 +634,19 @@ defmodule FinanceWeb.AccountLive do
         <p class="text-xs font-medium text-muted">
           Summe aktueller Salden <span class="font-normal">· per {format_date(@today)}</span>
         </p>
+        <%!-- balance_sums puts EUR first; other currencies follow in small type --%>
         <p class={[
           "mt-1 text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl",
           balance_class(@total_balances)
         ]}>
-          {Format.sums(@total_balances)}
+          {Format.sums(Enum.take(@total_balances, 1))}
+        </p>
+        <p
+          :if={length(@total_balances) > 1}
+          id="accounts-total-other"
+          class="mt-1 text-sm tabular-nums text-muted"
+        >
+          {Format.sums(Enum.drop(@total_balances, 1))}
         </p>
       </section>
 

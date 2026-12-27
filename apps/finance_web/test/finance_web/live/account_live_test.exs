@@ -33,6 +33,30 @@ defmodule FinanceWeb.AccountLiveTest do
       assert row =~ Calendar.strftime(Date.utc_today(), "%d.%m.%Y")
     end
 
+    test "shows other currencies in small type below the euro total", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, _} = Accounts.create_account(scope, %{name: "Giro", balance: "100.00"})
+
+      {:ok, _} =
+        Accounts.create_account(scope, %{name: "Dollar", balance: "50.00", currency: "USD"})
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+
+      assert view |> element("#accounts-total-row p.text-4xl") |> render() =~ "100,00 €"
+      refute view |> element("#accounts-total-row p.text-4xl") |> render() =~ "USD"
+      assert view |> element("#accounts-total-other") |> render() =~ "50,00 USD"
+    end
+
+    test "hides the other-currency line for euro-only accounts", %{conn: conn, scope: scope} do
+      {:ok, _} = Accounts.create_account(scope, %{name: "Giro", balance: "100.00"})
+
+      {:ok, view, _html} = live(conn, ~p"/accounts")
+
+      refute has_element?(view, "#accounts-total-other")
+    end
+
     test "hides the total row when no accounts exist", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/accounts")
 

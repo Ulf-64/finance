@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.22
 
 - Accounts: the total row shows the euro sum in large type; sums in other
   currencies appear in small type below it instead of being appended. The

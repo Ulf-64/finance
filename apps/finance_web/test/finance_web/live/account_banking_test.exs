@@ -62,6 +62,31 @@ defmodule FinanceWeb.AccountBankingTest do
     assert all_enqueued(worker: SyncWorker) |> length() == before + 1
   end
 
+  test "spins the sync icon while the connection syncs", %{conn: conn, scope: scope} do
+    connection = connect!(scope)
+    icon = "#sync-now-#{connection.id} [class*='animate-spin']"
+
+    {:ok, view, _html} = live(conn, ~p"/accounts")
+    refute has_element?(view, icon)
+
+    send(view.pid, {:banking_sync_started, connection.id})
+    assert has_element?(view, icon)
+    assert has_element?(view, "#sync-now-#{connection.id}[disabled]")
+    assert view |> element("#sync-now-#{connection.id}") |> render() =~ ~r/0:0\d/
+
+    send(view.pid, {:banking_synced, connection.id})
+    refute has_element?(view, icon)
+  end
+
+  test "shows a sync that was queued before the page opened", %{conn: conn, scope: scope} do
+    connection = connect!(scope)
+    {:ok, _job} = Banking.request_sync(scope, connection)
+
+    {:ok, view, _html} = live(conn, ~p"/accounts")
+
+    assert has_element?(view, "#sync-now-#{connection.id} [class*='animate-spin']")
+  end
+
   test "disconnects a connection without deleting the account", %{
     conn: conn,
     scope: scope

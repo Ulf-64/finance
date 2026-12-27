@@ -90,6 +90,16 @@ defmodule Finance.Banking.SyncTest do
     assert count_transactions(account) == 1
   end
 
+  test "announces the start and the end of a sync", %{connection: connection, scope: scope} do
+    Banking.subscribe(scope)
+    id = connection.id
+
+    assert {:ok, _counts} = Sync.run(id)
+
+    assert_received {:banking_sync_started, ^id}
+    assert_received {:banking_synced, ^id}
+  end
+
   test "stores capital incomes from the imported bookings", %{
     connection: connection,
     scope: scope

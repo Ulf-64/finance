@@ -94,7 +94,19 @@ defmodule Finance.Banking.Sync do
     end
   end
 
+  # Announces start and end so open pages can show a running sync; the end is
+  # announced in `after` so a crash does not leave a sync shown as running.
   defp sync_connection(connection) do
+    Finance.Banking.broadcast(connection.user_id, {:banking_sync_started, connection.id})
+
+    try do
+      do_sync_connection(connection)
+    after
+      broadcast(connection)
+    end
+  end
+
+  defp do_sync_connection(connection) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     date_from = date_from(connection)
 
@@ -107,23 +119,19 @@ defmodule Finance.Banking.Sync do
         update_connection(connection, %{last_synced_at: now, last_error: nil})
         sync_capital_incomes(connection)
         announce(connection, counts)
-        broadcast(connection)
         {:ok, counts}
 
       Enum.any?(errors, &auth_error?/1) ->
         reason = Enum.find(errors, &auth_error?/1)
         update_connection(connection, %{last_error: inspect(reason), status: "expired"})
-        broadcast(connection)
         {:discard, reason}
 
       Enum.any?(errors, &rate_limited?/1) ->
         update_connection(connection, %{last_error: "Rate limit erreicht; später erneut"})
-        broadcast(connection)
         {:rate_limited, errors}
 
       true ->
         update_connection(connection, %{last_error: format_errors(errors)})
-        broadcast(connection)
         {:error, errors}
     end
   end

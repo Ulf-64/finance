@@ -252,6 +252,24 @@ defmodule FinanceWeb.DashboardLiveTest do
     assert has_element?(view, "#dashboard-upcoming")
   end
 
+  test "shows other currencies in small type below the euro totals", %{
+    conn: conn,
+    scope: scope
+  } do
+    refute has_element?(elem(live(conn, ~p"/dashboard"), 1), "#dashboard-wealth-other")
+
+    {:ok, _} =
+      Accounts.create_account(scope, %{name: "Dollar", balance: "50.00", currency: "USD"})
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    hero = view |> element("#dashboard-wealth p.text-5xl") |> render()
+    assert hero =~ ",00 €"
+    refute hero =~ "USD"
+    assert view |> element("#dashboard-wealth-other") |> render() =~ "50,00 USD"
+    assert view |> element("#dashboard-cash-other") |> render() =~ "50,00 USD"
+  end
+
   test "warns when the coming weeks drop below the reserve", %{conn: conn, scope: scope} do
     today = Date.utc_today()
 

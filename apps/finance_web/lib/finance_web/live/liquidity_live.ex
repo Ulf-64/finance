@@ -161,6 +161,12 @@ defmodule FinanceWeb.LiquidityLive do
     end
   end
 
+  # Only the recurring weekly rate: the "Rest der Woche" row is a share of it.
+  defp variable_breakdown?(%{source: :variable, cadence: :weekly}, %{categories: [_ | _]}),
+    do: true
+
+  defp variable_breakdown?(_event, _variable), do: false
+
   defp source_label(:contract), do: "Vertrag"
   defp source_label(:subscription), do: "Abo"
   defp source_label(:standing_order), do: "Dauerauftrag"
@@ -574,6 +580,26 @@ defmodule FinanceWeb.LiquidityLive do
                   <span class="ml-2 text-xs text-base-content/50">
                     {source_label(event.source)} · {cadence_label(event.cadence)}
                   </span>
+                  <details
+                    :if={variable_breakdown?(event, @variable)}
+                    id={"variable-categories-#{Date.to_iso8601(event.date)}"}
+                    class="group mt-1 text-xs text-base-content/60"
+                  >
+                    <summary class="inline-flex cursor-pointer select-none items-center gap-1 hover:text-base-content">
+                      <.icon
+                        name="hero-chevron-right-mini"
+                        class="size-3.5 transition-transform group-open:rotate-90"
+                      /> Kategorien
+                    </summary>
+                    <ul class="mt-1 max-w-sm space-y-0.5 pl-5">
+                      <li :for={category <- @variable.categories} class="flex justify-between gap-4">
+                        <span class="truncate">{category.name || "Ohne Kategorie"}</span>
+                        <span class="font-mono tabular-nums">
+                          {Format.amount(category.weekly, @currency)}
+                        </span>
+                      </li>
+                    </ul>
+                  </details>
                 </td>
                 <td
                   class={[

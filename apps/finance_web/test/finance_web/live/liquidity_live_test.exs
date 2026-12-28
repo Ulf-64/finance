@@ -287,6 +287,31 @@ defmodule FinanceWeb.LiquidityLiveTest do
       assert view |> element("#variable-spend") |> render() =~ "±25 %"
       assert has_element?(view, "#variable-spend-hint")
     end
+
+    test "lists the categories behind the weekly rate", %{conn: conn, scope: scope} do
+      today = Date.utc_today()
+      groceries = group_fixture(scope, "Lebensmittel")
+
+      for {months_back, amount} <- [{3, "-300.00"}, {2, "-400.00"}, {1, "-500.00"}] do
+        date =
+          today
+          |> Date.beginning_of_month()
+          |> Date.shift(month: -months_back)
+          |> Date.add(9)
+
+        transaction_fixture(scope, %{
+          booking_date: date,
+          payee: "Supermarkt #{months_back}",
+          amount: amount,
+          group_id: groceries.id
+        })
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/liquiditaet")
+
+      assert has_element?(view, "details[id^='variable-categories-']", "Lebensmittel")
+      assert has_element?(view, "details[id^='variable-categories-']", "92,31 €")
+    end
   end
 
   describe "scoping" do

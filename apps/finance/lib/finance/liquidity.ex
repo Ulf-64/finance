@@ -212,6 +212,11 @@ defmodule Finance.Liquidity do
   Bookings tagged `einmalig` (case-insensitive) don't count: the median only
   drops a whole unusual month, not a one-off booking inside a typical one.
 
+  `:categories` breaks the estimate down by category: the category totals of
+  the median month (averaged over the two middle months when the count is
+  even), largest first, each as `:monthly` and `:weekly` amount. `:name` is
+  `nil` for uncategorised bookings.
+
   `:excluded` takes the counterparty keys the caller already accounted for as
   recurring; the forecast passes its own set so the query doesn't have to
   re-detect the same subscriptions.
@@ -376,11 +381,7 @@ defmodule Finance.Liquidity do
     # The rate is booked on Mondays, not every 7 days from today: a schedule
     # that moved with the start date would move the trough with it, and the
     # alert is keyed on the trough's date.
-    weekly =
-      variable.monthly
-      |> Decimal.mult(12)
-      |> Decimal.div(52)
-      |> Decimal.negate()
+    weekly = variable.monthly |> weekly() |> Decimal.negate()
 
     first_monday = next_monday(today)
 
@@ -421,6 +422,8 @@ defmodule Finance.Liquidity do
       ]
   end
 
+  defp weekly(monthly), do: monthly |> Decimal.mult(12) |> Decimal.div(52)
+
   # `today` itself when it is a Monday.
   defp next_monday(today), do: Date.add(today, rem(8 - Date.day_of_week(today), 7))
 
@@ -428,26 +431,36 @@ defmodule Finance.Liquidity do
     {first, last} = complete_month_window(today, @variable_months)
 
     Transaction
+    |> join(:left, [t], g in assoc(t, :group))
     |> where(
       [t],
       t.user_id == ^scope.user.id and t.splitted != 1 and t.amount < 0 and
         t.booking_date >= ^first and t.booking_date <= ^last
     )
     |> filter_currency(currency)
-    |> select([t], %{
+    |> select([t, g], %{
       booking_date: t.booking_date,
       amount: t.amount,
       payee: t.payee,
       payer: t.payer,
       iban: t.iban,
-      tags: t.tags
+      tags: t.tags,
+      category: g.name
     })
     |> Repo.all()
     |> Enum.reject(&one_off?/1)
     |> Enum.reject(&MapSet.member?(excluded, SubscriptionDetector.grouping_key(&1)))
     |> Enum.reject(&SubscriptionDetector.self_transfer?/1)
     |> Enum.group_by(&{&1.booking_date.year, &1.booking_date.month})
-    |> Enum.map(fn {_month, rows} -> rows |> Enum.map(&Decimal.abs(&1.amount)) |> sum() end)
+    |> Enum.map(fn {_month, rows} ->
+      %{
+        total: rows |> Enum.map(&Decimal.abs(&1.amount)) |> sum(),
+        categories:
+          rows
+          |> Enum.group_by(& &1.category, &Decimal.abs(&1.amount))
+          |> Map.new(fn {name, amounts} -> {name, sum(amounts)} end)
+      }
+    end)
   end
 
   defp one_off?(%{tags: tags}) do
@@ -461,9 +474,10 @@ defmodule Finance.Liquidity do
     {first, last}
   end
 
-  defp summarise_variable(totals) when length(totals) < @variable_min_months, do: nil
+  defp summarise_variable(months) when length(months) < @variable_min_months, do: nil
 
-  defp summarise_variable(totals) do
+  defp summarise_variable(months) do
+    totals = Enum.map(months, & &1.total)
     monthly = median(totals)
 
     if Decimal.equal?(monthly, 0) do
@@ -477,9 +491,36 @@ defmodule Finance.Liquidity do
         months: length(totals),
         lowest: Decimal.round(lowest, 2),
         highest: Decimal.round(highest, 2),
-        variance_pct: variance_pct(monthly, lowest, highest)
+        variance_pct: variance_pct(monthly, lowest, highest),
+        categories: median_categories(months)
       }
     end
+  end
+
+  # Same months the median picks: the middle one, or the average of the two
+  # middle ones. So the categories add up to the monthly estimate.
+  defp median_categories(months) do
+    sorted = Enum.sort_by(months, & &1.total, Decimal)
+    count = length(sorted)
+
+    middle =
+      if rem(count, 2) == 1,
+        do: [Enum.at(sorted, div(count, 2))],
+        else: Enum.slice(sorted, div(count, 2) - 1, 2)
+
+    middle
+    |> Enum.flat_map(&Map.to_list(&1.categories))
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.map(fn {name, amounts} ->
+      monthly = amounts |> sum() |> Decimal.div(length(middle))
+
+      %{
+        name: name,
+        monthly: Decimal.round(monthly, 2),
+        weekly: monthly |> weekly() |> Decimal.round(2)
+      }
+    end)
+    |> Enum.sort_by(& &1.monthly, {:desc, Decimal})
   end
 
   # Largest deviation from the median, as a share of it. That's what a user

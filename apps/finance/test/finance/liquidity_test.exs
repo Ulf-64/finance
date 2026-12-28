@@ -501,6 +501,66 @@ defmodule Finance.LiquidityTest do
       assert Decimal.equal?(highest, Decimal.new("500.00"))
     end
 
+    test "breaks the estimate down by the categories of the median month",
+         %{scope: scope} do
+      groceries(scope)
+      drugstore = group_fixture(scope, "Drogerie")
+
+      # May becomes the median month (450): uncategorised 400 + Drogerie 50.
+      # The April booking sits in a month the median doesn't pick.
+      for {date, amount} <- [{~D[2026-05-15], "-50.00"}, {~D[2026-04-15], "-20.00"}] do
+        transaction_fixture(scope, %{
+          booking_date: date,
+          payee: "Drogeriemarkt #{date}",
+          amount: amount,
+          group_id: drugstore.id
+        })
+      end
+
+      assert %{monthly: monthly, categories: categories} =
+               Liquidity.variable_spend(scope, today: @today)
+
+      assert Decimal.equal?(monthly, Decimal.new("450.00"))
+
+      assert [
+               %{name: nil, monthly: uncategorised, weekly: uncategorised_weekly},
+               %{name: "Drogerie", monthly: drugstore_monthly, weekly: drugstore_weekly}
+             ] = categories
+
+      assert Decimal.equal?(uncategorised, Decimal.new("400.00"))
+      assert Decimal.equal?(uncategorised_weekly, Decimal.new("92.31"))
+      assert Decimal.equal?(drugstore_monthly, Decimal.new("50.00"))
+      assert Decimal.equal?(drugstore_weekly, Decimal.new("11.54"))
+    end
+
+    test "averages the categories of the two middle months", %{scope: scope} do
+      drugstore = group_fixture(scope, "Drogerie")
+
+      for {date, amount, group_id} <- [
+            {~D[2026-05-10], "-300.00", nil},
+            {~D[2026-06-10], "-400.00", nil},
+            {~D[2026-06-12], "-100.00", drugstore.id}
+          ] do
+        transaction_fixture(scope, %{
+          booking_date: date,
+          payee: "Laden #{date}",
+          amount: amount,
+          group_id: group_id
+        })
+      end
+
+      assert %{monthly: monthly, categories: categories} =
+               Liquidity.variable_spend(scope, today: @today)
+
+      assert Decimal.equal?(monthly, Decimal.new("400.00"))
+
+      assert [%{name: nil, monthly: uncategorised}, %{name: "Drogerie", monthly: drugstore}] =
+               categories
+
+      assert Decimal.equal?(uncategorised, Decimal.new("350.00"))
+      assert Decimal.equal?(drugstore, Decimal.new("50.00"))
+    end
+
     test "counts bookings with other tags", %{scope: scope} do
       groceries(scope)
 

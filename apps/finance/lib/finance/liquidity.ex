@@ -23,7 +23,8 @@ defmodule Finance.Liquidity do
     * **Variable spending** — the median of the last complete months'
       non-recurring expenses. Recurring payments alone would make every
       projection too optimistic: groceries, fuel and repairs don't show up
-      as a subscription.
+      as a subscription. Bookings tagged `einmalig` are left out: the user
+      knows a dentist bill or a tax back payment won't repeat.
 
   Contracts are only usable once the analysis agent has filled in `cadence`
   and `latest_amount`; a contract still queued for analysis contributes
@@ -54,6 +55,10 @@ defmodule Finance.Liquidity do
   # is still in progress and would drag the median down.
   @variable_months 3
   @variable_min_months 2
+
+  # Tag the user puts on a booking that won't repeat, so it stays out of the
+  # variable-spend estimate.
+  @one_off_tag "einmalig"
 
   # `Finance.Contract` persists the cadence as a string. Mapped explicitly
   # rather than via `String.to_existing_atom/1` so a stale or hand-edited
@@ -203,6 +208,9 @@ defmodule Finance.Liquidity do
   repair from inflating the estimate, and `:variance_pct` says how much the
   months actually differed — the UI shows both so the number isn't mistaken
   for a guarantee.
+
+  Bookings tagged `einmalig` (case-insensitive) don't count: the median only
+  drops a whole unusual month, not a one-off booking inside a typical one.
 
   `:excluded` takes the counterparty keys the caller already accounted for as
   recurring; the forecast passes its own set so the query doesn't have to
@@ -431,13 +439,19 @@ defmodule Finance.Liquidity do
       amount: t.amount,
       payee: t.payee,
       payer: t.payer,
-      iban: t.iban
+      iban: t.iban,
+      tags: t.tags
     })
     |> Repo.all()
+    |> Enum.reject(&one_off?/1)
     |> Enum.reject(&MapSet.member?(excluded, SubscriptionDetector.grouping_key(&1)))
     |> Enum.reject(&SubscriptionDetector.self_transfer?/1)
     |> Enum.group_by(&{&1.booking_date.year, &1.booking_date.month})
     |> Enum.map(fn {_month, rows} -> rows |> Enum.map(&Decimal.abs(&1.amount)) |> sum() end)
+  end
+
+  defp one_off?(%{tags: tags}) do
+    tags |> List.wrap() |> Enum.any?(&(String.downcase(&1) == @one_off_tag))
   end
 
   defp complete_month_window(today, months) do

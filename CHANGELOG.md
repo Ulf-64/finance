@@ -3,6 +3,13 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Liquidity: bookings tagged `einmalig` no longer count towards the variable
+  spending estimate. The median only drops a whole unusual month, so a
+  one-off bill inside a typical month (dentist, tax back payment) used to
+  raise the weekly rate for three months. The card on /liquiditaet says so.
+
 ## 0.3.22
 
 - Accounts: the total row shows the euro sum in large type; sums in other

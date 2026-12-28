@@ -302,6 +302,9 @@ defmodule FinanceWeb.LiquidityLive do
                 "Ø pro Monat · Schwankung ±#{round(@variable.variance_pct)} % (seit #{@variable.months} Monaten)",
               else: "zu wenig Historie für eine Schätzung"}
           </div>
+          <div id="variable-spend-hint" class="mt-1 text-xs text-base-content/50">
+            Buchungen mit dem Tag „einmalig“ zählen nicht mit.
+          </div>
         </div>
       </section>
 

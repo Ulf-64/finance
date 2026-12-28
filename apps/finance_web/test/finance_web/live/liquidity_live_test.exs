@@ -285,6 +285,7 @@ defmodule FinanceWeb.LiquidityLiveTest do
       assert has_element?(view, "#variable-spend")
       assert view |> element("#variable-spend") |> render() =~ "400,00 €"
       assert view |> element("#variable-spend") |> render() =~ "±25 %"
+      assert has_element?(view, "#variable-spend-hint")
     end
   end
 

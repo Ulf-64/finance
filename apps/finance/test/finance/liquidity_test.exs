@@ -480,6 +480,41 @@ defmodule Finance.LiquidityTest do
       assert %{monthly: monthly} = Liquidity.variable_spend(scope, today: @today)
       assert Decimal.equal?(monthly, Decimal.new("400.00"))
     end
+
+    test "ignores bookings tagged einmalig", %{scope: scope} do
+      groceries(scope)
+
+      # Without the tag, May would rise to 1,200 and June (500) would become
+      # the median.
+      transaction_fixture(scope, %{
+        booking_date: ~D[2026-05-20],
+        payee: "Zahnarztpraxis",
+        amount: "-800.00",
+        purpose: "Rechnung Behandlung",
+        tags: ["Einmalig", "gesundheit"]
+      })
+
+      assert %{monthly: monthly, highest: highest} =
+               Liquidity.variable_spend(scope, today: @today)
+
+      assert Decimal.equal?(monthly, Decimal.new("400.00"))
+      assert Decimal.equal?(highest, Decimal.new("500.00"))
+    end
+
+    test "counts bookings with other tags", %{scope: scope} do
+      groceries(scope)
+
+      transaction_fixture(scope, %{
+        booking_date: ~D[2026-05-20],
+        payee: "Zahnarztpraxis",
+        amount: "-800.00",
+        purpose: "Rechnung Behandlung",
+        tags: ["gesundheit"]
+      })
+
+      assert %{monthly: monthly} = Liquidity.variable_spend(scope, today: @today)
+      assert Decimal.equal?(monthly, Decimal.new("500.00"))
+    end
   end
 
   describe "scenario/3" do

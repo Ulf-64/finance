@@ -9,6 +9,10 @@ release is tagged `v<version>`.
   spending estimate. The median only drops a whole unusual month, so a
   one-off bill inside a typical month (dentist, tax back payment) used to
   raise the weekly rate for three months. The card on /liquiditaet says so.
+- Liquidity: the "Variable Ausgaben (Ø pro Woche)" rows in "Erwartete
+  Buchungen" expand to the categories behind the rate, each with its weekly
+  amount. They are the category totals of the median month, so they add up
+  to the rate (give or take rounding).
 
 ## 0.3.22
 

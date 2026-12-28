@@ -13,6 +13,9 @@ release is tagged `v<version>`.
   Buchungen" expand to the categories behind the rate, each with its weekly
   amount. They are the category totals of the median month, so they add up
   to the rate (give or take rounding).
+- Build: tailwind 0.5.3. The Docker build failed to download the Tailwind
+  binary from GitHub (`max_path_length_reached`); 0.4.1 capped the TLS
+  certificate chain depth at 2.
 
 ## 0.3.22
 

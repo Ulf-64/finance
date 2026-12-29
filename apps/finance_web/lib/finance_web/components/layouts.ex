@@ -51,6 +51,8 @@ defmodule FinanceWeb.Layouts do
       |> assign_new(:current_view, fn -> nil end)
       |> assign(:app_version, app_version())
 
+    assigns = assign(assigns, :help, FinanceWeb.Help.page(assigns.current_view))
+
     ~H"""
     <div class="bg-page min-h-screen lg:flex">
       <aside
@@ -142,8 +144,63 @@ defmodule FinanceWeb.Layouts do
       </div>
 
       <.hotkeys :if={@current_view} />
+      <.help_panel :if={@help} help={@help} />
     </div>
     """
+  end
+
+  # Help for the current page, next to the content so the page stays usable.
+  # Toggled by the floating button or the `h` hotkey (it clicks the button).
+  attr :help, :any, required: true
+
+  defp help_panel(assigns) do
+    ~H"""
+    <button
+      id="help-toggle"
+      type="button"
+      phx-click={toggle_help()}
+      class="fixed bottom-4 right-4 z-40 grid size-10 cursor-pointer place-items-center rounded-full bg-[var(--bg-elevated)] text-strong shadow-[var(--card-shadow)] ring-1 ring-[var(--border)] transition hover:bg-[var(--bg-soft)] print:hidden"
+    >
+      <.icon name="hero-question-mark-circle" class="size-5" />
+      <span class="sr-only">Hilfe zu dieser Seite</span>
+    </button>
+    <aside
+      id="help-panel"
+      aria-label="Hilfe"
+      phx-window-keydown={hide_help()}
+      phx-key="Escape"
+      class="fixed inset-y-0 right-0 z-50 hidden w-[min(24rem,100%)] overflow-y-auto border-l border-[var(--border)] bg-[var(--bg-elevated)] px-5 pb-8 pt-4 text-strong shadow-[var(--card-shadow)] print:hidden"
+    >
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wide text-muted">Hilfe</span>
+        <button
+          id="help-close"
+          type="button"
+          phx-click={hide_help()}
+          class="grid size-8 cursor-pointer place-items-center rounded-full transition hover:bg-[var(--bg-soft)]"
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+          <span class="sr-only">Hilfe schließen</span>
+        </button>
+      </div>
+      <div id="help-content" class="help-content">{@help}</div>
+    </aside>
+    """
+  end
+
+  defp toggle_help do
+    JS.toggle(
+      to: "#help-panel",
+      in: {"transition ease-out duration-150", "translate-x-full", "translate-x-0"},
+      out: {"transition ease-in duration-100", "translate-x-0", "translate-x-full"}
+    )
+  end
+
+  defp hide_help do
+    JS.hide(
+      to: "#help-panel",
+      transition: {"transition ease-in duration-100", "translate-x-0", "translate-x-full"}
+    )
   end
 
   # Global keyboard shortcuts. Each row's data attributes drive the `Hotkeys`
@@ -168,6 +225,7 @@ defmodule FinanceWeb.Layouts do
        {"n", "Umsatz hinzufügen", path: "/transactions", click: "new-transaction"},
        {"u", "Überweisung anlegen", path: "/payments", click: "new-payment"},
        {"s", "Konten synchronisieren", push: "hotkey_sync_all"},
+       {"h", "Hilfe zur Seite", click: "help-toggle"},
        {"?", "Diese Übersicht", help: "true"}
      ]},
     {"Transaktionsliste",

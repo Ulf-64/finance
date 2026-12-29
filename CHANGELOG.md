@@ -16,6 +16,11 @@ release is tagged `v<version>`.
 - Build: tailwind 0.5.3. The Docker build failed to download the Tailwind
   binary from GitHub (`max_path_length_reached`); 0.4.1 capped the TLS
   certificate chain depth at 2.
+- Liquidity: bookings in a transfer category ("Umbuchung – weder Einnahme
+  noch Ausgabe", e.g. ETF, savings) no longer count as variable spending.
+  A securities purchase from a depot clearing account has no counterparty,
+  so the subscription detector couldn't claim it and it inflated the
+  weekly rate. The reports already left these categories out.
 
 ## 0.3.22
 

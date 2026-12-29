@@ -211,6 +211,7 @@ defmodule Finance.Liquidity do
 
   Bookings tagged `einmalig` (case-insensitive) don't count: the median only
   drops a whole unusual month, not a one-off booking inside a typical one.
+  Neither do bookings in a transfer category (`TransactionGroup.transfer`).
 
   `:categories` breaks the estimate down by category: the category totals of
   the median month (averaged over the two middle months when the count is
@@ -437,6 +438,9 @@ defmodule Finance.Liquidity do
       t.user_id == ^scope.user.id and t.splitted != 1 and t.amount < 0 and
         t.booking_date >= ^first and t.booking_date <= ^last
     )
+    # Transfer categories move money between own accounts or assets (savings,
+    # ETF, Bitcoin): neither income nor spending, same as in the reports.
+    |> where([_t, g], is_nil(g.id) or g.transfer == false)
     |> filter_currency(currency)
     |> select([t, g], %{
       booking_date: t.booking_date,

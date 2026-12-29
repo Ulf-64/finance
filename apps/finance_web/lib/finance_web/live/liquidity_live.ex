@@ -309,7 +309,7 @@ defmodule FinanceWeb.LiquidityLive do
               else: "zu wenig Historie für eine Schätzung"}
           </div>
           <div id="variable-spend-hint" class="mt-1 text-xs text-base-content/50">
-            Buchungen mit dem Tag „einmalig“ zählen nicht mit.
+            Buchungen mit dem Tag „einmalig“ und in Umbuchungs-Kategorien zählen nicht mit.
           </div>
         </div>
       </section>

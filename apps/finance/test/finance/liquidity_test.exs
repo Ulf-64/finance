@@ -561,6 +561,29 @@ defmodule Finance.LiquidityTest do
       assert Decimal.equal?(drugstore, Decimal.new("50.00"))
     end
 
+    test "ignores bookings in a transfer category", %{scope: scope} do
+      groceries(scope)
+      {:ok, etf} = Finance.Transactions.find_or_create_group(scope.user.id, "ETF")
+      etf |> Ecto.Changeset.change(transfer: true) |> Repo.update!()
+
+      # A securities purchase from the depot clearing account: no counterparty,
+      # so the subscription detector can't claim it.
+      transaction_fixture(scope, %{
+        booking_date: ~D[2026-05-07],
+        payee: nil,
+        payer: nil,
+        amount: "-800.00",
+        purpose: "VANG.FTSE A.-WO.U.ETF ISIN: IE00B3RBWM25",
+        group_id: etf.id
+      })
+
+      assert %{monthly: monthly, categories: categories} =
+               Liquidity.variable_spend(scope, today: @today)
+
+      assert Decimal.equal?(monthly, Decimal.new("400.00"))
+      refute Enum.any?(categories, &(&1.name == "ETF"))
+    end
+
     test "counts bookings with other tags", %{scope: scope} do
       groceries(scope)
 

@@ -134,7 +134,7 @@ defmodule FinanceWeb.TransactionImportLive do
             Datei auswählen oder hierher ziehen
           </p>
           <p class="mt-1 text-xs text-base-content/60">
-            CSV (DKB, Hibiscus, MoneyMoney), MoneyMoney-plist (Umsätze, Konten, Depot, Kategorien),
+            CSV (DKB, Hibiscus, MoneyMoney, PayPal, Crypto.com-Karte), MoneyMoney-plist (Umsätze, Konten, Depot, Kategorien),
             QIF, OFX/QFX, MT940 oder camt.052/.053 XML.
             Vorhandene Kategorien werden übernommen, der Rest klassifiziert.
           </p>
@@ -233,6 +233,7 @@ defmodule FinanceWeb.TransactionImportLive do
   defp format_label(:ofx), do: "OFX/QFX"
   defp format_label(:mt940), do: "MT940"
   defp format_label(:camt), do: "camt"
+  defp format_label(:paypal), do: "PayPal"
   defp format_label(:crypto_com_card), do: "Crypto.com-Karte"
   defp format_label(:csv), do: "CSV"
   defp format_label(_), do: "Unbekannt"

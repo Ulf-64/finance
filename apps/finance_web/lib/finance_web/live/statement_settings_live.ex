@@ -351,7 +351,7 @@ defmodule FinanceWeb.StatementSettingsLive do
                   id={"statement-manual-hint-#{row.account.id}"}
                   class="hidden font-medium text-amber-700 [.group:has([name=enabled]:checked):not(:has([name=automatic]:checked))_&]:inline"
                 >
-                  · Nur Erinnerung, Abruf manuell
+                  · Kein automatischer Abruf, nur über „Jetzt abrufen“
                 </span>
                 <span :if={row.setting.last_run_at}>
                   · Letzter Abruf: {format_datetime(row.setting.last_run_at)} ({status_label(

@@ -44,6 +44,32 @@ defmodule FinanceWeb.TransactionImportLiveTest do
       assert length(Transactions.list_transactions(scope)) == 2
     end
 
+    test "names the PayPal format in the result", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/transactions/import")
+
+      columns =
+        ~w(Datum Name Typ Status Währung Netto Transaktionscode Artikelbezeichnung Betreff Rechnungsnummer) ++
+          ["Auswirkung auf Guthaben"]
+
+      row =
+        ["04.01.2026", "Streaming GmbH", "Zahlung", "Abgeschlossen", "EUR", "-6,99"] ++
+          ["1AA11111AA1111111", "Abo", "Abo", "INV-1", "Soll"]
+
+      csv =
+        Enum.map_join([columns, row], "\r\n", fn fields ->
+          Enum.map_join(fields, ",", &~s("#{&1}"))
+        end)
+
+      file =
+        file_input(view, "#csv-upload-form", :csv, [
+          %{name: "paypal.csv", content: csv, type: "text/csv"}
+        ])
+
+      render_upload(file, "paypal.csv")
+
+      assert render_submit(view, "import", %{}) =~ "Format: PayPal"
+    end
+
     test "reports invalid rows with line number", %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, ~p"/transactions/import")
 

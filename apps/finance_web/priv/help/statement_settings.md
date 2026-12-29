@@ -22,7 +22,7 @@ Hier legst du je Konto fest, ob und wann die App elektronische Kontoauszüge von
 - **Rhythmus:** **Monatlich**, **Alle 3 Monate**, **Halbjährlich** oder **Jährlich**.
 - **Fester Tag:** der Tag im Monat für den Abruf, vom 1. bis zum 28.
 - **Protokoll:** im Formular das Abrufverfahren; derzeit gibt es nur FinTS/HBCI.
-- **Nur Erinnerung, Abruf manuell:** erscheint, wenn **Abruf aktiv** ohne **Automatisch** gesetzt ist. Die App lädt dann nichts von selbst; du rufst mit **Jetzt abrufen** ab.
+- **Kein automatischer Abruf, nur über „Jetzt abrufen“:** erscheint, wenn **Abruf aktiv** ohne **Automatisch** gesetzt ist. Die App lädt dann nichts von selbst; du rufst mit **Jetzt abrufen** ab.
 
 ## Tipps
 

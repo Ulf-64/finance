@@ -5,6 +5,12 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Fixed more UI texts that did not match the behaviour: the statement
+  download hint promised a reminder that is never sent, the database page
+  gave the backup time without saying it is UTC, the file import listed
+  PayPal only in the subtitle and showed "Format: Unbekannt" for PayPal
+  files, and the bank connection page still pointed to a command-line FinTS
+  setup.
 - Page help now covers the sub-pages too (Abgleich, imports, statement
   download settings, bank connection, the payment tabs, account and category
   reports, taxes, database and log). Sub-pages that highlight their parent's

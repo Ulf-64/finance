@@ -42,10 +42,10 @@ defmodule FinTS.SepaTest do
     assert xml =~ "<ReqdExctnDt>1999-01-01</ReqdExctnDt>"
   end
 
-  test "normal transfer without a date executes today" do
+  test "normal transfer without a date uses the DK placeholder 1999-01-01" do
     xml = Sepa.pain_001(%{@payment | requested_execution_date: nil})
 
-    assert xml =~ "<ReqdExctnDt>#{Date.to_iso8601(Date.utc_today())}</ReqdExctnDt>"
+    assert xml =~ "<ReqdExctnDt>1999-01-01</ReqdExctnDt>"
   end
 
   test "normalizes the amount and escapes values" do

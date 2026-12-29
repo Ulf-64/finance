@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- FinTS transfers without an execution date no longer fail at DKB with
+  "Ausführungsdatum darf nicht belegt werden": normal transfers now send the
+  DK placeholder for "no date" instead of today, like instant transfers.
 - SmartPaste for transfers: copy the bank details of an invoice and use
   "Einfügen aus Zwischenablage" (or ⌘V/Ctrl+V outside a text field) in the
   transfer form. Recipient, IBAN, BIC, amount and remittance are filled in

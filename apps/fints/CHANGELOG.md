@@ -3,6 +3,13 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## Unreleased
+
+- Normal transfers (`HKCCS`) without a requested date now use the DK
+  placeholder `1999-01-01` as execution date too, instead of today. DKB
+  rejected today's date with 9150 ("Ausführungsdatum darf nicht belegt
+  werden").
+
 ## 0.3.0
 
 - `FinTS.StandingOrders.fetch/2` reads the SEPA standing orders held at the

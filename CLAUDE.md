@@ -7,7 +7,7 @@ Phoenix 1.8 umbrella app for personal finance (bank sync, categorisation, report
 - SQLite allows one writer, so tests that touch the database use `async: false`.
 - The UI is German: write user-facing text in German directly in templates. Code, comments, tests, commits and changelog are English.
 - Record user-visible changes under `## Unreleased` in `CHANGELOG.md`.
-- Finish every change with `mix precommit` (compile with warnings as errors, unused locks, formatting check, `hex.audit`, tests). It only checks, so run `mix format` first.
+- Finish every change with `mix precommit` (compile with warnings as errors, unused locks, formatting check, `hex.audit`, Credo and Sobelow on new findings, tests). It only checks, so run `mix format` first.
 - Use `Req` for HTTP requests.
 
 ## Phoenix 1.8 and LiveView

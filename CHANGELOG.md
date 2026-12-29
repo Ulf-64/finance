@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Added Credo and Sobelow to `mix precommit` and CI. Both fail only on new
+  findings: Credo compares with the branch point from main, Sobelow skips the
+  65 findings recorded in `.sobelow-baseline.json`, which expire on
+  2027-06-30 and need a review by then.
 - `mix precommit` now only checks, like CI: it fails on compiler warnings
   (the old `--warning-as-errors` flag was misspelled and ignored), on
   unformatted files and on unused lock entries instead of fixing them, and it

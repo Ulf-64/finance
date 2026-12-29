@@ -26,7 +26,23 @@ defmodule FinanceWeb.Help do
     FinanceWeb.RuleLive => "rules",
     FinanceWeb.MerchantLive => "merchants",
     FinanceWeb.NotificationLive => "notifications",
-    FinanceWeb.SettingsLive => "settings"
+    FinanceWeb.SettingsLive => "settings",
+    # Sub-pages
+    FinanceWeb.MatchLive => "match",
+    FinanceWeb.TransactionImportLive => "transaction_import",
+    FinanceWeb.MoneyMoneyImportLive => "moneymoney_import",
+    FinanceWeb.StatementSettingsLive => "statement_settings",
+    FinanceWeb.ConnectLive => "connect",
+    FinanceWeb.PaymentTemplateLive => "payment_templates",
+    FinanceWeb.StandingOrderLive => "standing_orders",
+    FinanceWeb.DirectDebitLive => "direct_debits",
+    FinanceWeb.MandateLive => "mandates",
+    FinanceWeb.RecipientLive => "recipients",
+    FinanceWeb.AccountReportLive => "account_report",
+    FinanceWeb.CategoryReportLive => "category_report",
+    FinanceWeb.TaxLive => "tax",
+    FinanceWeb.DatabaseLive => "database",
+    FinanceWeb.LogLive => "log"
   }
 
   @doc """

@@ -50,7 +50,7 @@ defmodule FinanceWeb.HelpTest do
     end
 
     test "returns nil for pages without help" do
-      assert Help.page(FinanceWeb.LogLive) == nil
+      assert Help.page(FinanceWeb.SessionLockLive) == nil
       assert Help.page(nil) == nil
     end
   end

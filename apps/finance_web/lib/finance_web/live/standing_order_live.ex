@@ -122,7 +122,7 @@ defmodule FinanceWeb.StandingOrderLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_view={FinanceWeb.PaymentsLive}>
+    <Layouts.app flash={@flash} current_view={FinanceWeb.PaymentsLive} help_for={__MODULE__}>
       <.header>
         Zahlungen
         <:subtitle>Daueraufträge und geplante Zahlungen</:subtitle>

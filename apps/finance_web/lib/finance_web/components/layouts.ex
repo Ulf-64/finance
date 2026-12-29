@@ -37,6 +37,12 @@ defmodule FinanceWeb.Layouts do
       "the LiveView module rendering this layout; highlights its nav entry. " <>
         "Without it (log-in, registration) the page renders without navigation."
 
+  attr :help_for, :atom,
+    default: nil,
+    doc:
+      "the LiveView whose help the panel shows; defaults to `current_view`. " <>
+        "Sub-pages that highlight their parent's nav entry pass `__MODULE__` here."
+
   attr :wide, :boolean,
     default: false,
     doc:
@@ -51,7 +57,8 @@ defmodule FinanceWeb.Layouts do
       |> assign_new(:current_view, fn -> nil end)
       |> assign(:app_version, app_version())
 
-    assigns = assign(assigns, :help, FinanceWeb.Help.page(assigns.current_view))
+    assigns =
+      assign(assigns, :help, FinanceWeb.Help.page(assigns.help_for || assigns.current_view))
 
     ~H"""
     <div class="bg-page min-h-screen lg:flex">

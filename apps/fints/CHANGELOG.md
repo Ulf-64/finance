@@ -3,7 +3,7 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
-## Unreleased
+## 0.4.0
 
 - `FinTS.Transfers.execute/3` sends a transfer with
   `requested_execution_date` as scheduled SEPA transfer (`HKCSE`) instead of

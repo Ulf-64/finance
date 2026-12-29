@@ -33,6 +33,33 @@ const sessionLockActivityEvents = ["mousemove", "mousedown", "keydown", "wheel",
 const sessionLockHiddenGraceMs = 30_000
 
 const Hooks = {
+  // SmartPaste on the transfer form: the button reads the clipboard and sends
+  // the text to the server, which extracts recipient, IBAN, BIC, amount and
+  // remittance. Where the browser denies clipboard access, ⌘V/Ctrl+V outside
+  // a text field does the same via the paste event.
+  SmartPaste: {
+    mounted() {
+      this.el.addEventListener("click", () => {
+        if (!navigator.clipboard?.readText) return this.pushEvent("smart-paste-denied", {})
+        navigator.clipboard.readText()
+          .then(text => this.pushEvent("smart-paste", {text}))
+          .catch(() => this.pushEvent("smart-paste-denied", {}))
+      })
+
+      this.onPaste = (event) => {
+        if (event.target.closest("input, textarea, select, [contenteditable]")) return
+        const text = event.clipboardData?.getData("text/plain")
+        if (!text) return
+        event.preventDefault()
+        this.pushEvent("smart-paste", {text})
+      }
+      document.addEventListener("paste", this.onPaste)
+    },
+    destroyed() {
+      document.removeEventListener("paste", this.onPaste)
+    }
+  },
+
   // Global keyboard shortcuts, read from the rows (`data-hotkey`, alternatives
   // separated by "|") of the help dialog in `Layouts.app`. Ignored while
   // typing, with modifier keys and while another dialog is open. Actions

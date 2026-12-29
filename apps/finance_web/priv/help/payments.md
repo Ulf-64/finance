@@ -12,6 +12,7 @@ Hier bereitest du SEPA-Überweisungen und Umbuchungen zwischen deinen eigenen Ko
 
 - **Überweisung anlegen:** Klick auf **+ Überweisung**, Auftraggeberkonto wählen, Empfänger, IBAN, Betrag und Verwendungszweck eintragen. Bei **Art** wählst du zwischen normaler SEPA-Überweisung und SEPA-Instant.
 - **Gespeicherten Empfänger nutzen:** Beim Tippen des Namens schlägt das Feld **Empfänger** deine gespeicherten Empfänger vor; IBAN und BIC werden dann ergänzt, solange noch keine IBAN eingetragen ist.
+- **Bankverbindung einfügen (SmartPaste):** Kopiere die Bankverbindung einer Rechnung, z. B. aus dem PDF, und klicke im Formular auf **Einfügen aus Zwischenablage**. Empfänger, IBAN, BIC, Betrag und Verwendungszweck werden übernommen, soweit sie im Text stehen. Die übrigen Felder bleiben, wie sie sind. Erkannt werden Zeilen wie `IBAN: …`, `Empfänger: …` oder `Verwendungszweck: …`; die IBAN wird anhand ihrer Prüfziffer geprüft. Statt des Buttons geht auch ⌘V bzw. Strg+V, solange kein Eingabefeld ausgewählt ist.
 - **Vorlage verwenden:** Im Formular über **Vorlage übernehmen …** eine Vorlage auswählen, die Felder werden vorausgefüllt.
 - **Umbuchung anlegen:** **+ Umbuchung** wählen, Auftraggeberkonto und **Zielkonto** angeben. Diese Option gibt es nur, wenn du mehrere eigene Konten hast.
 - **Später senden:** **In den Ausgangskorb** speichert die Zahlung als Entwurf.

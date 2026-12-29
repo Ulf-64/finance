@@ -248,6 +248,109 @@ defmodule FinanceWeb.PaymentsLiveTest do
     assert Repo.aggregate(PaymentOrder, :count) == 0
   end
 
+  describe "smart paste" do
+    @invoice """
+    Empfänger: E. Breuninger GmbH & Co.
+    Bank: DZ-Bank Frankfurt
+    IBAN: DE03 5006 0400 0000 1320 00
+    BIC: GENODEFFXXX
+    Verwendungszweck: DE248133510
+    """
+
+    test "fills the transfer from pasted bank details and keeps other fields", %{
+      conn: conn,
+      scope: scope
+    } do
+      account = payable_account!(scope)
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#new-payment") |> render_click()
+
+      view
+      |> element("#payment-order-form")
+      |> render_change(%{"payment_order" => %{"account_id" => account.id, "amount" => "42.00"}})
+
+      view |> element("#smart-paste") |> render_hook("smart-paste", %{"text" => @invoice})
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_name]'][value='E. Breuninger GmbH & Co.']"
+             )
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_iban]'][value='DE03500604000000132000']"
+             )
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_bic]'][value='GENODEFFXXX']"
+             )
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[remittance]'][value='DE248133510']"
+             )
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[amount]'][value='42.00']"
+             )
+
+      assert has_element?(view, "#payment-order-form option[value='#{account.id}'][selected]")
+
+      # A second paste without BIC must not keep the BIC of the first IBAN.
+      view
+      |> element("#smart-paste")
+      |> render_hook("smart-paste", %{"text" => "IBAN DE02 1203 0000 0000 2020 51"})
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_iban]'][value='DE02120300000000202051']"
+             )
+
+      refute has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_bic]'][value='GENODEFFXXX']"
+             )
+
+      assert has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[remittance]'][value='DE248133510']"
+             )
+    end
+
+    test "reports text without a valid IBAN and leaves the form alone", %{
+      conn: conn,
+      scope: scope
+    } do
+      payable_account!(scope)
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#new-payment") |> render_click()
+
+      html = view |> element("#smart-paste") |> render_hook("smart-paste", %{"text" => "Hallo"})
+
+      assert html =~ "keine gültige IBAN"
+
+      refute has_element?(
+               view,
+               "#payment-order-form input[name='payment_order[creditor_iban]'][value]:not([value=''])"
+             )
+    end
+
+    test "is not offered for internal transfers", %{conn: conn, scope: scope} do
+      payable_account!(scope)
+      target_account!(scope)
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#new-internal-transfer") |> render_click()
+
+      assert has_element?(view, "#payment-order-form")
+      refute has_element?(view, "#smart-paste")
+    end
+  end
+
   test "lists orders with their status", %{conn: conn, scope: scope} do
     account = payable_account!(scope)
     {:ok, order} = Payments.create_transfer(scope, form_attrs(account))

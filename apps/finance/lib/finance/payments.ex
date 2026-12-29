@@ -69,14 +69,26 @@ defmodule Finance.Payments do
     |> Repo.all()
   end
 
-  @doc "Orders already handed to the bank, newest first."
-  def list_sent_orders(%Scope{} = scope) do
+  @doc """
+  Orders already handed to the bank, newest first. `:limit` and `:offset`
+  page through them; without `:limit` all are returned.
+  """
+  def list_sent_orders(%Scope{} = scope, opts \\ []) do
     from(o in PaymentOrder,
       where: o.user_id == ^scope.user.id and o.status != "draft",
-      order_by: [desc: o.sent_at, desc: o.inserted_at],
+      order_by: [desc: o.sent_at, desc: o.inserted_at, desc: o.id],
       preload: [:account, :target_account]
     )
+    |> page(opts)
     |> Repo.all()
+  end
+
+  # SQLite accepts OFFSET only together with LIMIT.
+  defp page(query, opts) do
+    case Keyword.fetch(opts, :limit) do
+      {:ok, limit} -> query |> limit(^limit) |> offset(^Keyword.get(opts, :offset, 0))
+      :error -> query
+    end
   end
 
   def get_order!(%Scope{} = scope, id) do

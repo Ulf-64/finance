@@ -361,6 +361,42 @@ defmodule FinanceWeb.PaymentsLiveTest do
     assert has_element?(view, "#payment-order-#{order.id}", "850,00 €")
   end
 
+  test "loads further sent orders on demand", %{conn: conn, scope: scope} do
+    account = payable_account!(scope)
+    sent_at = ~U[2026-12-01 10:00:00Z]
+
+    orders =
+      for i <- 1..27 do
+        {:ok, order} = Payments.create_transfer(scope, form_attrs(account))
+
+        order
+        |> Ecto.Changeset.change(sent_at: DateTime.add(sent_at, i, :minute))
+        |> Repo.update!()
+      end
+
+    [oldest, second_oldest | _] = orders
+    newest = List.last(orders)
+
+    {:ok, view, _html} = live(conn, ~p"/payments")
+
+    assert has_element?(view, "#payment-order-#{newest.id}")
+    refute has_element?(view, "#payment-order-#{oldest.id}")
+
+    # Reloading after an action keeps the loaded rows, but not more.
+    view
+    |> element("#payment-order-#{newest.id} button", "Status aktualisieren")
+    |> render_click()
+
+    refute has_element?(view, "#payment-order-#{second_oldest.id}")
+
+    view |> element("#load-more-sent") |> render_click()
+
+    assert has_element?(view, "#payment-order-#{oldest.id}")
+    assert has_element?(view, "#payment-order-#{second_oldest.id}")
+    assert has_element?(view, "#payment-order-#{newest.id}")
+    refute has_element?(view, "#load-more-sent")
+  end
+
   test "refreshes a status on demand", %{conn: conn, scope: scope} do
     account = payable_account!(scope)
     {:ok, order} = Payments.create_transfer(scope, form_attrs(account))

@@ -21,6 +21,9 @@ defmodule FinanceWeb.PaymentsLive do
   alias Finance.Recipients
   alias Finance.Settings
 
+  # Sent orders per page; further pages load when the list end scrolls into view.
+  @sent_page_size 25
+
   @impl true
   def mount(_params, _session, socket) do
     scope = socket.assigns.current_scope
@@ -28,6 +31,7 @@ defmodule FinanceWeb.PaymentsLive do
 
     {:ok,
      socket
+     |> stream_configure(:sent, dom_id: &"payment-order-#{&1.id}")
      |> assign(
        form: nil,
        editing: nil,
@@ -39,6 +43,7 @@ defmodule FinanceWeb.PaymentsLive do
        vop: nil,
        vop_task: nil,
        sending: false,
+       sent_limit: @sent_page_size,
        save_in_outbox: settings.save_in_outbox,
        payment_actions: payment_actions(settings.save_in_outbox)
      )
@@ -72,11 +77,19 @@ defmodule FinanceWeb.PaymentsLive do
   defp load(socket) do
     scope = socket.assigns.current_scope
 
-    assign(socket,
+    # Reloads as many sent orders as are already shown, so a status change
+    # does not collapse the list the user scrolled through.
+    limit = socket.assigns.sent_limit
+    sent = Payments.list_sent_orders(scope, limit: limit)
+
+    socket
+    |> assign(
       drafts: Payments.list_drafts(scope),
-      sent: Payments.list_sent_orders(scope),
-      accounts: Payments.list_payable_accounts(scope)
+      accounts: Payments.list_payable_accounts(scope),
+      sent_any?: sent != [],
+      sent_end?: length(sent) < limit
     )
+    |> stream(:sent, sent, reset: true)
   end
 
   defp open_form(socket, editing, attrs, mode \\ nil) do
@@ -134,6 +147,27 @@ defmodule FinanceWeb.PaymentsLive do
   end
 
   @impl true
+  def handle_event("load-more-sent", _params, %{assigns: %{sent_end?: true}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("load-more-sent", _params, socket) do
+    offset = socket.assigns.sent_limit
+
+    page =
+      Payments.list_sent_orders(socket.assigns.current_scope,
+        offset: offset,
+        limit: @sent_page_size
+      )
+
+    {:noreply,
+     socket
+     |> assign(
+       sent_limit: offset + length(page),
+       sent_end?: length(page) < @sent_page_size
+     )
+     |> stream(:sent, page)}
+  end
+
   def handle_event("new", _params, socket) do
     {:noreply, open_form(socket, nil, %{}, :transfer)}
   end
@@ -1013,20 +1047,25 @@ defmodule FinanceWeb.PaymentsLive do
         </form>
       </section>
 
-      <h2 :if={@sent != []} class="mb-2 text-sm font-medium">Gesendet</h2>
+      <h2 :if={@sent_any?} class="mb-2 text-sm font-medium">Gesendet</h2>
 
       <div
-        :if={@sent == [] and @drafts == []}
+        :if={not @sent_any? and @drafts == []}
         id="payments-empty"
         class="rounded-lg border border-base-300 bg-base-100 p-8 text-center text-base-content/60"
       >
         Noch keine Zahlungen. Überweisungen erscheinen hier mit ihrem jeweiligen Status.
       </div>
 
-      <div id="payment-orders" class="space-y-3">
+      <div
+        id="payment-orders"
+        class="space-y-3"
+        phx-update="stream"
+        phx-viewport-bottom={!@sent_end? && "load-more-sent"}
+      >
         <div
-          :for={o <- @sent}
-          id={"payment-order-#{o.id}"}
+          :for={{dom_id, o} <- @streams.sent}
+          id={dom_id}
           class="rounded-lg border border-base-300 bg-base-100 p-4"
         >
           <div class="flex flex-wrap items-baseline justify-between gap-3">
@@ -1097,6 +1136,17 @@ defmodule FinanceWeb.PaymentsLive do
             {o.status_reason}
           </p>
         </div>
+      </div>
+
+      <div :if={not @sent_end?} class="flex justify-center pt-3">
+        <button
+          id="load-more-sent"
+          type="button"
+          phx-click="load-more-sent"
+          class="rounded-md border border-base-300 px-3 py-1.5 text-sm transition hover:bg-base-200"
+        >
+          Weitere Zahlungen laden
+        </button>
       </div>
 
       <div

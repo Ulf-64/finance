@@ -1,0 +1,850 @@
+{
+  "version": 2,
+  "entries": [
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/application.ex",
+      "id": "v2:db00821c505dfb63d8c9dec88ba2eec0a1fb54b8865694fbc1091cae19faf687",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/banking/enable_banking.ex",
+      "id": "v2:62f13d67563e927031ee362dff542f9e50b84d6dd17e6af96b416b8474cd6d44",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/banking/fints_directory.ex",
+      "id": "v2:280d1a7ebc63bd150931311de27332e494756518e1e9b401a4db5b4989c7db0d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:e42d39d826e878a9f1bd0d3d155d11b8e0985e5a1da3c6cf1f6400b3298f4de7",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:8a12597f8693603d848cba191301fefe16bcbc2c893dab6f663ec18c0f4be186",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:6aa726cecb2ccc8ef82aeabc63e75b33ebff6549ba0a51aaac6af87dfdf2f8f6",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:f9e14bf8c0a80b0093c38d4fdd2320e33b3f480e167bc3aad922a6b96bf6eddf",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:927ce35b86e2d3937a6e53da3eda5a2d974a58c02e1c4af16a7087b12044cee3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:aac32b5d4f2cb6499b72593d0e285490aa9ba215172205c6eec572338b34fb64",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:234716a308e367f6c59b65bbcf1aac9b401df86f29944b95437c78d33a1e01eb",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:14b1d1f933b7cc6f4a762618581da1c92071dd75d94fef00b3c813c221119c23",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:ea9cbe38bdf3a0c96279f9e44428b9f3cfd58389bf8ab49ddb17d6fe8063703a",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:4965a13bf827218ed35ceee560223bba08c91d5b4204193dccbf45465f52b304",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:1f365c001aa9e0f4f5470bc1dbbb863356b4e6bf545902dec4810acee5b26549",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:06de7daf0431dd5b9cf61f94fd5315e12eb51fb94a284f6f2451d9c6b3e153e3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/database.ex",
+      "id": "v2:8b3fb1c98cb208b0f12476a331da83f3340c2ba415015ed79550309b94cf911d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/depots/trade_republic_dump.ex",
+      "id": "v2:9bbdbec69c1a8efef5d01dab22f4db4c4acc7f2334597ddaf9b1bbec3796722e",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/depots/trade_republic_dump.ex",
+      "id": "v2:7cee47fda212f5b2fe62f743a45c197bf7ebac14d1b666a2fcc5d4da0fc22078",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:ef0fc02c6215b855bebb8879ccf68911063220395fee472a78a474b1fd21d618",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:b2f73e0cf6b9446db1c61369b3b097a1c995b0e7e6afad61d9a5604ee6eb473d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:88382d06e065962d74f462b8cda7a66822946836c913b9b168ca6decd6c0878f",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:c8cb9ec7377f4f77b4ef51a6b28bd36b6794af761022e2c4bbe4e38337372d8c",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:f0aab06a98688a716169cdcb59a24bdcdb019c7784a117e3c5c586c29feffb54",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:49eff13526900abb59f5b8069f00b112004b913033e654c57692baa06ed8e12c",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/release.ex",
+      "id": "v2:a4dfe2d69574a5b1d4b64d02f6695ed06edeab42af97edaed1134406098fc623",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "rule",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/rule/expression.ex",
+      "id": "v2:2906e0ca4a25481770e6dc3814de364abbcd3936465cb38adf1a4a04974640df",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW051"
+    },
+    {
+      "evidence": {
+        "basis": "rule",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/rule/expression.ex",
+      "id": "v2:0f234fcb064591bbc06b502c6bd2d861869fe679227c91ce1580ea00170702b3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW051"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements.ex",
+      "id": "v2:f8c0b235b2216b200d90082578bc79e070199880477b0772947366eef65d0980",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements.ex",
+      "id": "v2:0b575bcfa3e32cdf13fc8a6d93d29c345cd12c2b1cb5d296cd3f3e01815b9e11",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements.ex",
+      "id": "v2:678f416e1abff97d466e2666193a313691e488d0c324c56e0c5daa9c72234a7d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/fints.ex",
+      "id": "v2:e7da9b329dfaf5ecfa41e88f69437eec98ba24a8857cf3c7be9f8f4d3d168f7a",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/fints.ex",
+      "id": "v2:c02524bfb8bae9ab1a466182318876af22db03e4ccb3428d0071f6c750e29939",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:3db8595a592e10c61b3e10887cbd47afa09470899773fcb4219d525e13c9e0b3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:21db71fdf9870d1dca3b231174057e15385455224d85f8b84e59068ced6f049e",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:3a908d023b99d8644366b3a0d5b984c73d0a37ce79b70b8678a11abf3ad4c00b",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:90066896d1b5ec6133f696456eb9516ed2f3032fd77afcc7f86e4553fdb6af8e",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:2be6d4811d2f203c0d53b161d0084448331948241026c8fb923f224d0629d1bf",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:ae23f9cce754795e9be0700da8887752ff4ec7e3543f5a29742c57670e0a463c",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:e3de77db5a618086852a1dcb6920f4992b11ee6bfda0bc5ee598864108216dfa",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:2481362afeadec0b48d6a1ee7977ace1df0a42e14f7e28ebe8591c16fde7cfc3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:64dca085bc67190002e73a4887cf4326257a36bd56a67903331db0a9cd2a17d8",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance/lib/finance/statements/storage.ex",
+      "id": "v2:b19faa0c7b9dfa38129d6024e45f0817267410c1608257e3a7040125d8f08c74",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "medium",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/database_backup_controller.ex",
+      "id": "v2:a20b26aaa78313f8e5c50cec84686653f8293ad67e601291b7632b418a30148a",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW020"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "medium",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/depot_controller.ex",
+      "id": "v2:1f6d26368c0aff1af9d7b6e3b105f44daad97f6a491dc2011ddbc6892b44fd0e",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW028"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/depot_controller.ex",
+      "id": "v2:0aa6688f6a8eb37fa41e6275d02bfedc92bdd2bc405500c4900b5841016edfb1",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW031"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/direct_debit_controller.ex",
+      "id": "v2:7f7d508d260908fb17a1437f985d78b19d7c7bf2e25743f1e5675f2e43633d04",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW031"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "medium",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/merchant_icon_controller.ex",
+      "id": "v2:194494bf2919b49fbea016ac07e1ce0505c0abcb592bafe1f2f5128fc5948528",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW028"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/merchant_icon_controller.ex",
+      "id": "v2:549371792f7c5e4e45b5fc48665fd0df339be0ca59e9288812d5dc27128285db",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW031"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "medium",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/statement_controller.ex",
+      "id": "v2:343fbd78c179ffac73a1aaa4cd778b7715785de2aff2d3ef77b42506ea939d98",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW028"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/statement_controller.ex",
+      "id": "v2:3c5cbddc2fc41f86d4dd3b76dc9ab398a0114eba99a557746737bc8154ff30ec",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW031"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "medium",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/transaction_controller.ex",
+      "id": "v2:b5caa5c615ade67913bf6228b4fee437492bba6c6e90d7c9b92020d696f7418c",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW028"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/controllers/transaction_controller.ex",
+      "id": "v2:2117dfa1d69306b5f1c0b65c6f3cf379bb739e51ce3e2053ad6f361d4c9c3a81",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW031"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/direct_debit_live.ex",
+      "id": "v2:4a96d706fd97bdfa4736e1ad62b5cbc03ec21f1240faf723eb3418768fbe9ea3",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/log_live.ex",
+      "id": "v2:bfac563693faf328bf62a2dfef47b9c7db36aa08f020c1fd53d15c6503da3572",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/merchant_live.ex",
+      "id": "v2:f5b9f48e6075c4e33cd54b69c13e7ec758ba6246d4aac475a29c1fc1e219d9ee",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/money_money_import_live.ex",
+      "id": "v2:3c492646398034ee0b206aae5c23f2ca968ec220627783631b3465b990ea3a65",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/money_money_import_live.ex",
+      "id": "v2:7f2c3cdee4ac1866c63d1b1689a712060a64146fd8fea2dca0af9d9fa1d6d7f4",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/money_money_import_live.ex",
+      "id": "v2:21fc8f8d7faf85548a3cee3bcc228eafad47e7ab454947c781c72fcdf4d79563",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/money_money_import_live.ex",
+      "id": "v2:161e6fed38fa48a464659083bcba39ceec66c7c3444e8f93a545e202731e5e0b",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/money_money_import_live.ex",
+      "id": "v2:40109f9c27d3ddf28ce3eec1ace63c5dec7ff85060cdc5ea1c2863a713047282",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/statement_live.ex",
+      "id": "v2:36b3cc435f09b0f75d7a92ca6e0f9adcfa73891246d10c70569a39e605ddfbe6",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "unresolved",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/live/transaction_import_live.ex",
+      "id": "v2:14982e6c7c50602eda9ab207166cac053057dfaad887a7ab5e863bb9c8939c7d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW019"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "high",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/router.ex",
+      "id": "v2:a0043296ae69ee6e861f33021375d94d4ac703c0265e834a31b1e1dcf8522119",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW003"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "high",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "apps/finance_web/lib/finance_web/router.ex",
+      "id": "v2:1015c601c84f8668cae1efc5ebe48f894a655de2f2f86ef6d265962dfac29f6d",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW004"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "high",
+        "path_digest": null
+      },
+      "expires": "2027-06-30",
+      "file": "config/prod.exs",
+      "id": "v2:941082bc1798b1420b79580e7345d24a7af6b3389833804f026dfb86b25792f1",
+      "owner": "maintainers",
+      "reason": "Findings present when Sobelow was introduced; review each before expiry",
+      "rule_id": "SBLW009"
+    }
+  ]
+}

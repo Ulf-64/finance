@@ -12,6 +12,8 @@ check:
   variables:
     MIX_ENV: test
     LANG: C.UTF-8
+    # Full history: credo diff needs the commit the branch started from.
+    GIT_DEPTH: 0
   cache:
     key:
       files:
@@ -33,6 +35,17 @@ check:
     # Fails on retired packages and dependencies with security advisories.
     - mix hex.audit
     - mix format --check-formatted
+    # Credo fails only on issues the change adds: merge requests compare with
+    # their branch point, main with the commit before the merge.
+    - |
+      if [ -n "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]; then
+        git fetch --quiet origin "+refs/heads/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME:refs/remotes/origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        mix credo diff --from-git-merge-base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --strict
+      else
+        mix credo diff --from-git-ref HEAD~1 --strict
+      fi
+    # Sobelow fails on any finding missing from the reviewed baseline.
+    - mix sobelow --workspace --baseline .sobelow-baseline.json --exit low --quiet
     # The fints tests start the finance app but their test alias does not
     # migrate, and they run first: create the fresh test DB up front.
     - mix do ecto.create --quiet, ecto.migrate --quiet

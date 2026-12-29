@@ -58,7 +58,10 @@ defmodule Finance.Umbrella.MixProject do
   defp deps do
     [
       # Required to run "mix format" on ~H/.heex files from the umbrella root
-      {:phoenix_live_view, ">= 0.0.0"}
+      {:phoenix_live_view, ">= 0.0.0"},
+      # Static analysis for `mix precommit` and CI
+      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
+      {:sobelow, "~> 0.20", only: [:dev, :test], runtime: false}
     ]
   end
 
@@ -82,6 +85,11 @@ defmodule Finance.Umbrella.MixProject do
         "compile --warnings-as-errors",
         "deps.unlock --check-unused",
         "format --check-formatted",
+        # Credo and Sobelow fail only on findings that are new: Credo compares
+        # with the branch point from main, Sobelow skips the reviewed findings
+        # in .sobelow-baseline.json.
+        "credo diff --from-git-merge-base main --strict",
+        "sobelow --workspace --baseline .sobelow-baseline.json --exit low --quiet",
         "test"
       ]
     ]

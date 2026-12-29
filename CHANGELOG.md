@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Direct debits: the sequence type (FRST, RCUR, FNAL, OOFF) always comes from
+  the mandate and is shown read-only in the form. Before, the form offered a
+  choice that it reset to the mandate's value on the next change.
+
 ## 0.3.24
 
 - Scheduled transfers over FinTS: a transfer with "Ausführung am" after today

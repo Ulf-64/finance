@@ -280,13 +280,14 @@ defmodule FinanceWeb.DirectDebitLive do
             <.input
               field={@form[:sequence_type]}
               type="select"
-              label="Sequenz"
+              label="Sequenz (aus dem Mandat)"
               options={sequence_options()}
+              disabled
             />
           </div>
 
           <p class="my-3 text-xs text-base-content/60">
-            Zahlungspflichtiger, IBAN und Mandatsdatum kommen aus dem Mandat.
+            Zahlungspflichtiger, IBAN, Mandatsdatum und Sequenz kommen aus dem Mandat.
             Nach dem Export ist die Lastschrift nicht mehr änderbar.
           </p>
 

@@ -5,6 +5,10 @@ from the Finance app.
 
 ## Unreleased
 
+- `FinTS.Transfers.execute/3` sends a transfer with
+  `requested_execution_date` as scheduled SEPA transfer (`HKCSE`) instead of
+  `HKCCS`, with the same VoP and TAN flow. An instant transfer with a date
+  returns `{:error, :instant_with_execution_date}`.
 - Normal transfers (`HKCCS`) without a requested date now use the DK
   placeholder `1999-01-01` as execution date too, instead of today. DKB
   rejected today's date with 9150 ("Ausführungsdatum darf nicht belegt

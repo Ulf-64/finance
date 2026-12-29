@@ -513,6 +513,15 @@ defmodule FinTS.Segments do
      ]}
   end
 
+  def definition("HKCSE", 1) do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:sepa_descriptor, :an, []},
+       {:sepa_pain_message, :bin, []}
+     ]}
+  end
+
   def definition("HKIPZ", 1) do
     {:ok,
      [

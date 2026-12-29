@@ -3,7 +3,8 @@ defmodule FinTS.Transfers do
   Sends one SEPA transfer with Verification of Payee.
 
   The first message contains `HKVPP` and the payment order (`HKCCS` for a
-  normal transfer, `HKIPZ` for instant). The bank answers with `HIVPP` and a
+  normal transfer, `HKCSE` for a scheduled one with `requested_execution_date`,
+  `HKIPZ` for instant). The bank answers with `HIVPP` and a
   TAN challenge; a name deviation is returned as a `"vop"` challenge. After
   the VoP decision the client sends `HKVPA` with the VoP id plus `HKTAN`.
 
@@ -42,7 +43,7 @@ defmodule FinTS.Transfers do
 
   defp do_execute(session, params, opts) do
     instant? = param(params, :instant) == true
-    type = if instant?, do: "HKIPZ", else: "HKCCS"
+    type = order_type(instant?, param(params, :requested_execution_date))
     payment = payment(session, params, opts, instant?)
 
     pain = Sepa.pain_001(payment)
@@ -117,14 +118,27 @@ defmodule FinTS.Transfers do
     end
   end
 
+  defp order_type(true, _date), do: "HKIPZ"
+  defp order_type(false, nil), do: "HKCCS"
+  defp order_type(false, _date), do: "HKCSE"
+
   ## Continuation
 
   defp validate(params) do
     required = [:account_iban, :creditor_iban, :creditor_name, :amount, :remittance]
 
     case Enum.find(required, &(param(params, &1) in [nil, ""])) do
-      nil -> validate_amount(param(params, :amount))
+      nil -> validate_schedule(params)
       missing -> {:error, {:missing_param, missing}}
+    end
+  end
+
+  # Instant transfers execute immediately; HKIPZ has no scheduled variant.
+  defp validate_schedule(params) do
+    if param(params, :instant) == true and param(params, :requested_execution_date) do
+      {:error, :instant_with_execution_date}
+    else
+      validate_amount(param(params, :amount))
     end
   end
 

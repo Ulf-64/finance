@@ -577,6 +577,10 @@ defmodule FinanceWeb.PaymentsLive do
   defp error_message({:invalid_amount, _amount}),
     do: "Ungültiger Betrag: erlaubt sind positive Beträge mit höchstens zwei Nachkommastellen."
 
+  defp error_message(:instant_with_execution_date),
+    do:
+      "Echtzeitüberweisungen werden sofort ausgeführt und können nicht terminiert werden. Leere das Datum oder wähle SEPA-Überweisung."
+
   defp error_message({:missing_param, key}),
     do: "Pflichtfeld fehlt: #{key}"
 

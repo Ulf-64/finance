@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.25
 
 - Payments: the "Gesendet" list loads 25 payments at first and fetches more
   when its end scrolls into view (or via "Weitere Zahlungen laden"), like

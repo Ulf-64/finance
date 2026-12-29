@@ -133,6 +133,32 @@ defmodule FinanceWeb.StatementLiveTest do
     refute has_element?(view, "#statement-unread-banner")
   end
 
+  test "opening a statement in a new tab marks it as read", %{conn: conn, scope: scope} do
+    first = statement_fixture(scope, "a.pdf", @pdf <> "a")
+    second = statement_fixture(scope, "b.pdf", @pdf <> "b")
+
+    {:ok, view, _html} = live(conn, ~p"/statements")
+
+    view |> element("#open-statement-#{first.id}") |> render_click()
+    assert Statements.get!(scope, first.id).visited
+
+    view |> element("#open-thumbnail-#{second.id}") |> render_click()
+    assert Statements.get!(scope, second.id).visited
+    refute has_element?(view, "#statement-unread-banner")
+  end
+
+  test "opening from the preview keeps the link to the file", %{conn: conn, scope: scope} do
+    statement = statement_fixture(scope)
+    {:ok, view, _html} = live(conn, ~p"/statements")
+
+    view |> element("#preview-statement-#{statement.id}") |> render_click()
+
+    assert has_element?(
+             view,
+             "#open-preview[href='/statements/#{statement.id}/file'][target=_blank]"
+           )
+  end
+
   test "moves a statement", %{conn: conn, scope: scope} do
     first = statement_fixture(scope, "a.pdf", @pdf <> "a")
     second = statement_fixture(scope, "b.pdf", @pdf <> "b")

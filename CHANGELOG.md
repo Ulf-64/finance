@@ -5,6 +5,12 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Statements: opening a statement in a new tab (the "Öffnen" button or the
+  thumbnail) now marks it as read, like the preview does.
+- Fixed UI texts that promised more than the app does: the auto-refresh hint
+  in the settings said PSD2 connections keep syncing when the switch is off,
+  the statements subtitle mentioned a search that does not exist, and the
+  depots subtitle claimed prices are fetched automatically.
 - Page help: a help button at the bottom right (or the `h` key) opens a panel
   next to the page that explains it: what it shows, common tasks, terms and
   shortcuts. The main pages have help texts, written in Markdown under

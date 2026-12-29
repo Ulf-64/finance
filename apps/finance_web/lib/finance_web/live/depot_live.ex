@@ -419,7 +419,7 @@ defmodule FinanceWeb.DepotLive do
     <Layouts.app flash={@flash} current_view={__MODULE__} wide>
       <.header>
         Depots
-        <:subtitle>Wertpapierdepots und Positionen — Kurse werden automatisch abgerufen</:subtitle>
+        <:subtitle>Wertpapierdepots und Positionen — Kurse holst du über „Aktualisieren“</:subtitle>
         <:actions>
           <div class="flex flex-wrap items-center gap-2">
             <.link

@@ -118,6 +118,12 @@ defmodule FinanceWeb.StatementLive do
     {:noreply, assign(socket, :preview_id, preview)}
   end
 
+  # The link opens the file in a new tab; the click also marks it as read.
+  def handle_event("open", %{"id" => id}, socket) do
+    Statements.mark_visited(socket.assigns.current_scope, id)
+    {:noreply, load_statements(socket)}
+  end
+
   def handle_event("close_preview", _params, socket) do
     {:noreply, assign(socket, :preview_id, nil)}
   end
@@ -299,7 +305,7 @@ defmodule FinanceWeb.StatementLive do
     <Layouts.app flash={@flash} current_view={__MODULE__} wide>
       <.header>
         Kontoauszüge
-        <:subtitle>PDF-Auszüge lokal ablegen, ansehen und durchsuchen</:subtitle>
+        <:subtitle>PDF-Auszüge lokal ablegen und ansehen</:subtitle>
         <:actions>
           <.link
             id="statement-settings-link"
@@ -468,6 +474,7 @@ defmodule FinanceWeb.StatementLive do
           <h2 class="text-sm font-medium">Vorschau</h2>
           <div class="flex items-center gap-2 print:hidden">
             <.link
+              id="open-preview"
               href={~p"/statements/#{@preview_id}/file"}
               target="_blank"
               class="rounded-md border border-base-300 px-3 py-1.5 text-xs hover:bg-base-200"
@@ -532,8 +539,11 @@ defmodule FinanceWeb.StatementLive do
                 class="pointer-events-none h-full w-full"
               ></iframe>
               <.link
+                id={"open-thumbnail-#{statement.id}"}
                 href={~p"/statements/#{statement.id}/file"}
                 target="_blank"
+                phx-click="open"
+                phx-value-id={statement.id}
                 class="absolute inset-0"
                 aria-label={"#{statement.name} öffnen"}
               ></.link>
@@ -660,8 +670,11 @@ defmodule FinanceWeb.StatementLive do
                   Vorschau
                 </button>
                 <.link
+                  id={"open-statement-#{statement.id}"}
                   href={~p"/statements/#{statement.id}/file"}
                   target="_blank"
+                  phx-click="open"
+                  phx-value-id={statement.id}
                   class="rounded-md border border-base-300 px-2 py-1 text-xs hover:bg-base-200"
                 >
                   Öffnen

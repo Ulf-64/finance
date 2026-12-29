@@ -1283,7 +1283,7 @@ defmodule FinanceWeb.ConnectLive do
           class="mt-3 rounded-md border border-base-300 bg-base-200/40 p-3 text-xs text-base-content/60"
         >
           Für diese Bank ist kein automatischer Zugang hinterlegt. Du kannst ein Offline-Konto
-          anlegen; die FinTS-Einrichtung läuft weiterhin über die Kommandozeile (docs/banking.md).
+          anlegen.
         </p>
 
         <div class="mt-4">

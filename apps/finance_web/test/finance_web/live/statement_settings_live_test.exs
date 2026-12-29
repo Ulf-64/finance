@@ -57,7 +57,7 @@ defmodule FinanceWeb.StatementSettingsLiveTest do
            |> element(
              "#statement-setting-form-#{account.id} #statement-manual-hint-#{account.id}"
            )
-           |> render() =~ "Nur Erinnerung, Abruf manuell"
+           |> render() =~ "Kein automatischer Abruf, nur über „Jetzt abrufen“"
   end
 
   test "saves the settings of an account", %{conn: conn, scope: scope} do

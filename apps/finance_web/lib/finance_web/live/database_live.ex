@@ -145,7 +145,7 @@ defmodule FinanceWeb.DatabaseLive do
         </div>
 
         <p :if={@backups == []} class="text-sm text-base-content/70">
-          Noch keine Sicherungen vorhanden. Automatische Sicherungen laufen täglich um 03:00 Uhr.
+          Noch keine Sicherungen vorhanden. Automatische Sicherungen laufen täglich um 03:00 Uhr UTC.
         </p>
 
         <ul :if={@backups != []} class="divide-y divide-base-200">

@@ -2,7 +2,7 @@ defmodule FinanceWeb.MatchLive do
   @moduledoc """
   Review surface for `Finance.Transactions.MatchDetector`:
 
-    * duplicates — the same amount booked twice within a week
+    * duplicates — the same amount booked twice within three days
     * refunds — an incoming payment that pays back an earlier expense
 
   Confirming or dismissing a pair is the only thing stored; the candidates

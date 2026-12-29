@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.23
 
 - Statements: opening a statement in a new tab (the "Öffnen" button or the
   thumbnail) now marks it as read, like the preview does.

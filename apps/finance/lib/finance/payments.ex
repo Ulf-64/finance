@@ -553,10 +553,20 @@ defmodule Finance.Payments do
       amount: order.amount,
       remittance: order.remittance,
       end_to_end_id: order.end_to_end_id,
-      requested_execution_date: order.requested_execution_date,
+      requested_execution_date: fints_execution_date(order.requested_execution_date),
       instant: PaymentOrder.instant?(order),
       internal: PaymentOrder.internal?(order)
     }
+  end
+
+  # A date after today makes FinTS send a scheduled transfer (HKCSE), which
+  # needs at least one day lead time. Today or a past date (e.g. a standing
+  # order draft sent on its due date) means "execute now".
+  defp fints_execution_date(nil), do: nil
+
+  defp fints_execution_date(date) do
+    today = "Europe/Berlin" |> DateTime.now!(Tzdata.TimeZoneDatabase) |> DateTime.to_date()
+    if Date.after?(date, today), do: date
   end
 
   defp schedule_fints_sync(scope, profile) do

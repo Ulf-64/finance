@@ -38,8 +38,7 @@ defmodule FinTS.TransfersTest do
         creditor_name: "REWE Markt GmbH",
         amount: "12.34",
         remittance: "Wocheneinkauf",
-        end_to_end_id: "E2E-123",
-        requested_execution_date: ~D[2026-11-21]
+        end_to_end_id: "E2E-123"
       }
     }
   end
@@ -195,6 +194,50 @@ defmodule FinTS.TransfersTest do
                on_challenge: fn _challenge -> "987654" end,
                on_vop: fn _challenge -> :reject end
              )
+  end
+
+  test "sends a transfer with an execution date as scheduled HKCSE", %{
+    session: session,
+    params: params
+  } do
+    parent = self()
+
+    transport = fn _url, body, _opts ->
+      request = Wire.decode!(body)
+      send(parent, {:request, request})
+      types = request |> inner_segments() |> Enum.map(&segment_type/1)
+      {:ok, File.read!(if "HKVPA" in types, do: @confirm, else: @vop)}
+    end
+
+    params = Map.put(params, :requested_execution_date, ~D[2027-01-15])
+
+    assert {:ok, %{"status" => "accepted"}, _session} =
+             Transfers.execute(%{session | transport: transport}, params,
+               on_challenge: fn _challenge -> "987654" end,
+               bics: %{"20041111" => "COBADEHDXXX"}
+             )
+
+    assert_receive {:request, check_request}
+    check_inner = inner_segments(check_request)
+    assert types(check_inner) == ["HNSHK", "HKVPP", "HKCSE", "HKTAN", "HNSHA"]
+
+    hkcse = Enum.find(check_inner, &(segment_type(&1) == "HKCSE"))
+    assert {:ok, hkcse} = Segments.decode(hkcse)
+    assert hkcse.fields.account.iban == params.account_iban
+    assert hkcse.fields.sepa_pain_message =~ "<ReqdExctnDt>2027-01-15</ReqdExctnDt>"
+
+    hktan = Enum.find(check_inner, &(segment_type(&1) == "HKTAN"))
+    assert {:ok, hktan} = Segments.decode(hktan)
+    assert hktan.fields.segment_type == "HKCSE"
+  end
+
+  test "rejects an instant transfer with an execution date", %{
+    session: session,
+    params: params
+  } do
+    params = Map.merge(params, %{instant: true, requested_execution_date: ~D[2027-01-15]})
+
+    assert Transfers.execute(session, params) == {:error, :instant_with_execution_date}
   end
 
   test "rejects missing transfer parameters", %{session: session} do

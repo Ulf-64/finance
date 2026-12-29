@@ -186,6 +186,62 @@ defmodule Finance.PaymentsFintsTest do
       assert_instant_request(payment_request)
     end
 
+    test "sends a future execution date as scheduled HKCSE", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      transport = stubbed_fints(scope, connection)
+      date = Date.add(Date.utc_today(), 7)
+
+      {:ok, order} =
+        Payments.create_draft(scope, attrs(account, %{"requested_execution_date" => date}))
+
+      assert {:ok, [%{status: "accepted"}]} =
+               Payments.send_orders_fints(scope, [order.id],
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert_receive {:request, _login}
+      assert_receive {:request, payment_request}
+      segments = inner_segments(payment_request)
+      payment = Enum.find(segments, &(segment_type(&1) == "HKCSE"))
+      assert {:ok, payment} = Segments.decode(payment)
+
+      assert payment.fields.sepa_pain_message =~
+               "<ReqdExctnDt>#{Date.to_iso8601(date)}</ReqdExctnDt>"
+    end
+
+    test "sends a past execution date as immediate HKCCS", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      transport = stubbed_fints(scope, connection)
+
+      {:ok, order} =
+        Payments.create_draft(
+          scope,
+          attrs(account, %{"requested_execution_date" => Date.add(Date.utc_today(), -2)})
+        )
+
+      assert {:ok, [_sent]} =
+               Payments.send_orders_fints(scope, [order.id],
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert_receive {:request, _login}
+      assert_receive {:request, payment_request}
+      segments = inner_segments(payment_request)
+      payment = Enum.find(segments, &(segment_type(&1) == "HKCCS"))
+      assert {:ok, payment} = Segments.decode(payment)
+      assert payment.fields.sepa_pain_message =~ "<ReqdExctnDt>1999-01-01</ReqdExctnDt>"
+    end
+
     test "hands TAN challenges to on_challenge as the shared challenge map", %{
       scope: scope,
       account: account,

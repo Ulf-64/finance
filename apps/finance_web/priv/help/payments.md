@@ -26,7 +26,7 @@ Hier bereitest du SEPA-Überweisungen und Umbuchungen zwischen deinen eigenen Ko
 - **Entwurf:** eine gespeicherte, noch nicht gesendete Zahlung. Der Betrag wird vorher nicht reserviert.
 - **Sammelauftrag:** Mehrere Entwürfe vom selben Konto werden mit einer einzigen Freigabe gesendet. Über FinTS geht das nicht; dort sendest du Entwürfe einzeln.
 - **Namensabgleich:** Kennt die Bank für die IBAN einen anderen Namen als den eingetragenen, erscheint dieser Dialog. Prüfe den Empfänger; **Trotzdem freigeben** sendet die Zahlung, **Abbrechen** stoppt sie.
-- **Ausführung am:** optionales Datum, an dem die Bank die Zahlung ausführen soll.
+- **Ausführung am:** optionales Datum, an dem die Bank die Zahlung ausführen soll. Bei FinTS-Konten wird daraus eine Terminüberweisung, wenn das Datum nach heute liegt; heute oder ein vergangenes Datum führt die Bank sofort aus. Echtzeitüberweisungen lassen sich nicht terminieren.
 
 ## Tipps
 

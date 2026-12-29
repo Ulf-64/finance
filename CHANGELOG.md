@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Scheduled transfers over FinTS: a transfer with "Ausführung am" after today
+  is sent as a scheduled SEPA transfer (HKCSE) and executed by the bank on
+  that date. Today or a past date executes immediately; instant transfers
+  with a future date are refused with a clear message.
 - FinTS transfers without an execution date no longer fail at DKB with
   "Ausführungsdatum darf nicht belegt werden": normal transfers now send the
   DK placeholder for "no date" instead of today, like instant transfers.

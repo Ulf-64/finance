@@ -449,9 +449,9 @@ defmodule FinanceWeb.SettingsLive do
                   label="Konten automatisch aktualisieren"
                 />
                 <p class="text-xs text-base-content/60">
-                  Aktive PSD2-Verbindungen werden weiterhin alle zwölf Stunden im Hintergrund
-                  abgeglichen. „Jetzt synchronisieren“ an einer Verbindung bleibt unabhängig davon
-                  möglich.
+                  Wenn eingeschaltet, werden aktive PSD2-Verbindungen alle zwölf Stunden im
+                  Hintergrund abgeglichen. „Jetzt synchronisieren“ an einer Verbindung bleibt
+                  unabhängig davon möglich.
                 </p>
               </section>
             <% end %>

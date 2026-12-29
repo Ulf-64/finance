@@ -7,13 +7,13 @@ Hier legst du deine PDF-Kontoauszüge ab, sortiert nach Bank. Du kannst sie anse
 - **Hinweis oben:** wie viele Auszüge du noch nicht angesehen hast.
 - **Upload-Bereich:** zum Hochladen neuer PDF-Dateien.
 - **Auszüge je Bank:** eine Karte pro Auszug mit kleiner Vorschau, Name, Auszugsdatum, ggf. Auszugsnummer, Konto und Dateigröße. Auszüge ohne Bankangabe stehen unter **Ohne Bank**.
-- **Neu:** der Auszug ist noch nicht als gelesen markiert. **Öffnen** allein ändert das nicht, **Vorschau** schon.
+- **Neu:** der Auszug ist noch nicht als gelesen markiert. Sobald du ihn mit **Vorschau** oder **Öffnen** ansiehst, verschwindet die Markierung.
 - **Quittung offen:** die Bank erwartet eine Empfangsbestätigung für diesen Auszug.
 
 ## So geht's
 
 - **Auszug hochladen:** optional **Konto** und **Auszugsdatum** wählen, dann PDF-Dateien in das Feld ziehen oder anklicken und **Hochladen**. Bis zu 10 Dateien zu je höchstens 20 MB.
-- **Ansehen:** **Vorschau** zeigt den Auszug auf der Seite und markiert ihn als gelesen. **Öffnen** zeigt das PDF in einem neuen Tab.
+- **Ansehen:** **Vorschau** zeigt den Auszug auf der Seite und markiert ihn als gelesen. **Öffnen** (oder ein Klick auf das Vorschaubild) zeigt das PDF in einem neuen Tab und markiert es ebenfalls als gelesen.
 - **Drucken:** in der Vorschau **Drucken**.
 - **Gelesen-Status ändern:** **Gelesen** bzw. **Ungelesen** an der Karte, oder **Alle Kontoauszüge als gelesen markieren** im Hinweis oben.
 - **Umbenennen:** Stiftsymbol neben dem Namen, ändern, **OK**.

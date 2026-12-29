@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.24
 
 - Scheduled transfers over FinTS: a transfer with "Ausführung am" after today
   is sent as a scheduled SEPA transfer (HKCSE) and executed by the bank on

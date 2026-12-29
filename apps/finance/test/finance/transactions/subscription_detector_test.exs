@@ -813,6 +813,9 @@ defmodule Finance.Transactions.SubscriptionDetectorTest do
       assert sub.occurrences == 5
       assert sub.status == :active
       assert sub.counterparty == new
+
+      assert Enum.sort(sub.grouping_keys) ==
+               Enum.sort([String.downcase(old), String.downcase(new)])
     end
 
     test "card payments sharing an acquirer IBAN are not merged" do

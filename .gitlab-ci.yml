@@ -1,6 +1,5 @@
-# Checks merge requests and main the same way `mix precommit` does, except
-# that formatting is only checked, never rewritten. CI does not build or
-# deploy the Docker image: that stays a manual step on the Mac.
+# Checks merge requests and main the same way `mix precommit` does. CI does
+# not build or deploy the Docker image: that stays a manual step on the Mac.
 
 workflow:
   rules:
@@ -31,6 +30,8 @@ check:
     # --force: a cached _build must not hide warnings in our own apps.
     - mix compile --warnings-as-errors --force
     - mix deps.unlock --check-unused
+    # Fails on retired packages and dependencies with security advisories.
+    - mix hex.audit
     - mix format --check-formatted
     # The fints tests start the finance app but their test alias does not
     # migrate, and they run first: create the fresh test DB up front.

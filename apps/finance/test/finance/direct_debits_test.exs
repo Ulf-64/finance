@@ -97,6 +97,29 @@ defmodule Finance.DirectDebitsTest do
       assert Decimal.equal?(collection.amount, Decimal.new("120.50"))
     end
 
+    test "takes the sequence type from the mandate", %{scope: scope, account: account} do
+      {:ok, mandate} = DirectDebits.create_mandate(scope, mandate_attrs())
+
+      assert {:ok, collection} =
+               DirectDebits.create_collection(
+                 scope,
+                 collection_attrs(account, mandate, %{"sequence_type" => "OOFF"})
+               )
+
+      assert collection.sequence_type == "RCUR"
+
+      {:ok, _mandate} = DirectDebits.update_mandate(scope, mandate, %{"sequence_type" => "FNAL"})
+
+      assert {:ok, collection} =
+               DirectDebits.update_collection(
+                 scope,
+                 collection,
+                 collection_attrs(account, mandate, %{"sequence_type" => "FRST"})
+               )
+
+      assert collection.sequence_type == "FNAL"
+    end
+
     test "refuses an inactive mandate", %{scope: scope, account: account} do
       {:ok, mandate} = DirectDebits.create_mandate(scope, mandate_attrs(%{"active" => false}))
 

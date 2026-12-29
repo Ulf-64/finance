@@ -18,7 +18,7 @@ Hier pflegst du die SEPA-Lastschriftmandate, mit denen du selbst Geld einziehst.
 
 - **Gläubiger-ID:** deine eigene Kennung als Lastschrift-Einreicher, die du bei der Bundesbank beantragst.
 - **Mandatsreferenz:** die eindeutige Kennung des Mandats, höchstens 35 Zeichen. Pro Gläubiger-ID darf jede Referenz nur einmal vorkommen.
-- **Sequenz:** Erstlastschrift (FRST), Folgelastschrift (RCUR), letzte Lastschrift (FNAL) oder Einmallastschrift (OOFF). Sie dient als Vorgabe für neue Lastschriften.
+- **Sequenz:** Erstlastschrift (FRST), Folgelastschrift (RCUR), letzte Lastschrift (FNAL) oder Einmallastschrift (OOFF). Lastschriften übernehmen sie aus dem Mandat; ändern kannst du sie nur hier.
 - **Verfahren:** SEPA Core (CORE) ist das Standardverfahren; SEPA B2B (B2B) gibt es nur zwischen Unternehmen.
 
 ## Tipps

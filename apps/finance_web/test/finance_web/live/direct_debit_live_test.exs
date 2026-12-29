@@ -44,8 +44,7 @@ defmodule FinanceWeb.DirectDebitLiveTest do
       "mandate_id" => to_string(mandate.id),
       "amount" => "120.50",
       "collection_date" => "2026-11-15",
-      "remittance" => "Miete November",
-      "sequence_type" => "RCUR"
+      "remittance" => "Miete November"
     }
   end
 
@@ -71,6 +70,28 @@ defmodule FinanceWeb.DirectDebitLiveTest do
     assert [collection] = DirectDebits.list_draft_collections(scope)
     assert has_element?(view, "#collection-#{collection.id}", "Max Mustermann")
     assert has_element?(view, "#collection-#{collection.id}", "Entwurf")
+  end
+
+  test "shows the mandate's sequence read-only", %{conn: conn, scope: scope} do
+    account = account!(scope)
+    mandate = mandate!(scope, %{"sequence_type" => "FRST"})
+
+    {:ok, view, _html} = live(conn, ~p"/payments/direct-debits")
+    view |> element("#new-collection") |> render_click()
+
+    view
+    |> element("#collection-form")
+    |> render_change(%{"collection" => %{"account_id" => account.id, "mandate_id" => mandate.id}})
+
+    assert has_element?(
+             view,
+             "#collection-form select[name='collection[sequence_type]'][disabled]"
+           )
+
+    assert has_element?(
+             view,
+             "#collection-form select[name='collection[sequence_type]'] option[value='FRST'][selected]"
+           )
   end
 
   test "rejects a collection without a mandate", %{conn: conn, scope: scope} do

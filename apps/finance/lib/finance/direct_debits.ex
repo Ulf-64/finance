@@ -106,7 +106,10 @@ defmodule Finance.DirectDebits do
     Collection.changeset(collection, attrs)
   end
 
-  @doc "Stores a collection as a draft, copying the mandate details onto it."
+  @doc """
+  Stores a collection as a draft, copying the mandate details onto it. The
+  sequence type always comes from the mandate.
+  """
   def create_collection(%Scope{} = scope, attrs) do
     with {:ok, account} <- owned_account(scope, attrs),
          {:ok, mandate} <- collectable_mandate(scope, attrs) do
@@ -203,7 +206,6 @@ defmodule Finance.DirectDebits do
     |> Map.merge(mandate_snapshot(mandate))
     |> Map.merge(%{
       "account_id" => account.id,
-      "sequence_type" => presence(attrs["sequence_type"]) || mandate.sequence_type,
       "local_instrument" => presence(attrs["local_instrument"]) || mandate.local_instrument
     })
   end

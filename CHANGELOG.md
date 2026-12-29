@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Payments: the "Gesendet" list loads 25 payments at first and fetches more
+  when its end scrolls into view (or via "Weitere Zahlungen laden"), like
+  the transactions. Drafts in the outbox are always shown in full.
 - Direct debits: the sequence type (FRST, RCUR, FNAL, OOFF) always comes from
   the mandate and is shown read-only in the form. Before, the form offered a
   choice that it reset to the mandate's value on the next change.

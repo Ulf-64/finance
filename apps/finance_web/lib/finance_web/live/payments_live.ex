@@ -16,6 +16,7 @@ defmodule FinanceWeb.PaymentsLive do
 
   alias Finance.Payments
   alias Finance.Payments.PaymentOrder
+  alias Finance.Payments.SmartPaste
   alias Finance.PaymentTemplates
   alias Finance.Recipients
   alias Finance.Settings
@@ -182,6 +183,35 @@ defmodule FinanceWeb.PaymentsLive do
        socket.assigns.editing,
        template_attrs(template, socket.assigns.accounts),
        :transfer
+     )}
+  end
+
+  # SmartPaste: the hook sends the clipboard text; recognised fields replace
+  # the current values, everything else in the form stays. The BIC belongs to
+  # the pasted IBAN, so an old one is cleared when the text has none.
+  def handle_event("smart-paste", %{"text" => text}, socket) do
+    case SmartPaste.parse(text) do
+      {:ok, pasted} ->
+        pasted = Map.put_new(pasted, "creditor_bic", "")
+        attrs = Map.merge(socket.assigns.form.params, pasted)
+
+        {:noreply,
+         socket
+         |> open_form(socket.assigns.editing, attrs, :transfer)
+         |> put_flash(:info, "Bankverbindung aus der Zwischenablage übernommen.")}
+
+      :error ->
+        {:noreply,
+         put_flash(socket, :error, "In der Zwischenablage wurde keine gültige IBAN gefunden.")}
+    end
+  end
+
+  def handle_event("smart-paste-denied", _params, socket) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       "Kein Zugriff auf die Zwischenablage. Drücke ⌘V bzw. Strg+V, während kein Eingabefeld ausgewählt ist."
      )}
   end
 
@@ -778,22 +808,34 @@ defmodule FinanceWeb.PaymentsLive do
               true -> "Neue Überweisung"
             end}
           </h2>
-          <form
-            :if={@templates != [] and @form_mode == :transfer}
-            id="template-picker"
-            phx-change="use-template"
-          >
-            <select
-              name="template_id"
-              class={input_class() <> " w-auto py-1.5"}
-              aria-label="Vorlage übernehmen"
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              :if={@form_mode == :transfer}
+              id="smart-paste"
+              type="button"
+              phx-hook="SmartPaste"
+              title="Bankverbindung, z. B. aus einer Rechnung, aus der Zwischenablage übernehmen (⌘V)"
+              class="inline-flex items-center gap-1.5 rounded-md border border-base-300 px-3 py-1.5 text-sm transition hover:bg-base-200"
             >
-              <option value="">Vorlage übernehmen …</option>
-              <option :for={t <- @templates} value={t.id}>
-                {if t.group, do: "#{t.group.name} · "}{t.name}
-              </option>
-            </select>
-          </form>
+              <.icon name="hero-clipboard-document" class="size-4" /> Einfügen aus Zwischenablage
+            </button>
+            <form
+              :if={@templates != [] and @form_mode == :transfer}
+              id="template-picker"
+              phx-change="use-template"
+            >
+              <select
+                name="template_id"
+                class={input_class() <> " w-auto py-1.5"}
+                aria-label="Vorlage übernehmen"
+              >
+                <option value="">Vorlage übernehmen …</option>
+                <option :for={t <- @templates} value={t.id}>
+                  {if t.group, do: "#{t.group.name} · "}{t.name}
+                </option>
+              </select>
+            </form>
+          </div>
         </div>
 
         <.form for={@form} id="payment-order-form" phx-change="validate" phx-submit="save">

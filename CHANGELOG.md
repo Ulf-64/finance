@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- SmartPaste for transfers: copy the bank details of an invoice and use
+  "Einfügen aus Zwischenablage" (or ⌘V/Ctrl+V outside a text field) in the
+  transfer form. Recipient, IBAN, BIC, amount and remittance are filled in
+  where found; the IBAN must have valid check digits.
 - Fixed more UI texts that did not match the behaviour: the statement
   download hint promised a reminder that is never sent, the database page
   gave the backup time without saying it is UTC, the file import listed

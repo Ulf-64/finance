@@ -271,6 +271,13 @@ defmodule Finance.Liquidity do
     # count as variable spending either.
     claimed = claim(claimed, subscriptions)
 
+    # A direct debit series can hold older spellings of the creditor than its
+    # label; without them those bookings would also count as variable spend.
+    claimed =
+      subscriptions
+      |> Enum.flat_map(&Map.get(&1, :grouping_keys, []))
+      |> Enum.reduce(claimed, &MapSet.put(&2, &1))
+
     items =
       Enum.map(contract_entries, & &1.item) ++
         Enum.map(order_entries, & &1.item) ++

@@ -60,7 +60,8 @@ defmodule Finance.Transactions.SubscriptionDetector do
           direction: direction(),
           status: status(),
           price_anomaly: price_anomaly(),
-          iban: String.t() | nil
+          iban: String.t() | nil,
+          grouping_keys: [String.t()]
         }
 
   # A "price hike" is the latest booking deviating from the historical median
@@ -584,7 +585,12 @@ defmodule Finance.Transactions.SubscriptionDetector do
       direction: if(Decimal.negative?(median_amount), do: :expense, else: :income),
       status: status(anchor.booking_date, median_days, as_of),
       price_anomaly: detect_price_anomaly(amounts, median_amount, last.amount) || level_change,
-      iban: self_transfer_iban(transactions)
+      iban: self_transfer_iban(transactions),
+      # Name keys of every booking in the series. A direct debit is grouped by
+      # IBAN, so the series can span several spellings of the creditor while
+      # `counterparty` carries only the newest; callers that match bookings
+      # by name (the liquidity forecast) need all of them.
+      grouping_keys: raw |> Enum.map(&grouping_key/1) |> Enum.reject(&is_nil/1) |> Enum.uniq()
     }
   end
 

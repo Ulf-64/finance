@@ -21,6 +21,11 @@ release is tagged `v<version>`.
   A securities purchase from a depot clearing account has no counterparty,
   so the subscription detector couldn't claim it and it inflated the
   weekly rate. The reports already left these categories out.
+- Liquidity: a direct debit whose creditor the bank renamed mid-series
+  (e.g. "VATTENFALL EUROPE SALES" → "Vattenfall Europe Sales GmbH") no
+  longer counts twice. The subscription detector groups such debits by
+  IBAN and labels them with the newest spelling; the older bookings
+  slipped into the variable spending estimate on top of the subscription.
 
 ## 0.3.22
 

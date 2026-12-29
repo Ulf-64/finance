@@ -561,6 +561,31 @@ defmodule Finance.LiquidityTest do
       assert Decimal.equal?(drugstore, Decimal.new("50.00"))
     end
 
+    test "excludes older spellings of a direct debit's creditor", %{scope: scope} do
+      groceries(scope)
+
+      # Grouped by the creditor's IBAN into one subscription labelled with the
+      # newest spelling; the older bookings must not count as variable spend.
+      for {date, payee} <- [
+            {~D[2026-03-05], "VATTENFALL EUROPE SALES"},
+            {~D[2026-04-05], "VATTENFALL EUROPE SALES"},
+            {~D[2026-05-05], "VATTENFALL EUROPE SALES"},
+            {~D[2026-06-05], "Vattenfall Europe Sales GmbH"}
+          ] do
+        transaction_fixture(scope, %{
+          booking_date: date,
+          payee: payee,
+          amount: "-100.00",
+          iban: "DE12500105170648489890",
+          transaction_type: "FOLGELASTSCHRIFT",
+          purpose: "Strom #{date}"
+        })
+      end
+
+      assert %{monthly: monthly} = Liquidity.variable_spend(scope, today: @today)
+      assert Decimal.equal?(monthly, Decimal.new("400.00"))
+    end
+
     test "ignores bookings in a transfer category", %{scope: scope} do
       groceries(scope)
       {:ok, etf} = Finance.Transactions.find_or_create_group(scope.user.id, "ETF")

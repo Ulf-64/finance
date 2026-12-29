@@ -5,6 +5,11 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- `mix precommit` now only checks, like CI: it fails on compiler warnings
+  (the old `--warning-as-errors` flag was misspelled and ignored), on
+  unformatted files and on unused lock entries instead of fixing them, and it
+  runs `mix hex.audit`. CI runs `mix hex.audit` too.
+- Updated `mint` to 1.12.2 (EEF-CVE-2026-155482).
 - Liquidity: bookings tagged `einmalig` no longer count towards the variable
   spending estimate. The median only drops a whole unusual month, so a
   one-off bill inside a typical month (dentist, tax back payment) used to

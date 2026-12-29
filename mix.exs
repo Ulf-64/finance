@@ -75,7 +75,15 @@ defmodule Finance.Umbrella.MixProject do
     [
       # run `mix setup` in all child apps
       setup: ["cmd mix setup"],
-      precommit: ["compile --warning-as-errors", "deps.unlock --unused", "format", "test"]
+      # Check-only, like CI: nothing here rewrites files or mix.lock.
+      # hex.audit comes first: after compile Mix no longer finds archive tasks.
+      precommit: [
+        "hex.audit",
+        "compile --warnings-as-errors",
+        "deps.unlock --check-unused",
+        "format --check-formatted",
+        "test"
+      ]
     ]
   end
 end

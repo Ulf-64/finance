@@ -28,6 +28,11 @@ defmodule FinTS.Sepa do
   @normal_version "pain.001.003.03"
   @instant_version "pain.001.001.09"
 
+  # The DK data formats use 1999-01-01 as "no execution date"; banks such as
+  # DKB reject normal (HKCCS) and instant (HKIPZ) transfers carrying a real
+  # date (code 9150).
+  @no_date ~D[1999-01-01]
+
   @doc "Returns the pain.001 version for a normal or instant transfer."
   @spec version(boolean()) :: String.t()
   def version(true), do: @instant_version
@@ -41,7 +46,7 @@ defmodule FinTS.Sepa do
     version = payment |> Map.get(:version) |> short_version(instant?)
     currency = Map.get(payment, :currency) || "EUR"
     amount = amount_string(Map.fetch!(payment, :amount))
-    execution_date = Map.get(payment, :requested_execution_date) || default_date(instant?)
+    execution_date = Map.get(payment, :requested_execution_date) || @no_date
     message_id = Map.get(payment, :message_id) || message_id()
     created_at = Map.get(payment, :created_at) || DateTime.utc_now()
 
@@ -101,11 +106,6 @@ defmodule FinTS.Sepa do
     |> String.split(":")
     |> List.last()
   end
-
-  # The DK data formats use 1999-01-01 as "no execution date"; banks such as
-  # DKB reject instant transfers (HKIPZ) carrying a real date (code 9150).
-  defp default_date(true), do: ~D[1999-01-01]
-  defp default_date(_instant), do: Date.utc_today()
 
   defp agent(_tag, nil), do: ""
   defp agent(_tag, ""), do: ""

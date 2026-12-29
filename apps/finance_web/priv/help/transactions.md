@@ -30,7 +30,7 @@ Hier findest du alle Umsätze deiner Konten, nach Tagen gruppiert. Du kannst sie
 
 - **Geprüft:** deine eigene Markierung, dass du einen Umsatz kontrolliert hast. Die Zahl **ungeprüft** über der Liste zeigt alle offenen.
 - **Splitbuchung:** ein Umsatz, der auf mehrere Kategorien verteilt ist. Die Kategorie steht dann an den Teilen. Nur gebuchte Umsätze lassen sich aufteilen.
-- **Abgleich:** zeigt mögliche Dubletten (gleicher Betrag zweimal innerhalb einer Woche) und Erstattungen zu früheren Ausgaben zum Bestätigen oder Verwerfen.
+- **Abgleich:** zeigt mögliche Dubletten (gleicher Betrag zweimal innerhalb von drei Tagen) und Erstattungen zu früheren Ausgaben zum Bestätigen oder Verwerfen.
 
 ## Tipps
 

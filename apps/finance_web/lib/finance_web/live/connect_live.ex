@@ -1036,7 +1036,7 @@ defmodule FinanceWeb.ConnectLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_view={FinanceWeb.AccountLive} wide>
+    <Layouts.app flash={@flash} current_view={FinanceWeb.AccountLive} help_for={__MODULE__} wide>
       <.header>
         Kontoeinrichtung
         <:subtitle>Bank identifizieren, Zugang wählen und Konten verbinden</:subtitle>

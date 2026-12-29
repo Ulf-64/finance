@@ -74,7 +74,7 @@ defmodule FinanceWeb.RecipientLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_view={FinanceWeb.PaymentsLive}>
+    <Layouts.app flash={@flash} current_view={FinanceWeb.PaymentsLive} help_for={__MODULE__}>
       <.header>
         Zahlungen
         <:subtitle>Gespeicherte Empfänger für die Auto-Vervollständigung</:subtitle>

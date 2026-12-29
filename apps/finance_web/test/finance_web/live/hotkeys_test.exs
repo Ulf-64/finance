@@ -35,8 +35,15 @@ defmodule FinanceWeb.HotkeysTest do
     assert has_element?(view, "#help-panel #help-content h1")
   end
 
-  test "pages without help have no help button", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/transactions/abgleich")
+  test "sub-pages show their own help, not their nav entry's", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/payments/recipients")
+
+    assert has_element?(view, "#help-content h1", "Empfänger")
+    refute has_element?(view, "#help-content h1", "Zahlungen")
+  end
+
+  test "pages without navigation have no help button" do
+    {:ok, view, _html} = live(build_conn(), ~p"/users/log-in")
 
     refute has_element?(view, "#help-toggle")
   end

@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Page help now covers the sub-pages too (Abgleich, imports, statement
+  download settings, bank connection, the payment tabs, account and category
+  reports, taxes, database and log). Sub-pages that highlight their parent's
+  nav entry show their own help via the new `help_for` layout attribute.
+- Help for transactions: duplicates are proposed within three days, not a
+  week.
+
 ## 0.3.23
 
 - Statements: opening a statement in a new tab (the "Öffnen" button or the

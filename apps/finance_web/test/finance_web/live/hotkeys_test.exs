@@ -27,6 +27,20 @@ defmodule FinanceWeb.HotkeysTest do
            )
   end
 
+  test "pages with help show the panel and h toggles it", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+    assert has_element?(view, "#hotkeys [data-hotkey='h'][data-click='help-toggle']")
+    assert has_element?(view, "button#help-toggle")
+    assert has_element?(view, "#help-panel #help-content h1")
+  end
+
+  test "pages without help have no help button", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/transactions/abgleich")
+
+    refute has_element?(view, "#help-toggle")
+  end
+
   test "the shortcut targets exist on the transactions page", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/transactions")
 

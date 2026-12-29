@@ -5,6 +5,11 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Page help: a help button at the bottom right (or the `h` key) opens a panel
+  next to the page that explains it: what it shows, common tasks, terms and
+  shortcuts. The main pages have help texts, written in Markdown under
+  `apps/finance_web/priv/help` and rendered at compile time; only a small,
+  escaped Markdown subset with internal links is allowed.
 - Added Credo and Sobelow to `mix precommit` and CI. Both fail only on new
   findings: Credo compares with the branch point from main, Sobelow skips the
   65 findings recorded in `.sobelow-baseline.json`, which expire on

@@ -61,7 +61,9 @@ defmodule FinanceWeb.MixProject do
       {:finance, in_umbrella: true},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
-      {:anubis_mcp, "~> 2.2"}
+      {:anubis_mcp, "~> 2.2"},
+      # Parses the help pages in priv/help at compile time only
+      {:earmark_parser, "~> 1.4", runtime: false}
     ]
   end
 

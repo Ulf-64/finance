@@ -22,6 +22,7 @@ Hier bereitest du SEPA-Überweisungen und Umbuchungen zwischen deinen eigenen Ko
 - **Status prüfen oder stornieren:** Bei noch nicht abgeschlossenen Zahlungen bieten manche Bankverbindungen **Status aktualisieren** und **Stornieren** an.
 - **Terminüberweisung löschen:** Eine FinTS-Terminüberweisung, deren Ausführungsdatum noch in der Zukunft liegt, löschst du unter **Gesendet** mit **Löschen**. Dafür ist eine TAN-Freigabe nötig; danach steht sie auf **Storniert**.
 - **Terminüberweisung ändern:** Mit **Ändern** passt du Betrag, Ausführungsdatum und Verwendungszweck an. Die Bank prüft den Empfänger erneut und verlangt eine TAN. Den Empfänger selbst kannst du nicht ändern; lösche dafür die Überweisung und lege sie neu an.
+- **Gerade gesendet?** Die Bank nimmt eine neue Terminüberweisung erst nach einigen Minuten in ihre Liste auf. Vorher findet die App sie zum Ändern oder Löschen nicht; versuche es dann etwas später noch einmal.
 
 ## Begriffe
 

@@ -461,6 +461,7 @@ defmodule Finance.Liquidity do
       booking_date: t.booking_date,
       amount: t.amount,
       payee: t.payee,
+      merchant: t.merchant,
       payer: t.payer,
       iban: t.iban,
       tags: t.tags,

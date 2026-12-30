@@ -12,6 +12,25 @@ defmodule FinanceWeb.MerchantIconTest do
     MerchantIcon.key(%{payee: payee, payer: "ISSUER", amount: Decimal.new(amount)})
   end
 
+  describe "an assigned merchant" do
+    test "replaces the counterparty in key and name" do
+      booking = %{
+        payee: "Musterbank AG",
+        payer: nil,
+        merchant: "Bäckerei Korn",
+        amount: Decimal.new("-3.20")
+      }
+
+      assert MerchantIcon.key(booking) == "BÄCKEREI"
+      assert MerchantIcon.counterparty_name(booking) == "Bäckerei Korn"
+    end
+
+    test "is ignored when blank" do
+      booking = %{payee: "Musterbank AG", payer: nil, merchant: nil, amount: Decimal.new("-3.20")}
+      assert MerchantIcon.key(booking) == "MUSTERBANK"
+    end
+  end
+
   describe "key/1 collapses text variants of one merchant" do
     test "Edeka, across four spellings and two store codes" do
       assert key("EDEKA.KELS.0432/MUELHEIM") == "EDEKA"

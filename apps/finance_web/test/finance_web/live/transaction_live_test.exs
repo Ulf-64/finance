@@ -285,6 +285,24 @@ defmodule FinanceWeb.TransactionLiveTest do
       assert html =~ "Neue Regel"
     end
 
+    test "links to a merchant assignment prefilled with the purpose", %{
+      conn: conn,
+      scope: scope
+    } do
+      t = create_transaction(scope, %{payee: "Musterbank AG", purpose: "TERMINAL 66123456"})
+
+      {:ok, view, _html} = live(conn, ~p"/transactions?all=1")
+      open_details(view, t)
+
+      {:ok, merchant_view, _html} =
+        view |> element("#assign-merchant-#{t.id}") |> render_click() |> follow_redirect(conn)
+
+      assert has_element?(
+               merchant_view,
+               ~s(#assignment-form input[name="assignment[expression]"][value='purpose:"TERMINAL 66123456"'])
+             )
+    end
+
     test "falls back to the IBAN when the booking has no counterparty", %{
       conn: conn,
       scope: scope

@@ -5,6 +5,12 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Merchants: bookings whose merchant appears only in the purpose text,
+  such as girocard payments the bank collects in its own name, can be
+  assigned to a merchant with a rule expression ("Zuordnungen" on
+  /merchants, or "Händler zuordnen" in the booking details). Tiles, logos,
+  the merchant list and subscription detection use the assigned merchant;
+  new bookings from imports and bank syncs get it too.
 - Payments: a scheduled FinTS transfer that the bank still holds can be
   deleted from the "Gesendet" list ("Löschen", with TAN). The app finds it
   in the bank's list of scheduled transfers, by the order id the bank now

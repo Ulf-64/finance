@@ -33,6 +33,7 @@ defmodule Finance.Banking.Sync do
   alias Finance.Banking.Mapper
   alias Finance.Banking.Source
   alias Finance.CapitalIncomes
+  alias Finance.Merchants.Assignments
   alias Finance.Notifications
   alias Finance.Repo
   alias Finance.Transaction
@@ -547,6 +548,7 @@ defmodule Finance.Banking.Sync do
     new_rows = counts.inserted + counts.adopted
 
     if new_rows > 0 do
+      Assignments.apply_all(connection.user_id)
       Transactions.broadcast(connection.user_id, {:transactions_imported, new_rows})
       Transactions.classify_pending_async()
       Notifications.run_checks_async(connection.user_id)

@@ -2249,6 +2249,23 @@ defmodule FinanceWeb.TransactionLive do
         </form>
       </div>
 
+      <div
+        :if={@transaction.splitted != 1 and present?(@transaction.purpose)}
+        id="merchant-from-transaction"
+        class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-base)] px-4 py-3 text-[13px]"
+      >
+        <span class="text-muted">
+          Händler{if @transaction.merchant, do: ": #{@transaction.merchant}"}
+        </span>
+        <.link
+          id={"assign-merchant-#{@transaction.id}"}
+          navigate={~p"/merchants?#{%{assign: merchant_term(@transaction)}}"}
+          class="text-[var(--accent)] hover:underline"
+        >
+          Händler zuordnen
+        </.link>
+      </div>
+
       <div class="mt-6 flex flex-wrap justify-center gap-2">
         <button
           :if={@transaction.splitted != 1}
@@ -2546,6 +2563,13 @@ defmodule FinanceWeb.TransactionLive do
       {name, _iban} -> ~s(name:"#{String.replace(name, "\"", "")}")
     end
   end
+
+  # Prefills the merchant assignment with the purpose text; the user trims it
+  # to the stable part (e.g. the terminal id).
+  defp merchant_term(transaction),
+    do: ~s(purpose:"#{String.replace(transaction.purpose, "\"", "")}")
+
+  defp present?(value), do: is_binary(value) and String.trim(value) != ""
 
   defp new_rule_path(transaction) do
     ~p"/rules?#{%{new: rule_term(transaction), name: counterparty(transaction), group_id: transaction.group_id || ""}}"

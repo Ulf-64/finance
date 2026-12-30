@@ -44,6 +44,40 @@ defmodule FinanceWeb.TransactionImportLiveTest do
       assert length(Transactions.list_transactions(scope)) == 2
     end
 
+    test "a re-import reports the known bookings as skipped", %{conn: conn, scope: scope} do
+      csv =
+        Enum.join(
+          [
+            @header,
+            "15.01.2026;16.01.2026;Gebucht;;Stadtwerke;Strom;Lastschrift;DE89370400440532013000;-42,50;;;",
+            "16.01.2026;16.01.2026;Gebucht;;Supermarkt;Einkauf;Lastschrift;DE89370400440532013000;-23,99;;;"
+          ],
+          "\n"
+        )
+
+      import_csv = fn ->
+        {:ok, view, _html} = live(conn, ~p"/transactions/import")
+
+        file =
+          file_input(view, "#csv-upload-form", :csv, [
+            %{name: "umsaetze.csv", content: csv, type: "text/csv"}
+          ])
+
+        render_upload(file, "umsaetze.csv")
+        render_submit(view, "import", %{})
+        view
+      end
+
+      first = import_csv.()
+      assert first |> element("#import-imported") |> render() =~ "2"
+      refute has_element?(first, "#import-skipped")
+
+      second = import_csv.()
+      assert second |> element("#import-imported") |> render() =~ "0"
+      assert second |> element("#import-skipped") |> render() =~ "2"
+      assert length(Transactions.list_transactions(scope)) == 2
+    end
+
     test "names the PayPal format in the result", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/transactions/import")
 

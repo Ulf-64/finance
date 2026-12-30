@@ -180,20 +180,30 @@ defmodule FinanceWeb.TransactionImportLive do
       <div :if={@result} class="mt-8 space-y-3">
         <div class="rounded-lg border border-base-300 bg-base-100 p-4">
           <div class="flex items-baseline gap-3">
-            <div class="text-2xl font-semibold">{@result.imported}</div>
+            <div id="import-imported" class="text-2xl font-semibold">{@result.imported}</div>
             <div class="text-sm text-base-content/70">Zeilen importiert</div>
           </div>
           <div class="mt-1 text-xs text-base-content/60">
             Format: {format_label(@result.format)}
           </div>
+          <div
+            :if={@result.skipped > 0}
+            id="import-skipped"
+            class="mt-1 flex items-baseline gap-3"
+          >
+            <div class="text-2xl font-semibold">{@result.skipped}</div>
+            <div class="text-sm text-base-content/70">
+              bereits vorhanden, übersprungen
+            </div>
+          </div>
           <div :if={@result.errors != []} class="mt-1 flex items-baseline gap-3">
             <div class="text-2xl font-semibold text-error">{length(@result.errors)}</div>
-            <div class="text-sm text-base-content/70">Zeilen übersprungen</div>
+            <div class="text-sm text-base-content/70">Zeilen fehlerhaft</div>
           </div>
         </div>
 
         <div :if={@result.errors != []} class="rounded-lg border border-base-300 bg-base-100 p-4">
-          <div class="mb-2 text-sm font-medium">Übersprungene Zeilen</div>
+          <div class="mb-2 text-sm font-medium">Fehlerhafte Zeilen</div>
           <ul class="space-y-1 text-sm">
             <li :for={{line, reason} <- @result.errors} class="text-base-content/70">
               <span class="font-mono text-xs text-base-content/50">Zeile {line}:</span>

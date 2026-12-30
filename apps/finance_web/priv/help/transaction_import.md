@@ -20,7 +20,8 @@ Hier lädst du Umsätze aus einer Datei in die App, zum Beispiel einen Export de
 
 - **Formate:** CSV von DKB, Hibiscus und MoneyMoney, PayPal-Aktivitäten (CSV), der Verlauf der Crypto.com-Karte (CSV), MoneyMoney-Exporte als plist (Umsätze, Konten, Depot oder Kategorien), QIF, OFX/QFX, MT940 sowie camt.052 und camt.053 als XML.
 - **Formaterkennung:** die App erkennt das Format zuerst an der Dateiendung, sonst am Inhalt. Du musst es nicht auswählen.
-- **Übersprungene Zeilen:** Zeilen, die nicht gelesen oder nicht gespeichert werden konnten. Der Grund steht jeweils dahinter.
+- **Bereits vorhanden, übersprungen:** Umsätze aus der Datei, die schon in der App sind. Sie werden nicht doppelt angelegt.
+- **Fehlerhafte Zeilen:** Zeilen, die nicht gelesen oder nicht gespeichert werden konnten. Der Grund steht jeweils dahinter.
 
 ## Tipps
 

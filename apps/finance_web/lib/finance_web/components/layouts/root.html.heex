@@ -20,7 +20,7 @@
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
-    <script>
+    <script nonce={assigns[:csp_nonce]}>
       (() => {
         const setTheme = (theme) => {
           if (theme === "system") {
@@ -39,7 +39,7 @@
         window.addEventListener("phx:set-theme", (e) => setTheme(e.target.dataset.phxTheme));
       })();
     </script>
-    <script>
+    <script nonce={assigns[:csp_nonce]}>
       (() => {
         // A tab keeps this marker for its whole lifetime and loses it when it is
         // closed. A document without the marker therefore belongs to a new tab

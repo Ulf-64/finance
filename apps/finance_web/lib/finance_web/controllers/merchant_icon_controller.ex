@@ -20,6 +20,13 @@ defmodule FinanceWeb.MerchantIconController do
         conn
         |> put_resp_content_type(icon.content_type)
         |> put_resp_header("cache-control", "private, max-age=31536000, immutable")
+        # A stored SVG may carry scripts. Opened directly, it must not run
+        # them on the app origin.
+        |> put_resp_header(
+          "content-security-policy",
+          "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        )
+        |> put_resp_header("x-content-type-options", "nosniff")
         |> send_resp(200, icon.data)
     end
   end

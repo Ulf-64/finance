@@ -11,6 +11,7 @@ defmodule FinanceWeb.Router do
     plug :put_root_layout, html: {FinanceWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug FinanceWeb.ContentSecurityPolicy
     plug :fetch_current_scope_for_user
     plug FinanceWeb.DemoGuard
   end
@@ -112,6 +113,7 @@ defmodule FinanceWeb.Router do
 
     # The ErrorTracker dashboard brings its own layout and live_session.
     error_tracker_dashboard("/interna/errors",
+      csp_nonce_assign_key: :csp_nonce,
       on_mount: [
         {FinanceWeb.UserAuth, :require_authenticated},
         {FinanceWeb.UserAuth, :require_unlocked},
@@ -167,9 +169,11 @@ defmodule FinanceWeb.Router do
 
       live_dashboard "/dashboard",
         metrics: FinanceWeb.Telemetry,
-        additional_pages: JidoLiveDashboard.pages()
+        additional_pages: JidoLiveDashboard.pages(),
+        csp_nonce_assign_key: :csp_nonce
 
-      forward "/mailbox", Plug.Swoosh.MailboxPreview
+      forward "/mailbox", Plug.Swoosh.MailboxPreview,
+        csp_nonce_assign_key: %{script: :csp_nonce, style: :csp_nonce}
     end
   end
 

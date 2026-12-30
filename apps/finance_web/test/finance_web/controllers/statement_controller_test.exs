@@ -22,6 +22,8 @@ defmodule FinanceWeb.StatementControllerTest do
     assert response(conn, 200) == @pdf
     assert response_content_type(conn, :pdf) =~ "application/pdf"
     assert get_resp_header(conn, "x-content-type-options") == ["nosniff"]
+    # The app policy would keep the browser's PDF viewer out of the iframe.
+    assert get_resp_header(conn, "content-security-policy") == []
   end
 
   test "does not serve another user's PDF", %{conn: conn} do

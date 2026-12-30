@@ -3,6 +3,15 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Security: merchant logos are served with a sandboxing
+  Content-Security-Policy and `nosniff`, so a stored SVG opened directly can
+  no longer run scripts on the app origin (#6).
+- Security: every page now sends a Content-Security-Policy. Scripts must come
+  from the app or carry a per-request nonce; the app can't be framed by other
+  sites.
+
 ## 0.3.25
 
 - Payments: the "Gesendet" list loads 25 payments at first and fetches more

@@ -3,7 +3,7 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
-## Unreleased
+## 0.5.0
 
 - `FinTS.Transfers.execute/3` returns the order id from `HICSE` as
   `"bank_reference"` for a scheduled transfer (it was always `nil`). Banks
@@ -13,6 +13,10 @@ from the Finance app.
   order id, payment, execution date and the "deletable"/"changeable" flags;
   `delete/3` deletes a listed order (`HKCSL` v1) with its order id and the
   pain message from the list, with TAN.
+- Tested against DKB: it lists a scheduled transfer under an id other than
+  the one from `HICSE`, and with the business day it moved a weekend date
+  to. Find the order to delete by its payment data, not just by id or exact
+  date.
 
 ## 0.4.0
 

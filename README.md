@@ -75,7 +75,7 @@ account and security settings.
 
 ### Development
 
-Requirements: Elixir 1.19 / Erlang 28 (see `.tool-versions`).
+Requirements: Elixir 1.20 / Erlang 28 (see `.tool-versions`).
 
 ```bash
 mix setup                                 # deps, database, assets

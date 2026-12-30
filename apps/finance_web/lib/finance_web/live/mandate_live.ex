@@ -88,7 +88,6 @@ defmodule FinanceWeb.MandateLive do
     [{"SEPA Core (CORE)", "CORE"}, {"SEPA B2B (B2B)", "B2B"}]
   end
 
-  defp format_date(nil), do: nil
   defp format_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.%Y")
 
   @impl true

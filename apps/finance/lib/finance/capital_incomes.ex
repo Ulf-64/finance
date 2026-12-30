@@ -319,8 +319,6 @@ defmodule Finance.CapitalIncomes do
     end
   end
 
-  defp source(_account), do: "account"
-
   defp depots_by_bank(%Scope{user: user}) do
     from(d in Depot,
       where: d.user_id == ^user.id and not is_nil(d.bank),

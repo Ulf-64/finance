@@ -77,7 +77,7 @@ Logo-Downloads, Registrierung sowie Konto- und Sicherheitseinstellungen.
 
 ### Entwicklung
 
-Voraussetzung: Elixir 1.19 / Erlang 28 (siehe `.tool-versions`).
+Voraussetzung: Elixir 1.20 / Erlang 28 (siehe `.tool-versions`).
 
 ```bash
 mix setup                                 # Abhängigkeiten, Datenbank, Assets

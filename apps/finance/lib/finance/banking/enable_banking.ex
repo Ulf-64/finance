@@ -20,8 +20,6 @@ defmodule Finance.Banking.EnableBanking do
   @behaviour Finance.Banking.Source
   @behaviour Finance.Banking.PaymentSource
 
-  require Logger
-
   @default_base_url "https://api.enablebanking.com"
   @jwt_lifetime_seconds 3600
 

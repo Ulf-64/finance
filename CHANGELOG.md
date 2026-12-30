@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Build: Elixir 1.20.5 (OTP 28.4.3, Debian trixie-20261218) for local builds,
+  CI and the Docker image. Building from source now needs Elixir 1.20.
+  Dependency resolution skips Hex releases younger than seven days.
 - Import: the result now shows how many bookings were already known and
   skipped, so a re-import no longer looks as if nothing happened. Rows that
   can't be read are listed as "fehlerhaft" instead of "übersprungen".

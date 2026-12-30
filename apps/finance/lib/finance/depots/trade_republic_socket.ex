@@ -293,7 +293,7 @@ defmodule Finance.Depots.TradeRepublicSocket do
 
         "=" <> count ->
           size = to_count(count)
-          {acc <> (String.slice(previous, index, size) || ""), index + size}
+          {acc <> String.slice(previous, index, size), index + size}
 
         "-" <> count ->
           {acc, index + to_count(count)}
@@ -334,12 +334,25 @@ defmodule Finance.Depots.TradeRepublicSocket do
 
   defp next_frames(socket, timeout) do
     receive do
-      {:ssl, _socket, _data} = message -> decode_stream(socket, message)
-      {:tcp, _socket, _data} = message -> decode_stream(socket, message)
-      {:ssl_closed, _socket} -> log_closed() && {:error, {:trade_republic, :websocket_closed}}
-      {:tcp_closed, _socket} -> log_closed() && {:error, {:trade_republic, :websocket_closed}}
-      {:ssl_error, _socket, reason} -> {:error, {:trade_republic, :websocket, reason}}
-      {:tcp_error, _socket, reason} -> {:error, {:trade_republic, :websocket, reason}}
+      {:ssl, _socket, _data} = message ->
+        decode_stream(socket, message)
+
+      {:tcp, _socket, _data} = message ->
+        decode_stream(socket, message)
+
+      {:ssl_closed, _socket} ->
+        log_closed()
+        {:error, {:trade_republic, :websocket_closed}}
+
+      {:tcp_closed, _socket} ->
+        log_closed()
+        {:error, {:trade_republic, :websocket_closed}}
+
+      {:ssl_error, _socket, reason} ->
+        {:error, {:trade_republic, :websocket, reason}}
+
+      {:tcp_error, _socket, reason} ->
+        {:error, {:trade_republic, :websocket, reason}}
     after
       timeout -> {:error, {:trade_republic, :websocket_timeout}}
     end
@@ -347,7 +360,6 @@ defmodule Finance.Depots.TradeRepublicSocket do
 
   defp log_closed do
     Logger.warning("Trade Republic: websocket connection closed by server")
-    true
   end
 
   defp decode_stream(socket, message) do

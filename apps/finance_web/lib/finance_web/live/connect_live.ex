@@ -1008,8 +1008,6 @@ defmodule FinanceWeb.ConnectLive do
     if current in types or is_nil(current), do: types, else: [current | types]
   end
 
-  defp format_iban(nil), do: ""
-
   defp format_iban(iban) when is_binary(iban) do
     iban
     |> String.replace(~r/(.{4})/, "\\1 ")

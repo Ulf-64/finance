@@ -5,9 +5,9 @@
 # ---------------------------------------------------------------------------
 # Versions match `.tool-versions`. Bump them together to keep build and
 # runtime ABI-compatible (both stages share the same Debian release).
-ARG ELIXIR_VERSION=1.19.5
-ARG OTP_VERSION=28.4
-ARG DEBIAN_VERSION=trixie-20260610-slim
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=28.4.3
+ARG DEBIAN_VERSION=trixie-20261218-slim
 
 ARG BUILDER_IMAGE="hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="debian:${DEBIAN_VERSION}"

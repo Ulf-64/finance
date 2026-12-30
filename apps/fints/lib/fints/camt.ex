@@ -249,8 +249,6 @@ defmodule FinTS.Camt do
   defp text_content({:xmlText, _, _, _, value, _}), do: [value]
   defp text_content(_node), do: []
 
-  defp attribute(nil, _name), do: nil
-
   defp attribute({:xmlElement, _, _, _, _, _, _, attributes, _, _, _, _}, name) do
     Enum.find_value(attributes, fn
       {:xmlAttribute, attribute_name, _, _, _, _, _, _, value, _} ->

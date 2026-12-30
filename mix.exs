@@ -9,7 +9,10 @@ defmodule Finance.Umbrella.MixProject do
       deps: deps(),
       aliases: aliases(),
       releases: releases(),
-      listeners: [Phoenix.CodeReloader]
+      listeners: [Phoenix.CodeReloader],
+      # Dependency resolution ignores releases younger than a week, so a
+      # compromised release has time to be found and retired first.
+      hex: [cooldown: "7d"]
     ]
   end
 

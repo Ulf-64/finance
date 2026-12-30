@@ -746,8 +746,9 @@ defmodule FinanceWeb.PaymentsLive do
 
   defp error_message(:scheduled_not_found),
     do:
-      "Die Bank führt diese Terminüberweisung nicht mehr. " <>
-        "Vielleicht wurde sie schon ausgeführt oder im Online-Banking gelöscht."
+      "Die Bank führt diese Terminüberweisung nicht in ihrer Liste. " <>
+        "Neu gesendete Aufträge erscheinen dort erst nach einigen Minuten; versuche es dann noch einmal. " <>
+        "Sonst wurde sie vielleicht schon ausgeführt oder im Online-Banking gelöscht."
 
   defp error_message(:scheduled_ambiguous),
     do:

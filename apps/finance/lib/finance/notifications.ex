@@ -25,6 +25,8 @@ defmodule Finance.Notifications do
   import Ecto.Query
 
   alias Finance.Accounts.Scope
+  alias Finance.Contract
+  alias Finance.Contracts.Deadline
   alias Finance.Liquidity
   alias Finance.NotificationSetting
   alias Finance.Notifications.Alert
@@ -230,6 +232,40 @@ defmodule Finance.Notifications do
     scope
     |> Transactions.detect_subscriptions()
     |> Enum.filter(&(&1.status == :active))
+  end
+
+  @doc """
+  Reminds of cancellation deadlines within the user's reminder window
+  (`contract_reminder_days`). Run daily by `Finance.Contracts.DeadlineWorker`,
+  because a deadline approaches without any import. Returns the number of
+  messages pushed; each deadline goes out once.
+  """
+  @spec remind_contract_deadlines(Scope.t(), Date.t()) :: non_neg_integer()
+  def remind_contract_deadlines(%Scope{} = scope, today \\ Date.utc_today()) do
+    settings = get_settings(scope)
+
+    if settings.contract_deadline_alerts do
+      horizon = Date.add(today, settings.contract_reminder_days)
+
+      from(c in Contract, where: c.user_id == ^scope.user.id and not is_nil(c.notice_months))
+      |> Repo.all()
+      |> Enum.flat_map(&contract_deadline_alert(&1, today, horizon))
+      |> Enum.count(&deliver(scope, &1))
+    else
+      0
+    end
+  end
+
+  defp contract_deadline_alert(contract, today, horizon) do
+    case Deadline.next(contract, today) do
+      %{deadline: deadline} = next ->
+        if Date.compare(deadline, horizon) == :gt,
+          do: [],
+          else: [Alert.contract_deadline(contract, next)]
+
+      nil ->
+        []
+    end
   end
 
   ## Delivery

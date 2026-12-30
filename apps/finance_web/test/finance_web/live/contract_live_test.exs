@@ -7,6 +7,7 @@ defmodule FinanceWeb.ContractLiveTest do
   setup :register_and_log_in_user
 
   alias Finance.Contracts
+  alias Finance.Contracts.Deadline
 
   defp premium(scope, date, amount, payee) do
     transaction_fixture(scope, %{
@@ -175,6 +176,57 @@ defmodule FinanceWeb.ContractLiveTest do
       assert html =~ "Vertrag gelöscht"
       refute has_element?(view, "#contract-#{contract.id}")
       assert Finance.Transactions.get_transaction!(scope, first.id)
+    end
+  end
+
+  describe "notice terms" do
+    test "saves the terms and shows the next deadline", %{conn: conn, scope: scope} do
+      {:ok, contract} = Contracts.create_contract(scope, %{"name" => "Mobilfunk"})
+      ends_on = Date.utc_today() |> Date.add(200) |> Date.end_of_month()
+
+      {:ok, view, _html} = live(conn, ~p"/contracts")
+      view |> element("#contract-#{contract.id}") |> render_click()
+
+      view
+      |> form("#contract-terms-form", %{
+        "terms" => %{
+          "ends_on" => Date.to_iso8601(ends_on),
+          "notice_months" => "1",
+          "notice_basis" => "term_end",
+          "renewal_months" => "12"
+        }
+      })
+      |> render_submit()
+
+      saved = Contracts.get_contract!(scope, contract.id)
+      assert saved.ends_on == ends_on
+      assert saved.notice_months == 1
+      assert saved.renewal_months == 12
+
+      deadline = Deadline.deadline(ends_on, 1)
+
+      assert view |> element("#contract-deadline") |> render() =~
+               Calendar.strftime(deadline, "%d.%m.%Y")
+
+      assert has_element?(view, "#contract-#{contract.id}-deadline")
+    end
+
+    test "requires a term end for a notice to the end of the term", %{conn: conn, scope: scope} do
+      {:ok, contract} = Contracts.create_contract(scope, %{"name" => "Fitness"})
+
+      {:ok, view, _html} = live(conn, ~p"/contracts")
+      view |> element("#contract-#{contract.id}") |> render_click()
+
+      html =
+        view
+        |> form("#contract-terms-form", %{
+          "terms" => %{"ends_on" => "", "notice_months" => "3", "notice_basis" => "term_end"}
+        })
+        |> render_submit()
+
+      assert html =~ "für eine Frist zum Laufzeitende nötig"
+      assert Contracts.get_contract!(scope, contract.id).notice_months == nil
+      refute has_element?(view, "#contract-deadline")
     end
   end
 

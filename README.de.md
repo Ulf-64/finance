@@ -341,6 +341,56 @@ Zum Image-Build auf Apple Silicon:
   Emulation findet der Tailwind-Scanner die meisten Klassen nicht, ohne einen
   Fehler zu melden.
 
+### Umgebungsvariablen
+
+Secrets gehören in `.env`, alles andere in `.env` oder unter `environment:` in
+`docker-compose.yml`. Die Werte werden beim Start gelesen
+(`config/runtime.exs`), nach einer Änderung also den Container neu starten.
+
+| Variable | Zweck | Standard |
+| --- | --- | --- |
+| **Pflicht** | | |
+| `SECRET_KEY_BASE` | signiert und verschlüsselt Cookies, erzeugen mit `mix phx.gen.secret` | – (optional mit `DEMO_MODE`) |
+| `PHX_HOST` | Hostname, unter dem die App aufgerufen wird; LiveView prüft den Origin | `localhost` |
+| `DATABASE_PATH` | SQLite-Datenbank auf dem gemounteten Volume | `/app/data/finance.db` (Image) |
+| **Webserver** | | |
+| `PORT` | Port, auf dem die App lauscht | `4000` |
+| `PHX_SCHEME` | Schema erzeugter URLs, `https` hinter einem TLS-Proxy | `http` |
+| `PHX_URL_PORT` | Port erzeugter URLs, `443` hinter einem TLS-Proxy | `PORT` |
+| `FINANCE_BIND_IP` | Bind-Adresse | `0.0.0.0` |
+| **Datenbank und Dateien** | | |
+| `DATABASE_KEY_FILE` | Schlüsseldatei auf dem Volume, schaltet SQLCipher ein (siehe [Datenbank](#datenbank)) | unverschlüsselt |
+| `DATABASE_BACKUP_PATH` | Verzeichnis der nächtlichen Backups | `<DB-Verzeichnis>/backups` |
+| `DATABASE_BACKUP_KEEP` | Anzahl aufbewahrter Backups | `7` |
+| `POOL_SIZE` | Datenbankverbindungen | `5` |
+| `STATEMENTS_DIR` | Kontoauszug-PDFs, nicht im Datenbank-Backup enthalten | `/app/data/statements` (Image) |
+| `LOG_FILE` | Logdatei, die die Interna-Seite zeigt | `<DB-Verzeichnis>/logs/finance.log` |
+| **Zugriff** | | |
+| `ADMIN_EMAILS` | kommagetrennte Nutzer, die `/einstellungen/datenbank` öffnen dürfen | niemand |
+| `ALLOW_REGISTRATION` | `true` erlaubt weitere Registrierungen nach dem ersten Nutzer | aus |
+| `SESSION_LOCK_TIMEOUT_MINUTES` | Standard der Sitzungssperre bei Inaktivität | `15` |
+| `DEMO_MODE` | `true` startet die Demo mit Beispieldaten und ohne Zugriffe nach außen | aus |
+| **Banken** | | |
+| `FINTS_PRODUCT_ID` | registrierte FinTS-Produkt-ID (siehe [FinTS-Produkt-ID beantragen](#fints-produkt-id-beantragen)) | – |
+| `FINTS_BANKINFO` | eigene `banks.data` für die FinTS-Bankliste | mitgelieferte Kopie |
+| `COMDIRECT_CLIENT_ID`, `COMDIRECT_CLIENT_SECRET` | comdirect-API (Depot-Sync) | – |
+| `PSD2_ENABLED` | `true` bietet PSD2 über Enable Banking an | aus |
+| `ENABLE_BANKING_APP_ID` | Application-ID aus dem Enable-Banking-Control-Panel | – |
+| `ENABLE_BANKING_PRIVATE_KEY_PATH` | Pfad zum PEM-Schlüssel; alternativ `ENABLE_BANKING_PRIVATE_KEY` mit dem PEM selbst | – |
+| `ENABLE_BANKING_REDIRECT_URL` | Callback-URL, muss bei Enable Banking registriert sein | `http://localhost:4000/banking/callback` |
+| `ENABLE_BANKING_BASE_URL` | API-Endpunkt | `https://api.enablebanking.com` |
+| `STRIKE_API_KEY` | Strike-API-Key für den Saldo-Sync; Scopes `partner.balances.read` und `partner.rates.ticker` | – (Sync aus) |
+| `STRIKE_API_URL` | API-Endpunkt | `https://api.strike.me` |
+| `WISE_API_TOKEN` | Wise-API-Token; der Client ist noch nicht in Sync oder Zahlungen eingebunden | – |
+| `WISE_API_URL` | API-Endpunkt, Sandbox: `https://api.wise-sandbox.com/2026Q4` | `https://api.wise.com/2026Q4` |
+| **Benachrichtigungen und Diagnose** | | |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram-Bot für Hinweise; ohne sie sind Benachrichtigungen aus | – |
+| `GITLAB_TOKEN`, `GITLAB_PROJECT_ID` | schalten den ErrorHealer ein (Diagnose-Issues in GitLab) | aus |
+
+Overrides für die Web-Logins von Trade Republic und Hanseatic
+(`TRADE_REPUBLIC_*`, `HANSEATIC_*`) braucht es nur, wenn die Bank ihr Frontend
+ändert; sie sind in `config/runtime.exs` beschrieben.
+
 ### Releases
 
 ```bash

@@ -1323,7 +1323,10 @@ defmodule Finance.Transactions do
      (`PaypalTransfer`) both move to the transfer category, before any rule.
      A manually categorized counterpart keeps its category.
   2. The first active rule (by `position`) whose expression matches wins.
-  3. Otherwise the booking lands in the `"Sonstiges"` fallback bucket so it
+  3. A booking whose counterparty IBAN belongs to one of the user's own
+     accounts moves to the transfer category (`"Umbuchung"`), so it counts
+     as neither income nor expense.
+  4. Otherwise the booking lands in the `"Sonstiges"` fallback bucket so it
      leaves the pending queue — otherwise it would block the ClassifyPending
      action from ever making progress on the rows behind it. The user can
      re-categorize via the review banner.
@@ -1345,8 +1348,61 @@ defmodule Finance.Transactions do
             apply_rule(transaction, rule)
 
           nil ->
-            assign_label(transaction, @fallback_label)
+            assign_fallback(transaction)
         end
+    end
+  end
+
+  defp assign_fallback(transaction) do
+    if own_account_counterparty?(transaction),
+      do: assign_transfer(transaction),
+      else: assign_label(transaction, @fallback_label)
+  end
+
+  defp own_account_counterparty?(%Transaction{iban: iban, user_id: user_id})
+       when is_binary(iban) and iban != "" do
+    iban = normalize_iban(iban)
+
+    Repo.all(
+      from a in Account,
+        where: a.user_id == ^user_id and not is_nil(a.iban) and a.iban != "",
+        select: a.iban
+    )
+    |> Enum.any?(&(normalize_iban(&1) == iban))
+  end
+
+  defp own_account_counterparty?(_transaction), do: false
+
+  defp normalize_iban(iban), do: iban |> String.replace(~r/\s/, "") |> String.upcase()
+
+  # Like `assign_label/2` with the transfer category. A newly created
+  # category is marked as a transfer; an existing one keeps the user's
+  # settings.
+  defp assign_transfer(transaction) do
+    name = PaypalTransfer.category()
+
+    {:ok, group} =
+      case Repo.get_by(TransactionGroup, name: name, user_id: transaction.user_id) do
+        %TransactionGroup{} = group ->
+          {:ok, group}
+
+        nil ->
+          %TransactionGroup{user_id: transaction.user_id}
+          |> TransactionGroup.changeset(%{name: name, transfer: true})
+          |> Repo.insert(
+            on_conflict: {:replace, [:name]},
+            conflict_target: [:user_id, :name],
+            returning: true
+          )
+      end
+
+    case assign_group(transaction, group) do
+      {:ok, updated} ->
+        broadcast(updated.user_id, {:transaction_updated, updated})
+        :ok
+
+      _ ->
+        :skip
     end
   end
 

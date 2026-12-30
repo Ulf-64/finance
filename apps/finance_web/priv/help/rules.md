@@ -6,6 +6,7 @@ Regeln ordnen Buchungen automatisch einer Kategorie zu und können Tags ergänze
 
 - **Tabelle:** alle Regeln in ihrer Reihenfolge, mit **Regel** (Name und Tags), **Ausdruck** und der zugewiesenen Kategorie unter **Aktion**.
 - **Reihenfolge:** Die erste passende Regel gewinnt. Mit den Pfeilen links schiebst du eine Regel nach oben oder unten.
+- **Wenn keine Regel passt:** Geht die Buchung an die IBAN eines deiner eigenen Konten, landet sie in der Kategorie **Umbuchung** und zählt weder als Einnahme noch als Ausgabe. Alle anderen landen in **Sonstiges**.
 - **Aktiv / Inaktiv:** Ein Klick schaltet die Regel ein oder aus. Inaktive Regeln werden nie angewendet.
 - **Suche:** filtert nach Name, Ausdruck, Kategorie oder Tag.
 

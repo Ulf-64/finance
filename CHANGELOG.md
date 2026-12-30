@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Categories: a booking to or from one of your own accounts' IBANs that no
+  rule matches now lands in "Umbuchung" instead of "Sonstiges", so it counts
+  as neither income nor expense. Rules still win. If "Umbuchung" doesn't
+  exist yet, it is created as a transfer category.
 - Build: Elixir 1.20.5 (OTP 28.4.3, Debian trixie-20261218) for local builds,
   CI and the Docker image. Building from source now needs Elixir 1.20.
   Dependency resolution skips Hex releases younger than seven days.

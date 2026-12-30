@@ -160,6 +160,14 @@ defmodule Finance.Liquidity do
   end
 
   @doc """
+  The projected point for `date`, or `nil` when `date` lies outside the
+  forecast window. The dashboard uses it for the expected balance at the end
+  of the month.
+  """
+  @spec balance_on(Forecast.t(), Date.t()) :: Forecast.point() | nil
+  def balance_on(%{daily: daily}, %Date{} = date), do: Enum.find(daily, &(&1.date == date))
+
+  @doc """
   True when the projected trough falls below `threshold` and the forecast
   talks about real money (some balance or some expected booking). Used by the
   dashboard and the push alert so both agree on what "tight" means.

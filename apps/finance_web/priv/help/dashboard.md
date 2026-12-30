@@ -8,6 +8,7 @@ Die Startseite zeigt auf einen Blick, wie viel Geld du hast, wie sich dein Konto
 - **Kontostand · nächste 90 Tage:** Prognose deines Kontostands. Der markierte Punkt ist der tiefste Stand; ein Klick öffnet die [Liquidität](/liquiditaet).
 - **Vermögensverlauf:** dein Gesamtvermögen am Ende jedes Monats bis heute, aufgeteilt in **Konten** und **Depots**. Mit **1 J**, **3 J** und **Max** wählst du den Zeitraum.
 - **… bisher** (laufender Monat, z. B. „Dezember bisher“): Einnahmen minus Ausgaben seit Monatsbeginn. Der Balken zeigt das Verhältnis von **Einnahmen** zu **Ausgaben**.
+- **Ende des Monats:** der prognostizierte Kontostand am letzten Tag des laufenden Monats, aus derselben Prognose wie die [Liquidität](/liquiditaet). Liegt er unter deiner **Reserve**, ist er rot.
 - **Tiefster Stand:** niedrigster prognostizierter Kontostand mit Datum und deiner **Reserve**.
 - **Demnächst:** die nächsten drei erwarteten Buchungen aus der Prognose. Überfällige sind rot markiert.
 - **Konten & Depots:** deine Konten in ihren Gruppen mit Saldo und Anzahl der Buchungen, darunter deine Depots.

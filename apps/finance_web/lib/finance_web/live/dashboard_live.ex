@@ -383,7 +383,7 @@ defmodule FinanceWeb.DashboardLive do
         </.async_result>
       </section>
 
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-4">
         <section id="dashboard-month" class="surface-panel p-6">
           <p class="text-xs font-medium text-muted">{month_name(Date.utc_today())} bisher</p>
           <p class={[
@@ -404,6 +404,27 @@ defmodule FinanceWeb.DashboardLive do
             <span>Ausgaben {Format.amount(@summary.month_expenses)}</span>
           </div>
         </section>
+
+        <.link
+          :if={@summary.month_end}
+          navigate={~p"/liquiditaet"}
+          id="dashboard-month-end"
+          class="surface-panel block p-6 transition hover:-translate-y-px"
+        >
+          <p class="text-xs font-medium text-muted">Ende des Monats</p>
+          <p class={[
+            "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+            if(month_end_tight?(@summary),
+              do: "text-[var(--negative)]",
+              else: "text-strong"
+            )
+          ]}>
+            {Format.amount(@summary.month_end.balance)}
+          </p>
+          <p class="mt-4 text-xs text-muted">
+            voraussichtlich am {long_short_date(@summary.month_end.date)}
+          </p>
+        </.link>
 
         <.link
           navigate={~p"/liquiditaet"}
@@ -972,6 +993,10 @@ defmodule FinanceWeb.DashboardLive do
   end
 
   defp round1(number), do: Float.round(number * 1.0, 1)
+
+  # Below the reserve at month end: same colour as a tight trough.
+  defp month_end_tight?(%{month_end: %{balance: balance}, liquidity_threshold: threshold}),
+    do: Decimal.lt?(balance, threshold)
 
   defp net_worth_ranges, do: @net_worth_ranges
 

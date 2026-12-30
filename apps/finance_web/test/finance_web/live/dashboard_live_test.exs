@@ -307,6 +307,29 @@ defmodule FinanceWeb.DashboardLiveTest do
     assert has_element?(view, "#dashboard-last-sync[href='/accounts']", "vor 12 Min.")
   end
 
+  describe "month-end balance" do
+    test "shows the expected balance on the last day of the month", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+      card = view |> element("#dashboard-month-end") |> render()
+      assert card =~ "Ende des Monats"
+      assert card =~ "#{Date.end_of_month(Date.utc_today()).day}."
+      assert has_element?(view, ~s|#dashboard-month-end[href="/liquiditaet"]|)
+      refute has_element?(view, "#dashboard-month-end .text-\\[var\\(--negative\\)\\]")
+    end
+
+    test "turns red when the month ends below the reserve", %{conn: conn, scope: scope} do
+      {:ok, _} =
+        scope
+        |> Finance.Notifications.get_settings()
+        |> Finance.Notifications.update_settings(%{liquidity_threshold: "5000"})
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+
+      assert has_element?(view, "#dashboard-month-end .text-\\[var\\(--negative\\)\\]")
+    end
+  end
+
   describe "net worth history" do
     test "shows the chart once the history has loaded", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/dashboard")

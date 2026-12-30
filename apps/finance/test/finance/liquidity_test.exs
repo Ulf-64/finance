@@ -731,4 +731,31 @@ defmodule Finance.LiquidityTest do
       assert Liquidity.tight?(forecast, Decimal.new("0"))
     end
   end
+
+  describe "balance_on/2" do
+    test "picks the projected balance at the end of a given day", %{scope: scope} do
+      account_fixture(scope, %{"balance" => "500", "balance_date" => "2026-07-09"})
+
+      monthly_series(scope, "Vermieter", "-900.00", [
+        ~D[2026-04-01],
+        ~D[2026-05-01],
+        ~D[2026-06-01]
+      ])
+
+      forecast = Liquidity.forecast(scope, today: @today, horizon_days: 90)
+
+      # The July rent is already overdue and lands on day one; August's
+      # follows on the 1st.
+      assert %{balance: july} = Liquidity.balance_on(forecast, ~D[2026-07-31])
+      assert %{balance: august} = Liquidity.balance_on(forecast, ~D[2026-08-31])
+      assert Decimal.equal?(Decimal.sub(july, august), Decimal.new("900.00"))
+    end
+
+    test "is nil outside the forecast window", %{scope: scope} do
+      forecast = Liquidity.forecast(scope, today: @today, horizon_days: 30)
+
+      assert Liquidity.balance_on(forecast, Date.add(@today, 60)) == nil
+      assert Liquidity.balance_on(forecast, Date.add(@today, -1)) == nil
+    end
+  end
 end

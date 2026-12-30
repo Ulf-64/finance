@@ -458,7 +458,73 @@ defmodule FinanceWeb.PaymentsLiveTest do
       {:ok, view, _html} = live(conn, ~p"/payments")
 
       assert has_element?(view, "#delete-scheduled-#{future.id}")
+      assert has_element?(view, "#edit-scheduled-#{future.id}")
       refute has_element?(view, "#delete-scheduled-#{due.id}")
+      refute has_element?(view, "#edit-scheduled-#{due.id}")
+    end
+
+    test "opens the change form with the current values and validates it", %{
+      conn: conn,
+      scope: scope
+    } do
+      account = fints_account!(scope)
+      order = scheduled_order!(scope, account, Date.add(Date.utc_today(), 10))
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#edit-scheduled-#{order.id}") |> render_click()
+
+      assert has_element?(view, "#scheduled-change-form")
+
+      assert has_element?(
+               view,
+               ~s(#scheduled-change-form input[name="change[amount]"][value^="850"])
+             )
+
+      assert has_element?(
+               view,
+               ~s(#scheduled-change-form input[name="change[remittance]"][value="Miete Januar"])
+             )
+
+      view
+      |> form("#scheduled-change-form",
+        change: %{
+          amount: "10",
+          requested_execution_date: Date.to_iso8601(Date.utc_today()),
+          remittance: "Neu"
+        }
+      )
+      |> render_submit()
+
+      # Invalid input keeps the form open and never reaches the bank.
+      assert has_element?(view, "#scheduled-change-form")
+      assert render(view) =~ "muss nach heute liegen"
+      assert Repo.get!(PaymentOrder, order.id).remittance == "Miete Januar"
+
+      view |> element("#scheduled-change-cancel") |> render_click()
+      refute has_element?(view, "#scheduled-change-form")
+    end
+
+    test "reports a failed change and keeps the order", %{conn: conn, scope: scope} do
+      account = fints_account!(scope)
+      order = scheduled_order!(scope, account, Date.add(Date.utc_today(), 10))
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#edit-scheduled-#{order.id}") |> render_click()
+
+      view
+      |> form("#scheduled-change-form",
+        change: %{
+          amount: "900",
+          requested_execution_date: Date.to_iso8601(Date.add(Date.utc_today(), 20)),
+          remittance: "Neu"
+        }
+      )
+      |> render_submit()
+
+      refute has_element?(view, "#scheduled-change-form")
+      # Without a stored FinTS state the task fails before reaching a bank.
+      assert eventually(fn -> has_element?(view, "#flash-error") end)
+      assert Repo.get!(PaymentOrder, order.id).remittance == "Miete Januar"
     end
 
     test "reports a failed deletion and keeps the order", %{conn: conn, scope: scope} do

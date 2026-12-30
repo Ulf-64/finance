@@ -270,6 +270,58 @@ defmodule Finance.Payments do
     end
   end
 
+  @doc "Changeset for the change form of a scheduled FinTS transfer."
+  def change_scheduled_order(%PaymentOrder{} = order, attrs \\ %{}) do
+    PaymentOrder.scheduled_change_changeset(order, attrs, berlin_today())
+  end
+
+  @doc """
+  Changes amount, execution date and remittance information of a scheduled
+  FinTS transfer at the bank and stores them on the order.
+
+  The order is found in the bank's list as for `delete_scheduled_fints/3`.
+  Returns `{:error, changeset}` for invalid input; `opts[:on_challenge]` and
+  `opts[:on_vop]` answer TAN and Verification of Payee prompts.
+  """
+  def change_scheduled_fints(%Scope{} = scope, id, attrs, opts \\ []) do
+    order = get_order!(scope, id)
+    changeset = change_scheduled_order(order, attrs)
+
+    with true <- scheduled_deletable?(order) || {:error, :not_changeable},
+         {:ok, changed} <- Ecto.Changeset.apply_action(changeset, :update),
+         %BankConnection{} = connection <-
+           order_connection(order) || {:error, :no_bank_connection},
+         {:ok, profile} <- fints_profile(connection),
+         {:ok, result} <-
+           Finance.Banking.change_scheduled_fints(
+             scope,
+             profile,
+             order.account.iban,
+             &select_scheduled(order, &1),
+             %{
+               amount: changed.amount,
+               requested_execution_date: changed.requested_execution_date,
+               remittance: changed.remittance
+             },
+             opts
+           ) do
+      {:ok, mark_changed(order, changed, result)}
+    end
+  end
+
+  defp mark_changed(order, changed, result) do
+    order
+    |> Ecto.Changeset.change(
+      amount: changed.amount,
+      requested_execution_date: changed.requested_execution_date,
+      remittance: changed.remittance,
+      provider_payment_id: result["bank_reference"] || order.provider_payment_id,
+      status_reason: "Bei der Bank geändert"
+    )
+    |> Repo.update!()
+    |> Repo.preload([:account, :target_account], force: true)
+  end
+
   defp ensure_scheduled_deletable(order) do
     if scheduled_deletable?(order), do: :ok, else: {:error, :not_deletable}
   end

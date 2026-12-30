@@ -36,6 +36,7 @@ defmodule FinanceWeb.PaymentsLive do
        form: nil,
        editing: nil,
        confirm: nil,
+       change: nil,
        form_mode: :transfer,
        target_options: [],
        tan: nil,
@@ -109,6 +110,13 @@ defmodule FinanceWeb.PaymentsLive do
   end
 
   defp close_form(socket), do: assign(socket, form: nil, editing: nil, confirm: nil)
+
+  defp change_form(order, params, action \\ nil) do
+    order
+    |> Payments.change_scheduled_order(params)
+    |> Map.put(:action, action)
+    |> to_form(as: :change)
+  end
 
   defp open_confirm(socket, attrs) do
     order =
@@ -352,6 +360,39 @@ defmodule FinanceWeb.PaymentsLive do
     {:noreply, load(socket)}
   end
 
+  def handle_event("edit-scheduled", %{"id" => id}, socket) do
+    order = Payments.get_order!(socket.assigns.current_scope, id)
+    {:noreply, assign(socket, change: %{order: order, form: change_form(order, %{})})}
+  end
+
+  def handle_event("validate-change", %{"change" => params}, socket) do
+    %{order: order} = socket.assigns.change
+    form = change_form(order, params, :validate)
+    {:noreply, assign(socket, change: %{order: order, form: form})}
+  end
+
+  def handle_event("cancel-change", _params, socket) do
+    {:noreply, assign(socket, change: nil)}
+  end
+
+  def handle_event("submit-change", %{"change" => params}, socket) do
+    %{order: order} = socket.assigns.change
+    scope = socket.assigns.current_scope
+
+    case Ecto.Changeset.apply_action(Payments.change_scheduled_order(order, params), :update) do
+      {:ok, _changed} ->
+        socket = assign(socket, change: nil)
+
+        start_fints_task(socket, :fints_change_result, fn opts ->
+          Payments.change_scheduled_fints(scope, order.id, params, opts)
+        end)
+
+      {:error, _changeset} ->
+        form = change_form(order, params, :validate)
+        {:noreply, assign(socket, change: %{order: order, form: form})}
+    end
+  end
+
   def handle_event("delete-scheduled", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
 
@@ -409,6 +450,27 @@ defmodule FinanceWeb.PaymentsLive do
       |> close_form()
       |> load()
       |> apply_fints_result(result)
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:fints_change_result, _task_pid, result}, socket) do
+    socket =
+      socket
+      |> assign(tan: nil, tan_task: nil, vop: nil, vop_task: nil, sending: false)
+      |> load()
+
+    socket =
+      case result do
+        {:ok, _order} ->
+          put_flash(socket, :info, "Terminüberweisung bei der Bank geändert.")
+
+        {:error, %Ecto.Changeset{}} ->
+          put_flash(socket, :error, "Die Änderung ist ungültig. Bitte prüfe die Eingaben.")
+
+        {:error, reason} ->
+          put_flash(socket, :error, error_message(reason))
+      end
 
     {:noreply, socket}
   end
@@ -676,6 +738,9 @@ defmodule FinanceWeb.PaymentsLive do
   defp error_message(:unknown_state),
     do: "Die Zahlung ist unbekannt oder abgelaufen."
 
+  defp error_message(:not_changeable),
+    do: "Dieser Auftrag liegt nicht mehr als änderbare Terminüberweisung bei der Bank."
+
   defp error_message(:not_deletable),
     do: "Dieser Auftrag liegt nicht mehr als Terminüberweisung bei der Bank."
 
@@ -826,6 +891,69 @@ defmodule FinanceWeb.PaymentsLive do
         <.link navigate={~p"/accounts"} class="font-medium text-primary hover:underline">
           Verbindung herstellen
         </.link>
+      </div>
+
+      <div
+        :if={@change}
+        id="scheduled-change"
+        class="mb-6 rounded-lg border border-base-300 bg-base-100 p-4"
+      >
+        <h2 class="mb-1 text-sm font-medium">Terminüberweisung ändern</h2>
+        <p class="mb-3 text-xs text-base-content/60">
+          An {@change.order.creditor_name} · <span class="font-mono">{@change.order.creditor_iban}</span>.
+          Den Empfänger kannst du nicht ändern; lösche dafür die Überweisung und lege sie neu an.
+        </p>
+
+        <.form
+          for={@change.form}
+          id="scheduled-change-form"
+          phx-change="validate-change"
+          phx-submit="submit-change"
+        >
+          <div class="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+            <.input
+              field={@change.form[:amount]}
+              type="number"
+              label="Betrag (€)"
+              step="0.01"
+              min="0.01"
+              class={input_class() <> " tabular-nums"}
+              required
+            />
+            <.input
+              field={@change.form[:requested_execution_date]}
+              type="date"
+              label="Ausführung am"
+              required
+            />
+          </div>
+
+          <.input
+            field={@change.form[:remittance]}
+            label="Verwendungszweck"
+            maxlength="140"
+            required
+          />
+
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button
+              id="scheduled-change-submit"
+              type="submit"
+              disabled={@sending}
+              class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content transition hover:opacity-90 disabled:opacity-50"
+            >
+              Zur Bankfreigabe
+            </button>
+            <button
+              id="scheduled-change-cancel"
+              type="button"
+              phx-click="cancel-change"
+              class="rounded-md px-3 py-1.5 text-sm text-base-content/70 transition hover:bg-base-200"
+            >
+              Abbrechen
+            </button>
+          </div>
+        </.form>
       </div>
 
       <div
@@ -1185,6 +1313,17 @@ defmodule FinanceWeb.PaymentsLive do
                 class="rounded-md border border-base-300 px-2 py-1 text-xs text-error hover:bg-error/10"
               >
                 Stornieren
+              </button>
+              <button
+                :if={Payments.scheduled_deletable?(o)}
+                id={"edit-scheduled-#{o.id}"}
+                type="button"
+                phx-click="edit-scheduled"
+                phx-value-id={o.id}
+                disabled={@sending}
+                class="rounded-md border border-base-300 px-2 py-1 text-xs hover:bg-base-200 disabled:opacity-50"
+              >
+                Ändern
               </button>
               <button
                 :if={Payments.scheduled_deletable?(o)}

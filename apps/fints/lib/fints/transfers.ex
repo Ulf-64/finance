@@ -4,7 +4,8 @@ defmodule FinTS.Transfers do
 
   The first message contains `HKVPP` and the payment order (`HKCCS` for a
   normal transfer, `HKCSE` for a scheduled one with `requested_execution_date`,
-  `HKIPZ` for instant). The bank answers with `HIVPP` and a
+  `HKIPZ` for instant, `HKCSA` to change a scheduled one given its
+  `:order_id`). The bank answers with `HIVPP` and a
   TAN challenge; a name deviation is returned as a `"vop"` challenge. After
   the VoP decision the client sends `HKVPA` with the VoP id plus `HKTAN`.
 
@@ -43,21 +44,25 @@ defmodule FinTS.Transfers do
 
   defp do_execute(session, params, opts) do
     instant? = param(params, :instant) == true
-    type = order_type(instant?, param(params, :requested_execution_date))
+    order_id = param(params, :order_id)
+    type = order_type(instant?, param(params, :requested_execution_date), order_id)
     payment = payment(session, params, opts, instant?)
 
     pain = Sepa.pain_001(payment)
     version = Sepa.short_version(payment[:version], instant?)
 
+    fields = %{
+      account: payment_account(session, params, opts),
+      sepa_descriptor:
+        param(params, :sepa_descriptor) || "urn:iso:std:iso:20022:tech:xsd:" <> version,
+      sepa_pain_message: pain
+    }
+
     payment_segment = %{
       type: type,
       number: 99,
       version: 1,
-      fields: %{
-        account: payment_account(session, params, opts),
-        sepa_descriptor: "urn:iso:std:iso:20022:tech:xsd:" <> version,
-        sepa_pain_message: pain
-      }
+      fields: if(order_id, do: Map.put(fields, :order_id, order_id), else: fields)
     }
 
     vop_segment = %{
@@ -118,9 +123,10 @@ defmodule FinTS.Transfers do
     end
   end
 
-  defp order_type(true, _date), do: "HKIPZ"
-  defp order_type(false, nil), do: "HKCCS"
-  defp order_type(false, _date), do: "HKCSE"
+  defp order_type(_instant, _date, order_id) when is_binary(order_id), do: "HKCSA"
+  defp order_type(true, _date, nil), do: "HKIPZ"
+  defp order_type(false, nil, nil), do: "HKCCS"
+  defp order_type(false, _date, nil), do: "HKCSE"
 
   ## Continuation
 
@@ -134,11 +140,19 @@ defmodule FinTS.Transfers do
   end
 
   # Instant transfers execute immediately; HKIPZ has no scheduled variant.
+  # A changed scheduled transfer (HKCSA) keeps a real execution date.
   defp validate_schedule(params) do
-    if param(params, :instant) == true and param(params, :requested_execution_date) do
-      {:error, :instant_with_execution_date}
-    else
-      validate_amount(param(params, :amount))
+    date = param(params, :requested_execution_date)
+
+    cond do
+      param(params, :instant) == true and (date || param(params, :order_id)) ->
+        {:error, :instant_with_execution_date}
+
+      param(params, :order_id) && is_nil(date) ->
+        {:error, {:missing_param, :requested_execution_date}}
+
+      true ->
+        validate_amount(param(params, :amount))
     end
   end
 
@@ -258,12 +272,17 @@ defmodule FinTS.Transfers do
   end
 
   # HICSE carries the bank's id of a scheduled transfer, which deleting or
-  # changing it needs later. Banks may leave it out.
+  # changing it needs later. Banks may leave it out. HICSA returns the id of
+  # a changed order, which may be a new one.
   defp order_id(segments) do
     Enum.find_value(segments, fn segment ->
       case Segments.decode_raw(segment) do
-        {:ok, %{type: "HICSE", elements: [id | _rest]}} when is_binary(id) and id != "" -> id
-        _other -> nil
+        {:ok, %{type: type, elements: [id | _rest]}}
+        when type in ["HICSE", "HICSA"] and is_binary(id) and id != "" ->
+          id
+
+        _other ->
+          nil
       end
     end)
   end

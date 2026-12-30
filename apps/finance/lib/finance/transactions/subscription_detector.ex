@@ -195,8 +195,12 @@ defmodule Finance.Transactions.SubscriptionDetector do
   # settled as a debit) carry the payment processor's IBAN, which real data
   # shares across dozens of unrelated merchants. Everything else keeps the
   # name-based `grouping_key/1`.
+  # An assigned merchant (`Finance.Merchants.Assignments`) is the user's own
+  # grouping and beats the direct-debit IBAN.
   defp detection_key(tx) do
-    if sepa_direct_debit?(tx), do: {:iban, tx.iban}, else: grouping_key(tx)
+    if sepa_direct_debit?(tx) and is_nil(assigned_merchant(tx)),
+      do: {:iban, tx.iban},
+      else: grouping_key(tx)
   end
 
   defp sepa_direct_debit?(%{amount: amount} = tx) do
@@ -229,14 +233,26 @@ defmodule Finance.Transactions.SubscriptionDetector do
   # same counterparty string this module would derive.
   @spec counterparty(map()) :: String.t() | nil
   def counterparty(%{amount: %Decimal{} = amount} = tx) do
-    if self_transfer?(tx) do
-      self_transfer_label(Map.get(tx, :iban), amount) || directional_name(tx, amount)
-    else
-      directional_name(tx, amount)
+    cond do
+      merchant = assigned_merchant(tx) ->
+        merchant
+
+      self_transfer?(tx) ->
+        self_transfer_label(Map.get(tx, :iban), amount) || directional_name(tx, amount)
+
+      true ->
+        directional_name(tx, amount)
     end
   end
 
   def counterparty(_), do: nil
+
+  defp assigned_merchant(tx) do
+    case Map.get(tx, :merchant) do
+      merchant when is_binary(merchant) and merchant != "" -> merchant
+      _none -> nil
+    end
+  end
 
   defp directional_name(tx, amount) do
     if Decimal.negative?(amount) do

@@ -153,6 +153,10 @@ defmodule FinanceWeb.MerchantIcon do
   defp unalias(nil), do: nil
   defp unalias(token), do: Map.get(@aliases, token, token)
 
+  # A merchant from `Finance.Merchants.Assignments` replaces the counterparty.
+  defp counterparty_text(%{merchant: merchant}) when is_binary(merchant) and merchant != "",
+    do: merchant
+
   # Expenses name the payee, income names the payer — mirrors the direction
   # logic in `Finance.Transactions.SubscriptionDetector`.
   defp counterparty_text(%{amount: %Decimal{} = amount, payee: payee, payer: payer}) do

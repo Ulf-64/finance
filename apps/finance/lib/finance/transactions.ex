@@ -801,6 +801,7 @@ defmodule Finance.Transactions do
       amount: t.amount,
       payee: t.payee,
       payer: t.payer,
+      merchant: t.merchant,
       iban: t.iban,
       transaction_type: t.transaction_type
     })

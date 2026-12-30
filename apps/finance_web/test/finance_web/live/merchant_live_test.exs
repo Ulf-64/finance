@@ -6,6 +6,7 @@ defmodule FinanceWeb.MerchantLiveTest do
   setup :register_and_log_in_user
 
   alias Finance.Merchants
+  alias Finance.Merchants.Assignments
   alias Finance.Merchants.Catalog
   alias Finance.Merchants.IconSourceStub
 
@@ -23,6 +24,58 @@ defmodule FinanceWeb.MerchantLiveTest do
       })
 
     tx
+  end
+
+  describe "merchant assignments" do
+    test "creates an assignment that moves matching bookings to the merchant", %{
+      conn: conn,
+      scope: scope
+    } do
+      tx = booking(scope, "Musterbank AG", "GIROCARD TERMINAL 66123456 2026-05-10")
+      booking(scope, "Musterbank AG", "GIROCARD TERMINAL 66999999 2026-05-10")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants?#{%{assign: "purpose:66123456"}}")
+
+      assert has_element?(view, "#assignment-matches", "Passt auf 1 Buchungen.")
+
+      view
+      |> form("#assignment-form",
+        assignment: %{expression: "purpose:66123456", name: "Bäckerei Korn"}
+      )
+      |> render_submit()
+
+      assert has_element?(view, "#flash-info", "1 Buchungen geändert")
+      refute has_element?(view, "#assignment-form")
+      assert has_element?(view, "#merchant-assignments li", "Bäckerei Korn")
+      assert has_element?(view, ~s([id="merchant-BÄCKEREI"]))
+      assert has_element?(view, "#merchant-MUSTERBANK")
+      assert Finance.Repo.get!(Finance.Transaction, tx.id).merchant == "Bäckerei Korn"
+    end
+
+    test "shows expression errors and deletes assignments", %{conn: conn, scope: scope} do
+      tx = booking(scope, "Musterbank AG", "TERMINAL 66123456")
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#new-assignment-button") |> render_click()
+
+      view
+      |> form("#assignment-form", assignment: %{expression: "purpose:", name: "Korn"})
+      |> render_submit()
+
+      assert has_element?(view, "#assignment-form", "fehlt ein Suchbegriff")
+
+      {:ok, assignment, 1} =
+        Assignments.create(scope, %{
+          "expression" => "purpose:66123456",
+          "name" => "Korn"
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/merchants")
+      view |> element("#delete-assignment-#{assignment.id}") |> render_click()
+
+      refute has_element?(view, "#assignment-#{assignment.id}")
+      assert Finance.Repo.get!(Finance.Transaction, tx.id).merchant == nil
+    end
   end
 
   describe "index" do

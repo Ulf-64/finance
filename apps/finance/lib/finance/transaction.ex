@@ -12,6 +12,8 @@ defmodule Finance.Transaction do
     field :payer, :string
     field :payee, :string
     field :purpose, :string
+    # Set by Finance.Merchants.Assignments; nil uses the counterparty.
+    field :merchant, :string
     field :transaction_type, :string
     field :iban, :string
     field :amount, :decimal

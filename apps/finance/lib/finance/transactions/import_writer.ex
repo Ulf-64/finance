@@ -13,6 +13,7 @@ defmodule Finance.Transactions.ImportWriter do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Finance.Merchants.Assignments
   alias Finance.Notifications
   alias Finance.Repo
   alias Finance.Transaction
@@ -214,6 +215,7 @@ defmodule Finance.Transactions.ImportWriter do
   """
   def announce_import(user_id, imported) do
     if imported > 0 do
+      Assignments.apply_all(user_id)
       Transactions.broadcast(user_id, {:transactions_imported, imported})
       Transactions.classify_pending_async()
       Notifications.run_checks_async(user_id)

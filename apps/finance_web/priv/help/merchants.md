@@ -15,9 +15,12 @@ Hier pflegst du die Logos, die in der Buchungsliste als Kacheln neben den Umsät
 - **Bilddatei hochladen:** Im selben Bereich eine Datei wählen (PNG, SVG, ICO, JPEG oder WebP) und **Speichern**.
 - **Logo entfernen:** **Entfernen** – danach gilt wieder das Monogramm.
 - **Namen ändern:** Auf den Stift neben dem Namen klicken, Namen eintragen und **Speichern**. Ein leerer Name stellt den Namen aus den Buchungen wieder her.
+- **Buchungen einem Händler zuordnen:** Manche Buchungen nennen den Händler nur im Verwendungszweck, z. B. girocard-Zahlungen, die die Bank in eigenem Namen einzieht. Unter **Zuordnungen** legst du mit **+ Zuordnung** eine Regel an, z. B. `purpose:*66123456*` mit der Terminal-ID, und gibst den Händler an. Die Vorschau zeigt, auf wie viele Buchungen die Regel passt. Schneller geht es aus der Buchung heraus: In der Detailansicht **Händler zuordnen** wählen, dann ist der Verwendungszweck schon eingetragen und du kürzt ihn auf den gleichbleibenden Teil.
+- **Zuordnung löschen:** **Löschen** neben der Zuordnung. Die Buchungen erhalten wieder den Händler aus dem Empfänger.
 
 ## Tipps
 
 - Manche Webseiten sperren automatische Zugriffe. Wird dort kein Logo gefunden, lade die Bilddatei selbst hoch.
 - Adressen im lokalen Netz werden nicht abgerufen.
 - Erscheint ein Händler noch nicht, gibt es für ihn noch keine Buchung.
+- Zuordnungen gelten auch für neue Buchungen aus Import und Bankabruf und für die Abo-Erkennung. Passen mehrere Zuordnungen, gilt die älteste.

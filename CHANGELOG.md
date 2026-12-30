@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Dashboard: new card "Ende des Monats" with the expected balance on the
+  last day of the current month, taken from the liquidity forecast. It turns
+  red below the reserve and links to /liquiditaet.
 - Dashboard: new "Vermögensverlauf" chart with the net worth at every month
   end (accounts and depots, 1 J / 3 J / Max). Other currencies are converted
   at today's rate; depot values start with the first daily snapshot. The

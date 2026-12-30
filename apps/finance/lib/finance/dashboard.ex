@@ -57,6 +57,8 @@ defmodule Finance.Dashboard do
       liquidity_days: liquidity_days,
       liquidity_threshold: liquidity_threshold,
       liquidity_tight?: Liquidity.tight?(liquidity, liquidity_threshold),
+      # Expected balance on the last day of this month, from the same forecast.
+      month_end: Liquidity.balance_on(liquidity, Date.end_of_month(today)),
       # Current calendar month so far, in EUR.
       month_income: Transactions.income_total(scope, month_start, today),
       month_expenses: Transactions.expenses_total(scope, month_start, today),

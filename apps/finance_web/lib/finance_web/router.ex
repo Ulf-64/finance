@@ -55,6 +55,7 @@ defmodule FinanceWeb.Router do
     get "/transactions.csv", TransactionController, :export
     get "/transactions/export/:format", TransactionController, :export
     get "/depots/export/:format", DepotController, :export
+    get "/depots/steuern/export/:format", TaxController, :export
     get "/merchants/:key/icon", MerchantIconController, :show
     get "/statements/:id/file", StatementController, :file
     get "/banking/callback", BankingCallbackController, :callback

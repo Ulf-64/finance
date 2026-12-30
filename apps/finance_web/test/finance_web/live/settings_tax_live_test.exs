@@ -21,6 +21,29 @@ defmodule FinanceWeb.SettingsTaxLiveTest do
     assert has_element?(view, "#tax-fund-classes")
   end
 
+  test "maps categories to tax items", %{conn: conn, scope: scope} do
+    {:ok, donations} = Finance.Transactions.find_or_create_group(scope.user.id, "Spenden")
+    {:ok, food} = Finance.Transactions.find_or_create_group(scope.user.id, "Lebensmittel")
+
+    {:ok, view, _html} = live(conn, ~p"/einstellungen/steuern")
+    assert has_element?(view, "#tax-item-form select[name='tax_item[#{donations.id}]']")
+
+    view
+    |> form("#tax-item-form", %{
+      "tax_item" => %{to_string(donations.id) => "donations", to_string(food.id) => ""}
+    })
+    |> render_submit()
+
+    assert has_element?(view, "#flash-info", "Steuerposten gespeichert")
+    assert Finance.Repo.get!(Finance.TransactionGroup, donations.id).tax_item == "donations"
+    assert Finance.Repo.get!(Finance.TransactionGroup, food.id).tax_item == nil
+
+    assert has_element?(
+             view,
+             "#tax-item-form select[name='tax_item[#{donations.id}]'] option[value='donations'][selected]"
+           )
+  end
+
   test "saves joint assessment and church tax", %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/einstellungen/steuern")
 

@@ -18,6 +18,7 @@ defmodule FinanceWeb.SettingsLive do
   alias Finance.Notifier.Telegram
   alias Finance.Settings
   alias Finance.Tax
+  alias Finance.Tax.Deductions
   alias Finance.Tax.Germany
 
   @tabs ~w(allgemein sicherheit zahlungen steuern benachrichtigungen konto)
@@ -76,6 +77,7 @@ defmodule FinanceWeb.SettingsLive do
     |> assign(:exemption_form, to_form(exemption_params, as: :exemption))
     |> assign(:funds, funds)
     |> assign(:fund_form, to_form(fund_params, as: :fund_class))
+    |> assign_tax_items()
   end
 
   defp load_tab(socket, "benachrichtigungen") do
@@ -106,6 +108,18 @@ defmodule FinanceWeb.SettingsLive do
     |> assign(:tab, tab)
     |> assign(:form, to_form(Settings.change_settings(settings)))
   end
+
+  defp assign_tax_items(socket) do
+    categories = Deductions.categories(socket.assigns.current_scope)
+    params = Map.new(categories, &{to_string(&1.id), &1.tax_item || ""})
+
+    socket
+    |> assign(:tax_categories, categories)
+    |> assign(:tax_item_form, to_form(params, as: :tax_item))
+  end
+
+  defp tax_item_options,
+    do: [{"—", ""} | Enum.map(Deductions.items(), &{"#{&1.label} (#{&1.reference})", &1.key})]
 
   # Sum of all Freistellungsaufträge, for the warning above the allowance.
   defp exemption_total(depots) do
@@ -193,6 +207,16 @@ defmodule FinanceWeb.SettingsLive do
       {:error, _changeset} ->
         {:noreply, put_flash(socket, :error, "Bitte Beträge zwischen 0 und 2.000 € eingeben.")}
     end
+  end
+
+  def handle_event("save_tax_items", %{"tax_item" => params}, socket) do
+    socket =
+      case Deductions.put_items(socket.assigns.current_scope, params) do
+        :ok -> put_flash(socket, :info, "Steuerposten gespeichert.")
+        {:error, :unknown_item} -> put_flash(socket, :error, "Unbekannter Steuerposten.")
+      end
+
+    {:noreply, assign_tax_items(socket)}
   end
 
   def handle_event("save_fund_classes", %{"fund_class" => params}, socket) do
@@ -610,6 +634,47 @@ defmodule FinanceWeb.SettingsLive do
                   class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content transition hover:opacity-90"
                 >
                   Freistellungsaufträge speichern
+                </button>
+              </.form>
+            </section>
+
+            <section
+              id="tax-deduction-items"
+              class="mt-6 rounded-lg border border-base-300 bg-base-100 p-4"
+            >
+              <h2 class="mb-1 text-sm font-medium">Absetzbare Ausgaben</h2>
+              <p class="mb-3 text-xs text-base-content/60">
+                Ordne Kategorien einem Steuerposten zu, z. B. „Spenden“ den Spenden. Die Summen je
+                Jahr stehen unter <.link
+                  navigate={~p"/depots/steuern"}
+                  class="text-primary hover:underline"
+                >Steuern</.link>.
+                Keine Steuerberatung: Prüfe die Summen selbst.
+              </p>
+
+              <p :if={@tax_categories == []} class="text-sm text-base-content/60">
+                Noch keine Kategorien angelegt.
+              </p>
+
+              <.form
+                :if={@tax_categories != []}
+                for={@tax_item_form}
+                id="tax-item-form"
+                phx-submit="save_tax_items"
+              >
+                <.input
+                  :for={category <- @tax_categories}
+                  field={@tax_item_form[to_string(category.id)]}
+                  type="select"
+                  label={category.name}
+                  options={tax_item_options()}
+                />
+
+                <button
+                  type="submit"
+                  class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content transition hover:opacity-90"
+                >
+                  Steuerposten speichern
                 </button>
               </.form>
             </section>

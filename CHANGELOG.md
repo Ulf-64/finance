@@ -5,6 +5,11 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Tax: categories can be mapped to tax items (donations, household
+  services, craftsmen, work equipment, union and professional fees) in the
+  tax settings. /depots/steuern shows the yearly sum per item with its
+  bookings, and the year (capital income plus deductible items) can be
+  exported as XLSX (three sheets) or CSV. Plain sums for the user to check.
 - Merchants: bookings whose merchant appears only in the purpose text,
   such as girocard payments the bank collects in its own name, can be
   assigned to a merchant with a rule expression ("Zuordnungen" on

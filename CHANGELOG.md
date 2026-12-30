@@ -12,6 +12,9 @@ release is tagged `v<version>`.
   amount and date (a weekend or holiday date the bank moved to a business
   day still matches). A
   deleted order shows as "Storniert".
+- Payments: a scheduled FinTS transfer can also be changed from the
+  "Gesendet" list ("Ändern"): amount, execution date and remittance
+  information, with payee check and TAN. The payee stays.
 - Dashboard: new card "Ende des Monats" with the expected balance on the
   last day of the current month, taken from the liquidity forecast. It turns
   red below the reserve and links to /liquiditaet.

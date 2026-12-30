@@ -147,6 +147,113 @@ defmodule FinTS.ScheduledTransfersTest do
     assert {:error, :unknown_account} = ScheduledTransfers.list(session, "DE00000000000000000000")
   end
 
+  describe "change/4" do
+    @login Path.join(__DIR__, "../fixtures/comdirect_login_response.fints")
+    @vop Path.join(__DIR__, "../fixtures/comdirect_vop_response.fints")
+
+    # A comdirect session that offers HKCSA, with an order listed for its account.
+    defp change_setup(session) do
+      {:ok, params} = @login |> File.read!() |> Params.from_message()
+      params = %{params | parameter_versions: Map.put(params.parameter_versions, "HICSAS", [1])}
+      iban = hd(params.accounts).iban
+      {:ok, [order]} = ScheduledTransfers.parse([hicsb("ORDER-1", "Miete", "E2E-1")], iban)
+      {%{session | params: params}, order}
+    end
+
+    test "sends the complete changed order with its id and the listed schema", %{
+      session: session
+    } do
+      {session, order} = change_setup(session)
+      parent = self()
+
+      confirm =
+        envelope([
+          [["HIRMS", "4", "2", "3"], ["0020", "", "Auftrag ausgeführt."]],
+          [["HICSA", "5", "1", "3"], "ORDER-2", "ORDER-1"]
+        ])
+
+      transport = fn _url, body, _opts ->
+        request = Wire.decode!(body)
+        send(parent, {:request, request})
+        types = request |> inner_segments() |> Enum.map(&segment_type/1)
+        {:ok, if("HKVPA" in types, do: confirm, else: File.read!(@vop))}
+      end
+
+      changes = %{
+        amount: Decimal.new("900.00"),
+        requested_execution_date: ~D[2027-03-01],
+        remittance: "Miete neu"
+      }
+
+      assert {:ok, %{"status" => "accepted", "bank_reference" => "ORDER-2"}, _session} =
+               ScheduledTransfers.change(%{session | transport: transport}, order, changes,
+                 on_challenge: fn _challenge -> "987654" end,
+                 bics: %{"20041111" => "COBADEHDXXX"}
+               )
+
+      assert_receive {:request, first}
+      inner = inner_segments(first)
+      assert Enum.map(inner, &segment_type/1) == ["HNSHK", "HKVPP", "HKCSA", "HKTAN", "HNSHA"]
+
+      assert {:ok, hkcsa} =
+               inner |> Enum.find(&(segment_type(&1) == "HKCSA")) |> Segments.decode()
+
+      assert hkcsa.fields.order_id == "ORDER-1"
+      assert hkcsa.fields.sepa_descriptor == @pain_urn
+      assert hkcsa.fields.account.iban == order.account_iban
+
+      pain = hkcsa.fields.sepa_pain_message
+      assert pain =~ ~s(xmlns="#{@pain_urn}")
+      assert pain =~ ~s(<InstdAmt Ccy="EUR">900.00</InstdAmt>)
+      assert pain =~ "<ReqdExctnDt>2027-03-01</ReqdExctnDt>"
+      assert pain =~ "<Ustrd>Miete neu</Ustrd>"
+      assert pain =~ "<Nm>Max Mustermann</Nm>"
+      assert pain =~ "<IBAN>DE89370400440532013000</IBAN>"
+      assert pain =~ "<EndToEndId>E2E-1</EndToEndId>"
+
+      assert {:ok, hktan} =
+               inner |> Enum.find(&(segment_type(&1) == "HKTAN")) |> Segments.decode()
+
+      assert hktan.fields.segment_type == "HKCSA"
+    end
+
+    test "keeps unchanged fields from the listed order", %{session: session} do
+      {session, order} = change_setup(session)
+      parent = self()
+
+      transport = fn _url, body, _opts ->
+        send(parent, {:request, Wire.decode!(body)})
+        {:ok, File.read!(@vop)}
+      end
+
+      _result =
+        ScheduledTransfers.change(%{session | transport: transport}, order, %{
+          remittance: "Nur Zweck"
+        })
+
+      assert_receive {:request, first}
+      hkcsa = first |> inner_segments() |> Enum.find(&(segment_type(&1) == "HKCSA"))
+      assert {:ok, hkcsa} = Segments.decode(hkcsa)
+      assert hkcsa.fields.sepa_pain_message =~ ~s(<InstdAmt Ccy="EUR">850.00</InstdAmt>)
+      assert hkcsa.fields.sepa_pain_message =~ "<ReqdExctnDt>2027-02-01</ReqdExctnDt>"
+    end
+
+    test "refuses orders without an id or marked as not changeable", %{session: session} do
+      {session, order} = change_setup(session)
+
+      assert {:error, :missing_order_id} =
+               ScheduledTransfers.change(session, %{order | order_id: nil}, %{})
+
+      assert {:error, :not_changeable} =
+               ScheduledTransfers.change(session, %{order | changeable: false}, %{})
+    end
+
+    test "reports banks without HKCSA", %{session: session} do
+      {:ok, [order]} = ScheduledTransfers.parse([hicsb("ORDER-1", "Miete", "E2E-1")], @iban)
+      assert {:error, :not_supported} = ScheduledTransfers.change(session, order, %{})
+    end
+  end
+
   defp list_response(0) do
     envelope([
       hicsb("ORDER-1", "Miete", "E2E-1"),

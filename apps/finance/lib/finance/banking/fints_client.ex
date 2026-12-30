@@ -100,17 +100,54 @@ defmodule Finance.Banking.FinTSClient do
           {:ok, String.t()} | {:error, term()}
   def delete_scheduled_transfer(%Scope{} = scope, profile, account_iban, select, opts \\ [])
       when is_binary(profile) and is_function(select, 1) do
+    scheduled_job(scope, profile, account_iban, select, opts, fn session, order, lib_opts ->
+      FinTS.ScheduledTransfers.delete(session, order, lib_opts)
+    end)
+  end
+
+  @doc """
+  Changes one scheduled transfer at the bank.
+
+  Lists and selects like `delete_scheduled_transfer/5`, then sends the order
+  with `changes` (`:amount`, `:requested_execution_date`, `:remittance`) as
+  `HKCSA` in the same dialog, with Verification of Payee and TAN.
+  `opts[:on_challenge]` and `opts[:on_vop]` answer the prompts. Returns the
+  bank's result map; `"bank_reference"` is the order id after the change.
+  """
+  @spec change_scheduled_transfer(
+          Scope.t(),
+          String.t(),
+          String.t(),
+          function(),
+          map(),
+          keyword()
+        ) :: {:ok, map()} | {:error, term()}
+  def change_scheduled_transfer(
+        %Scope{} = scope,
+        profile,
+        account_iban,
+        select,
+        changes,
+        opts \\ []
+      )
+      when is_binary(profile) and is_function(select, 1) do
+    scheduled_job(scope, profile, account_iban, select, opts, fn session, order, lib_opts ->
+      FinTS.ScheduledTransfers.change(session, order, changes, lib_opts)
+    end)
+  end
+
+  defp scheduled_job(scope, profile, account_iban, select, opts, job) do
     key = pin_key(scope, profile)
 
     with :ok <- ensure_product_id(),
          {:ok, connection, state} <- load_connection(scope, profile),
          {:ok, pin} <- pin(key, opts) do
-      result = run_delete_scheduled(connection, state, pin, account_iban, select, opts)
+      result = run_scheduled_job(connection, state, pin, account_iban, select, opts, job)
       finish(result, key, pin)
     end
   end
 
-  defp run_delete_scheduled(connection, state, pin, account_iban, select, opts) do
+  defp run_scheduled_job(connection, state, pin, account_iban, select, opts, job) do
     with {:ok, session} <- open_session(connection, state, pin, opts) do
       lib_opts = library_opts(opts)
 
@@ -118,14 +155,15 @@ defmodule Finance.Banking.FinTSClient do
         with {:ok, orders, session} <-
                FinTS.ScheduledTransfers.list(session, account_iban, lib_opts),
              {:ok, order} <- select.(orders) do
-          FinTS.ScheduledTransfers.delete(session, order, lib_opts)
+          job.(session, order, lib_opts)
         end
 
       _ = close(session)
 
       case result do
-        {:ok, code, _session} -> {:ok, code}
+        {:ok, value, _session} -> {:ok, value}
         {:tan, challenge, _session} -> {:error, {:tan_required, challenge_payload(challenge)}}
+        {:vop, challenge, _session} -> {:error, {:vop, challenge}}
         error -> error
       end
     end

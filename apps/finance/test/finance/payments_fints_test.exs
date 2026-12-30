@@ -544,6 +544,15 @@ defmodule Finance.PaymentsFintsTest do
             send(parent, {:scheduled, :delete, request})
             {:ok, scheduled_envelope([[["HIRMS", "3", "2", "3"], ["0020", "", "Geloescht."]]])}
 
+          "HKCSA" in types ->
+            send(parent, {:scheduled, :change, request})
+
+            {:ok,
+             scheduled_envelope([
+               [["HIRMS", "3", "2", "3"], ["0020", "", "Geaendert."]],
+               [["HICSA", "4", "1", "3"], "NEW-ID", "OLD-ID"]
+             ])}
+
           true ->
             login.(url, body, opts)
         end
@@ -731,6 +740,90 @@ defmodule Finance.PaymentsFintsTest do
       assert Repo.get!(PaymentOrder, order.id).status == "accepted"
       assert_receive {:scheduled, :list, _list}
       refute_receive {:scheduled, :delete, _delete}, 50
+    end
+
+    test "changes the order at the bank and stores the new data and id", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "ORDER-1"})
+      new_date = Date.add(order.requested_execution_date, 14)
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("ORDER-1", "850.00", order.requested_execution_date)
+        ])
+
+      assert {:ok, changed} =
+               Payments.change_scheduled_fints(
+                 scope,
+                 order.id,
+                 %{
+                   "amount" => "900.50",
+                   "requested_execution_date" => new_date,
+                   "remittance" => "Miete neu"
+                 },
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert Decimal.equal?(changed.amount, Decimal.new("900.50"))
+      assert changed.requested_execution_date == new_date
+      assert changed.remittance == "Miete neu"
+      assert changed.provider_payment_id == "NEW-ID"
+      assert changed.status == "accepted"
+      assert changed.status_reason == "Bei der Bank geändert"
+      assert Payments.scheduled_deletable?(changed)
+
+      assert_receive {:scheduled, :list, _list}
+      assert_receive {:scheduled, :change, request}
+      hkcsa = request |> inner_segments() |> Enum.find(&(segment_type(&1) == "HKCSA"))
+      assert {:ok, hkcsa} = Segments.decode(hkcsa)
+      assert hkcsa.fields.order_id == "ORDER-1"
+      assert hkcsa.fields.sepa_pain_message =~ ~s(<InstdAmt Ccy="EUR">900.50</InstdAmt>)
+      assert hkcsa.fields.sepa_pain_message =~ Date.to_iso8601(new_date)
+      assert hkcsa.fields.sepa_pain_message =~ "<Ustrd>Miete neu</Ustrd>"
+      assert hkcsa.fields.sepa_pain_message =~ "<Nm>Vermieter GmbH</Nm>"
+    end
+
+    test "rejects invalid changes before contacting the bank", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "ORDER-1"})
+
+      attrs = %{
+        "amount" => "1.234",
+        "requested_execution_date" => Date.utc_today(),
+        "remittance" => " "
+      }
+
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Payments.change_scheduled_fints(scope, order.id, attrs)
+
+      assert %{amount: [_], requested_execution_date: [_], remittance: [_]} = errors_on(changeset)
+      assert Repo.get!(PaymentOrder, order.id).amount |> Decimal.equal?(Decimal.new("850.00"))
+    end
+
+    test "refuses to change orders that are no longer scheduled", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      order =
+        scheduled_order!(scope, account, connection, %{status: "revoked", final_status: true})
+
+      attrs = %{
+        "amount" => "1.00",
+        "requested_execution_date" => Date.add(Date.utc_today(), 5),
+        "remittance" => "x"
+      }
+
+      assert {:error, :not_changeable} = Payments.change_scheduled_fints(scope, order.id, attrs)
     end
 
     test "refuses orders that are due, final or not FinTS", %{

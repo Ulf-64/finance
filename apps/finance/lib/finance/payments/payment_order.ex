@@ -81,6 +81,29 @@ defmodule Finance.Payments.PaymentOrder do
     |> validate_length(:creditor_name, min: 1, max: 140)
   end
 
+  @doc """
+  Changeset for changing a scheduled transfer at the bank: amount, execution
+  date (after `today`) and remittance information. The payee stays.
+  """
+  def scheduled_change_changeset(order, attrs, %Date{} = today) do
+    order
+    |> cast(attrs, [:amount, :requested_execution_date, :remittance])
+    |> update_change(:remittance, &normalize_blank/1)
+    |> validate_required([:amount, :requested_execution_date, :remittance])
+    |> validate_number(:amount, greater_than: 0)
+    |> validate_change(:amount, fn :amount, amount ->
+      if Decimal.equal?(amount, Decimal.round(amount, 2)),
+        do: [],
+        else: [amount: "höchstens zwei Nachkommastellen"]
+    end)
+    |> validate_change(:requested_execution_date, fn :requested_execution_date, date ->
+      if Date.after?(date, today),
+        do: [],
+        else: [requested_execution_date: "muss nach heute liegen"]
+    end)
+    |> validate_length(:remittance, max: 140)
+  end
+
   @doc "Changeset for status updates coming from the provider."
   def provider_changeset(order, attrs) do
     order

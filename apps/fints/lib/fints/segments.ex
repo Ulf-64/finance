@@ -522,6 +522,16 @@ defmodule FinTS.Segments do
      ]}
   end
 
+  def definition("HKCSA", 1) do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:sepa_descriptor, :an, []},
+       {:sepa_pain_message, :bin, []},
+       {:order_id, :an, []}
+     ]}
+  end
+
   def definition("HKIPZ", 1) do
     {:ok,
      [

@@ -3,6 +3,17 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## Unreleased
+
+- `FinTS.ScheduledTransfers.change/4` changes a listed scheduled transfer
+  (`HKCSA` v1): amount, execution date and remittance information, with
+  the payee, end-to-end id and pain schema of the listed order. It runs
+  through `FinTS.Transfers.execute/3` with Verification of Payee and TAN,
+  because banks require VoP for `HKCSA`.
+- `FinTS.Transfers.execute/3` sends `HKCSA` when `:order_id` is given and
+  accepts `:sepa_descriptor` to keep the bank's schema. `"bank_reference"`
+  is also read from `HICSA`.
+
 ## 0.5.0
 
 - `FinTS.Transfers.execute/3` returns the order id from `HICSE` as

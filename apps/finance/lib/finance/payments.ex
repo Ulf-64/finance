@@ -301,13 +301,28 @@ defmodule Finance.Payments do
   end
 
   defp same_payment?(order, entry) do
-    same_iban?(order, entry) and same_amount?(order, entry) and
-      entry.execution_date == order.requested_execution_date and
+    same_iban?(order, entry) and same_amount?(order, entry) and near_date?(order, entry) and
       (is_nil(order.end_to_end_id) or entry.end_to_end_id == order.end_to_end_id)
   end
 
   defp same_iban?(order, entry),
     do: normalize_iban(entry.creditor_iban) == normalize_iban(order.creditor_iban)
+
+  # Banks move a date on a weekend or holiday to a business day and list
+  # the order with that date.
+  defp near_date?(order, entry) do
+    case date_diff(order, entry) do
+      nil -> false
+      days -> abs(days) <= 7
+    end
+  end
+
+  defp date_diff(%{requested_execution_date: %Date{} = requested}, %{
+         execution_date: %Date{} = listed
+       }),
+       do: Date.diff(listed, requested)
+
+  defp date_diff(_order, _entry), do: nil
 
   defp same_amount?(order, entry),
     do: is_struct(entry.amount, Decimal) and Decimal.equal?(entry.amount, order.amount)
@@ -322,7 +337,7 @@ defmodule Finance.Payments do
             is_binary(order.provider_payment_id) and entry.order_id == order.provider_payment_id,
           iban: same_iban?(order, entry),
           amount: same_amount?(order, entry),
-          date: entry.execution_date == order.requested_execution_date,
+          date_diff: date_diff(order, entry),
           end_to_end_id: is_nil(order.end_to_end_id) or entry.end_to_end_id == order.end_to_end_id
         }
       end)

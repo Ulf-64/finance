@@ -330,6 +330,56 @@ Building the image on Apple Silicon:
 - CSS and JS are built in a separate, native `assets` stage. Under emulation
   the Tailwind scanner misses most classes without reporting an error.
 
+### Environment variables
+
+Set secrets in `.env`, everything else in `.env` or under `environment:` in
+`docker-compose.yml`. The values are read at start (`config/runtime.exs`), so
+restart the container after a change.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| **Required** | | |
+| `SECRET_KEY_BASE` | signs and encrypts cookies, generate with `mix phx.gen.secret` | – (optional with `DEMO_MODE`) |
+| `PHX_HOST` | hostname the app is opened under; LiveView checks the origin | `localhost` |
+| `DATABASE_PATH` | SQLite database on the mounted volume | `/app/data/finance.db` (image) |
+| **Web server** | | |
+| `PORT` | port the app listens on | `4000` |
+| `PHX_SCHEME` | scheme of generated URLs, `https` behind a TLS proxy | `http` |
+| `PHX_URL_PORT` | port of generated URLs, `443` behind a TLS proxy | `PORT` |
+| `FINANCE_BIND_IP` | bind address | `0.0.0.0` |
+| **Database and files** | | |
+| `DATABASE_KEY_FILE` | key file on the volume, enables SQLCipher (see [Database](#database)) | unencrypted |
+| `DATABASE_BACKUP_PATH` | directory of the nightly backups | `<db dir>/backups` |
+| `DATABASE_BACKUP_KEEP` | number of backups kept | `7` |
+| `POOL_SIZE` | database connections | `5` |
+| `STATEMENTS_DIR` | statement PDFs, not covered by the database backup | `/app/data/statements` (image) |
+| `LOG_FILE` | log file shown on the Interna page | `<db dir>/logs/finance.log` |
+| **Access** | | |
+| `ADMIN_EMAILS` | comma-separated users who may open `/einstellungen/datenbank` | nobody |
+| `ALLOW_REGISTRATION` | `true` lets more than the first user register | off |
+| `SESSION_LOCK_TIMEOUT_MINUTES` | default inactivity lock | `15` |
+| `DEMO_MODE` | `true` starts the demo with sample data and no outside access | off |
+| **Banks** | | |
+| `FINTS_PRODUCT_ID` | registered FinTS product ID (see [FinTS product ID](#fints-product-id)) | – |
+| `FINTS_BANKINFO` | own `banks.data` for the FinTS bank list | bundled copy |
+| `COMDIRECT_CLIENT_ID`, `COMDIRECT_CLIENT_SECRET` | comdirect API (depot sync) | – |
+| `PSD2_ENABLED` | `true` offers PSD2 via Enable Banking | off |
+| `ENABLE_BANKING_APP_ID` | application ID from the Enable Banking control panel | – |
+| `ENABLE_BANKING_PRIVATE_KEY_PATH` | path to the PEM key; alternatively `ENABLE_BANKING_PRIVATE_KEY` with the PEM itself | – |
+| `ENABLE_BANKING_REDIRECT_URL` | callback URL, must be registered with Enable Banking | `http://localhost:4000/banking/callback` |
+| `ENABLE_BANKING_BASE_URL` | API endpoint | `https://api.enablebanking.com` |
+| `STRIKE_API_KEY` | Strike API key for the balance sync; scopes `partner.balances.read` and `partner.rates.ticker` | – (sync off) |
+| `STRIKE_API_URL` | API endpoint | `https://api.strike.me` |
+| `WISE_API_TOKEN` | Wise API token; the client is not yet part of sync or payments | – |
+| `WISE_API_URL` | API endpoint, sandbox: `https://api.wise-sandbox.com/2026Q4` | `https://api.wise.com/2026Q4` |
+| **Notifications and diagnosis** | | |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Telegram bot for alerts; without them notifications are off | – |
+| `GITLAB_TOKEN`, `GITLAB_PROJECT_ID` | enable the ErrorHealer (diagnosis issues in GitLab) | off |
+
+Overrides for the Trade Republic and Hanseatic web logins
+(`TRADE_REPUBLIC_*`, `HANSEATIC_*`) are only needed when the bank changes its
+frontend; they are described in `config/runtime.exs`.
+
 ### Releases
 
 ```bash

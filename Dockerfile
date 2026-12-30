@@ -158,7 +158,8 @@ EXPOSE 4000
 # PDFs (STATEMENTS_DIR) and the logs live there. The nightly backup mirrors
 # STATEMENTS_DIR into <backup dir>/statements on the same volume.
 # Optional:
-#   POOL_SIZE, PORT, COMDIRECT_*, TELEGRAM_*, ENABLE_BANKING_*
+#   POOL_SIZE, PORT, COMDIRECT_*, TELEGRAM_*, ENABLE_BANKING_*, STRIKE_*, WISE_*
+#   PSD2_ENABLED=true                         offers PSD2 via Enable Banking
 #   FINTS_PRODUCT_ID                          registered FinTS product id
 #   DATABASE_KEY_FILE=<path on the volume>     enables SQLCipher encryption
 #   DATABASE_BACKUP_PATH=<path on the volume>  defaults to <db dir>/backups
@@ -169,6 +170,7 @@ EXPOSE 4000
 #   GITLAB_TOKEN + GITLAB_PROJECT_ID           enable ErrorHealer (GitLab diagnosis issues)
 #   DEMO_MODE=true                             demo with sample data, no outside access;
 #                                              SECRET_KEY_BASE becomes optional
+# Full list with defaults: README, section "Environment variables".
 #
 # Migrations run on every start, before the server boots, on a temporary copy.
 

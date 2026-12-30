@@ -27,13 +27,17 @@ defmodule FinanceWeb.NotificationLiveTest do
           "anomaly_alerts" => "true",
           "subscription_alerts" => "true",
           "liquidity_alerts" => "true",
-          "liquidity_threshold" => "500"
+          "liquidity_threshold" => "500",
+          "contract_deadline_alerts" => "false",
+          "contract_reminder_days" => "45"
         }
       })
       |> render_submit()
 
       settings = Notifications.get_settings(scope)
       refute settings.budget_alerts
+      refute settings.contract_deadline_alerts
+      assert settings.contract_reminder_days == 45
       assert settings.anomaly_alerts
       assert Decimal.equal?(settings.liquidity_threshold, Decimal.new("500"))
     end

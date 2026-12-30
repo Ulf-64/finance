@@ -11,6 +11,7 @@ defmodule FinanceWeb.ContractLive do
 
   alias Finance.Contract
   alias Finance.Contracts
+  alias Finance.Contracts.Deadline
   alias Finance.Contracts.PriceHistory
 
   @impl true
@@ -60,6 +61,31 @@ defmodule FinanceWeb.ContractLive do
 
       {:error, changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
+    end
+  end
+
+  def handle_event("validate_terms", %{"terms" => attrs}, socket) do
+    changeset =
+      socket.assigns.selected
+      |> Contracts.change_contract(attrs)
+      |> Map.put(:action, :validate)
+
+    {:noreply, assign(socket, :terms_form, to_form(changeset, as: :terms))}
+  end
+
+  def handle_event("save_terms", %{"terms" => attrs}, socket) do
+    scope = socket.assigns.current_scope
+
+    case Contracts.update_contract(scope, socket.assigns.selected, attrs) do
+      {:ok, contract} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Kündigungsfrist gespeichert.")
+         |> load_contracts()
+         |> refresh_selection(contract)}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :terms_form, to_form(changeset, as: :terms))}
     end
   end
 
@@ -185,6 +211,8 @@ defmodule FinanceWeb.ContractLive do
 
     socket
     |> assign(:selected, contract)
+    |> assign(:terms_form, to_form(Contracts.change_contract(contract), as: :terms))
+    |> assign(:deadline, Deadline.next(contract, Date.utc_today()))
     |> assign(:history, Contracts.price_history(contract))
     |> assign(:suggestions, Contracts.suggestions(scope, contract))
     |> assign(
@@ -201,6 +229,8 @@ defmodule FinanceWeb.ContractLive do
     |> assign(:search_term, "")
     |> assign(:search_results, [])
   end
+
+  defp format_date(%Date{} = date), do: Calendar.strftime(date, "%d.%m.%Y")
 
   ## Render
 
@@ -326,6 +356,14 @@ defmodule FinanceWeb.ContractLive do
               </span>
             </div>
 
+            <div
+              :if={deadline = Deadline.next(c, Date.utc_today())}
+              id={"contract-#{c.id}-deadline"}
+              class="mt-1 text-xs text-base-content/70"
+            >
+              Kündigen bis {format_date(deadline.deadline)}
+            </div>
+
             <div :if={c.latest_amount} class="mt-1 flex items-center gap-2 text-xs">
               <span class="font-mono tabular-nums">{Format.amount(c.latest_amount)}</span>
               <span :if={c.latest_delta_pct} class={delta_text_class(c.latest_delta_pct)}>
@@ -411,6 +449,61 @@ defmodule FinanceWeb.ContractLive do
               class="mt-4 text-xs text-base-content/60"
             >
               Zu wenig Historie für eine Aussage — es braucht mindestens zwei zugeordnete Buchungen.
+            </p>
+          </div>
+
+          <%!-- Kündigung --%>
+          <div id="contract-terms" class="rounded-lg border border-base-300 bg-base-100 p-4">
+            <div class="flex items-start justify-between gap-3">
+              <h3 class="text-sm font-medium">Laufzeit und Kündigung</h3>
+              <p :if={@deadline} id="contract-deadline" class="text-sm">
+                Kündigen bis <span class="font-medium">{format_date(@deadline.deadline)}</span>
+                <span class="text-base-content/60">
+                  · Vertragsende {format_date(@deadline.ends_on)}
+                </span>
+              </p>
+            </div>
+
+            <.form
+              for={@terms_form}
+              id="contract-terms-form"
+              phx-change="validate_terms"
+              phx-submit="save_terms"
+              class="mt-3 grid gap-x-3 sm:grid-cols-2"
+            >
+              <.input field={@terms_form[:ends_on]} type="date" label="Laufzeit bis" />
+              <.input
+                field={@terms_form[:notice_months]}
+                type="number"
+                min="0"
+                label="Kündigungsfrist (Monate)"
+              />
+              <.input
+                field={@terms_form[:notice_basis]}
+                type="select"
+                label="Kündbar zum"
+                options={[{"Laufzeitende", "term_end"}, {"Monatsende", "month_end"}]}
+              />
+              <.input
+                field={@terms_form[:renewal_months]}
+                type="number"
+                min="1"
+                label="Verlängerung (Monate, leer = keine)"
+              />
+              <div class="sm:col-span-2">
+                <button
+                  type="submit"
+                  id="save-contract-terms"
+                  class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content hover:opacity-90"
+                >
+                  Speichern
+                </button>
+              </div>
+            </.form>
+            <p class="mt-3 text-xs text-base-content/60">
+              Bei „Monatsende" gilt „Laufzeit bis" als Mindestlaufzeit. Die Erinnerung kommt per
+              <.link navigate={~p"/benachrichtigungen"} class="underline">Benachrichtigung</.link>
+              – Frist ohne Gewähr, maßgeblich ist dein Vertrag.
             </p>
           </div>
 

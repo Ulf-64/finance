@@ -195,6 +195,34 @@ defmodule Finance.Notifications.Alert do
     }
   end
 
+  @doc """
+  A contract's cancellation deadline is coming up. Keyed per contract and
+  deadline, so each deadline is announced once and a renewed term (a new
+  deadline) is announced again.
+  """
+  @spec contract_deadline(map(), %{deadline: Date.t(), ends_on: Date.t()}) :: t()
+  def contract_deadline(contract, %{deadline: deadline, ends_on: ends_on}) do
+    %{
+      key: "contract-deadline:#{contract.id}:#{Date.to_iso8601(deadline)}",
+      text:
+        """
+        ⏰ <b>#{escape(contract.name)}</b>: kündigen bis #{Money.date(deadline)}
+
+        Sonst #{contract_outcome(contract, ends_on)}
+        """
+        |> String.trim()
+    }
+  end
+
+  defp contract_outcome(%{notice_basis: "month_end"}, ends_on),
+    do: "läuft der Vertrag über den #{Money.date(ends_on)} hinaus weiter."
+
+  defp contract_outcome(%{renewal_months: months}, ends_on) when is_integer(months),
+    do: "verlängert sich der Vertrag nach dem #{Money.date(ends_on)} um #{months} Monate."
+
+  defp contract_outcome(_contract, ends_on),
+    do: "läuft der Vertrag bis #{Money.date(ends_on)}."
+
   defp liquidity_key(%{low_point: %{date: date}, start_date: date}),
     do: "liquidity:ongoing:#{Calendar.strftime(date, "%Y-%m")}"
 

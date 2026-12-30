@@ -17,6 +17,8 @@ defmodule Finance.NotificationSetting do
     field :subscription_alerts, :boolean, default: true
     field :liquidity_alerts, :boolean, default: true
     field :liquidity_threshold, :decimal, default: Decimal.new(0)
+    field :contract_deadline_alerts, :boolean, default: true
+    field :contract_reminder_days, :integer, default: 30
 
     belongs_to :user, Finance.Accounts.User
 
@@ -29,12 +31,15 @@ defmodule Finance.NotificationSetting do
     subscription_alerts
     liquidity_alerts
     liquidity_threshold
+    contract_deadline_alerts
+    contract_reminder_days
   )a
 
   def changeset(setting, attrs) do
     setting
     |> cast(attrs, @fields)
     |> validate_required(@fields)
+    |> validate_number(:contract_reminder_days, greater_than: 0, less_than_or_equal_to: 365)
     |> unique_constraint(:user_id)
   end
 end

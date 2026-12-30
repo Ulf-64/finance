@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Contracts: a term end, notice period (to the end of the term or to any
+  month end) and auto-renewal can be entered per contract. /contracts shows
+  the next cancellation deadline, and a daily job sends a reminder through
+  the notifiers N days before it (default 30, set in /benachrichtigungen).
 - Tax: categories can be mapped to tax items (donations, household
   services, craftsmen, work equipment, union and professional fees) in the
   tax settings. /depots/steuern shows the yearly sum per item with its

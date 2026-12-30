@@ -22,10 +22,17 @@ defmodule Finance.Contract do
   alias Finance.Transaction
 
   @trends ~w(rising falling stable unknown)
+  @notice_bases ~w(term_end month_end)
 
   schema "contracts" do
     field :name, :string
     field :counterparty, :string
+
+    # Notice terms, all optional; see Finance.Contracts.Deadline.
+    field :ends_on, :date
+    field :notice_months, :integer
+    field :notice_basis, :string, default: "term_end"
+    field :renewal_months, :integer
 
     field :last_analyzed_at, :utc_datetime
     field :cadence, :string
@@ -51,17 +58,38 @@ defmodule Finance.Contract do
   """
   def changeset(contract, attrs) do
     contract
-    |> cast(attrs, [:name, :counterparty])
+    |> cast(attrs, [
+      :name,
+      :counterparty,
+      :ends_on,
+      :notice_months,
+      :notice_basis,
+      :renewal_months
+    ])
     |> update_change(:name, &trim/1)
     |> update_change(:counterparty, &trim/1)
     |> validate_required([:name])
     |> validate_length(:name, max: 255)
+    |> validate_number(:notice_months, greater_than_or_equal_to: 0, less_than_or_equal_to: 60)
+    |> validate_number(:renewal_months, greater_than: 0, less_than_or_equal_to: 120)
+    |> validate_inclusion(:notice_basis, @notice_bases)
+    |> validate_term_end()
     # Reported on `:name` rather than the composite's first field, so the form
     # shows the message next to the input the user actually typed into.
     |> unique_constraint(:name,
       name: :contracts_user_id_name_index,
       message: "ein Vertrag mit diesem Namen existiert bereits"
     )
+  end
+
+  # A notice "to the end of the term" needs a term end to count back from.
+  defp validate_term_end(changeset) do
+    if get_field(changeset, :notice_basis) == "term_end" and
+         get_field(changeset, :notice_months) != nil and get_field(changeset, :ends_on) == nil do
+      add_error(changeset, :ends_on, "für eine Frist zum Laufzeitende nötig")
+    else
+      changeset
+    end
   end
 
   @doc """

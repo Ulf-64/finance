@@ -6,13 +6,15 @@ Hier legst du fest, was dir Finance per Telegram meldet.
 
 - **Meldungen:** die Arten von Hinweisen, die du ein- oder ausschalten kannst.
 - **Reserve:** die Schwelle für die Liquiditätswarnung.
+- **Kündigungsfristen:** wie viele Tage vor einer Frist du erinnert wirst.
 - **Zustellung prüfen:** ein Test, ob Nachrichten bei dir ankommen.
 - **Verlauf:** wie viele Meldungen schon verschickt wurden.
 
 ## So geht's
 
-- **Meldungen wählen:** Hake unter **Meldungen** an, was du bekommen möchtest – **Budget überschritten**, **Anomalien (Kategorie oder einzelne Buchung)**, **Neues Abo, Preisänderung oder neuer regelmäßiger Eingang** oder **Liquidität fällt unter die Reserve** – und klicke **Speichern**.
+- **Meldungen wählen:** Hake unter **Meldungen** an, was du bekommen möchtest – **Budget überschritten**, **Anomalien (Kategorie oder einzelne Buchung)**, **Neues Abo, Preisänderung oder neuer regelmäßiger Eingang**, **Liquidität fällt unter die Reserve** oder **Kündigungsfrist eines Vertrags naht** – und klicke **Speichern**.
 - **Reserve festlegen:** Trage unter **Schwelle in Euro** den Betrag ein, unter den der vorhergesagte Kontostand nicht fallen soll, und **Speichern**. 0 € heißt „nicht ins Minus“.
+- **Erinnerung an Kündigungsfristen:** Trage unter **Tage vorher erinnern** ein, wie früh du vor einer Frist Bescheid bekommen möchtest (Standard 30), und **Speichern**. Die Fristen selbst trägst du bei den [Verträgen](/contracts) ein.
 - **Zustellung testen:** **Testnachricht senden**. Kommt nichts an, prüfe Bot-Token und Chat-ID unter [Einstellungen › Benachrichtigungen](/einstellungen/benachrichtigungen).
 - **Alles erneut melden:** **Verlauf zurücksetzen** löscht die Liste der verschickten Meldungen. Beim nächsten Import wird alles, was gerade zutrifft, noch einmal gemeldet.
 
@@ -23,5 +25,5 @@ Hier legst du fest, was dir Finance per Telegram meldet.
 
 ## Tipps
 
-- Geprüft wird nach jedem Import, nicht zu festen Uhrzeiten.
+- Geprüft wird nach jedem Import, nicht zu festen Uhrzeiten. Ausnahme sind die Kündigungsfristen: Sie werden jeden Morgen geprüft, weil eine Frist auch ohne neue Buchungen näher rückt.
 - Jede Meldung geht genau einmal raus; Wiederholungen gibt es erst nach **Verlauf zurücksetzen**.

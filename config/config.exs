@@ -106,6 +106,8 @@ config :finance, Oban,
        # Due statement retrievals; retries daily while no new PDF exists.
        {"0 7 * * *", Finance.Statements.ScheduleWorker},
        {"0 8 * * *", Finance.Banking.ConsentWorker},
+       # Cancellation deadline reminders; a deadline approaches without imports.
+       {"30 8 * * *", Finance.Contracts.DeadlineWorker},
        # Payment statuses only settle after the customer approved at the bank.
        {"*/10 * * * *", Finance.Payments.RefreshWorker},
        # Due standing orders become drafts in the outbox.

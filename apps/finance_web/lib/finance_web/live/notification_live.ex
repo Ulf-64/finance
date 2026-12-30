@@ -105,6 +105,29 @@ defmodule FinanceWeb.NotificationLive do
             type="checkbox"
             label="Liquidität fällt unter die Reserve"
           />
+          <.input
+            field={@form[:contract_deadline_alerts]}
+            type="checkbox"
+            label="Kündigungsfrist eines Vertrags naht"
+          />
+        </section>
+
+        <section class="rounded-lg border border-base-300 bg-base-100 p-4">
+          <h2 class="mb-1 text-sm font-medium">Kündigungsfristen</h2>
+          <p class="mb-3 text-xs text-base-content/60">
+            Täglich geprüft: Erinnerung, sobald die Frist eines
+            <.link navigate={~p"/contracts"} class="underline hover:text-base-content">
+              Vertrags
+            </.link>
+            in diesem Zeitraum endet.
+          </p>
+
+          <.input
+            field={@form[:contract_reminder_days]}
+            type="number"
+            min="1"
+            label="Tage vorher erinnern"
+          />
         </section>
 
         <section class="rounded-lg border border-base-300 bg-base-100 p-4">

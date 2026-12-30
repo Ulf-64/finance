@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Import: the result now shows how many bookings were already known and
+  skipped, so a re-import no longer looks as if nothing happened. Rows that
+  can't be read are listed as "fehlerhaft" instead of "übersprungen".
 - Security: merchant logos are served with a sandboxing
   Content-Security-Policy and `nosniff`, so a stored SVG opened directly can
   no longer run scripts on the app origin (#6).

@@ -88,6 +88,50 @@ defmodule Finance.Banking.FinTSClient do
   end
 
   @doc """
+  Deletes one scheduled transfer at the bank.
+
+  Lists the scheduled transfers of `account_iban` (`HKCSB`) and passes them
+  to `select`, which returns the one to delete as `{:ok, order}` or an error.
+  The chosen order is deleted with `HKCSL` in the same dialog, because the
+  bank only deletes orders from its list and checks them against their id.
+  `opts[:on_challenge]` answers PIN/TAN requests.
+  """
+  @spec delete_scheduled_transfer(Scope.t(), String.t(), String.t(), function(), keyword()) ::
+          {:ok, String.t()} | {:error, term()}
+  def delete_scheduled_transfer(%Scope{} = scope, profile, account_iban, select, opts \\ [])
+      when is_binary(profile) and is_function(select, 1) do
+    key = pin_key(scope, profile)
+
+    with :ok <- ensure_product_id(),
+         {:ok, connection, state} <- load_connection(scope, profile),
+         {:ok, pin} <- pin(key, opts) do
+      result = run_delete_scheduled(connection, state, pin, account_iban, select, opts)
+      finish(result, key, pin)
+    end
+  end
+
+  defp run_delete_scheduled(connection, state, pin, account_iban, select, opts) do
+    with {:ok, session} <- open_session(connection, state, pin, opts) do
+      lib_opts = library_opts(opts)
+
+      result =
+        with {:ok, orders, session} <-
+               FinTS.ScheduledTransfers.list(session, account_iban, lib_opts),
+             {:ok, order} <- select.(orders) do
+          FinTS.ScheduledTransfers.delete(session, order, lib_opts)
+        end
+
+      _ = close(session)
+
+      case result do
+        {:ok, code, _session} -> {:ok, code}
+        {:tan, challenge, _session} -> {:error, {:tan_required, challenge_payload(challenge)}}
+        error -> error
+      end
+    end
+  end
+
+  @doc """
   Downloads new statement PDFs for `account`.
 
   Uses `FinTS.Statements` (`HKKAU`/`HKEKA` or `HKEKP`) with the stored connection state.

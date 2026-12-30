@@ -106,6 +106,7 @@ Deutsche Kreditwirtschaft.
 | `FinTS.Statements` | statement PDFs |
 | `FinTS.Depots` | securities accounts |
 | `FinTS.StandingOrders` | SEPA standing orders held at the bank (read-only) |
+| `FinTS.ScheduledTransfers` | Scheduled SEPA transfers held at the bank: list and delete |
 | `FinTS.Transfers` | SEPA and instant transfers with VoP |
 | `FinTS.Params` | what the bank supports (BPD/UPD) |
 | `FinTS.Challenge`, `FinTS.Transaction`, `FinTS.Balance` | data types |

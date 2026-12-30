@@ -20,6 +20,7 @@ Hier bereitest du SEPA-Überweisungen und Umbuchungen zwischen deinen eigenen Ko
 - **Entwürfe senden:** Im Ausgangskorb die gewünschten Entwürfe anhaken und **Ausgewählte senden** klicken. Mit dem Stift bearbeitest du einen Entwurf, mit dem Papierkorb löschst du ihn.
 - **Freigeben:** Je nach Bankverbindung wirst du zur Freigabeseite der Bank weitergeleitet oder es erscheint ein Dialog für **PIN/TAN**. Gibst du in der Banking-App frei, kannst du das Feld leer lassen und **Bestätigen** klicken.
 - **Status prüfen oder stornieren:** Bei noch nicht abgeschlossenen Zahlungen bieten manche Bankverbindungen **Status aktualisieren** und **Stornieren** an.
+- **Terminüberweisung löschen:** Eine FinTS-Terminüberweisung, deren Ausführungsdatum noch in der Zukunft liegt, löschst du unter **Gesendet** mit **Löschen**. Dafür ist eine TAN-Freigabe nötig; danach steht sie auf **Storniert**.
 
 ## Begriffe
 

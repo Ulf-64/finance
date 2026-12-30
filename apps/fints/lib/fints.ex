@@ -12,6 +12,7 @@ defmodule FinTS do
     * `FinTS.Statements` — statement PDFs (`HKKAU`/`HKEKA` or `HKEKP`).
     * `FinTS.Depots` — securities accounts (`HKWPD`).
     * `FinTS.StandingOrders` — SEPA standing orders held at the bank (`HKCDB`).
+    * `FinTS.ScheduledTransfers` — list and delete scheduled SEPA transfers (`HKCSB`, `HKCSL`).
     * `FinTS.Transfers` — SEPA and instant transfers with VoP.
     * `FinTS.Params` — what the bank supports, read from BPD/UPD.
     * `FinTS.Camt`, `FinTS.Mt940`, `FinTS.Sepa`, `FinTS.VoP` — payload formats.

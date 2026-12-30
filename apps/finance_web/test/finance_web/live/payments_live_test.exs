@@ -430,6 +430,59 @@ defmodule FinanceWeb.PaymentsLiveTest do
     assert has_element?(view, "#payment-order-#{order.id}", "Konto nicht gedeckt")
   end
 
+  describe "scheduled FinTS transfers" do
+    defp scheduled_order!(scope, account, date) do
+      {:ok, draft} =
+        Payments.create_draft(
+          scope,
+          Map.put(form_attrs(account), "requested_execution_date", date)
+        )
+
+      draft
+      |> PaymentOrder.provider_changeset(%{
+        provider: "fints",
+        bank_connection_id: account.bank_connection_id,
+        provider_payment_id: "ORDER-1",
+        status: "accepted",
+        final_status: false,
+        sent_at: DateTime.utc_now() |> DateTime.truncate(:second)
+      })
+      |> Repo.update!()
+    end
+
+    test "offers to delete a transfer the bank still holds", %{conn: conn, scope: scope} do
+      account = fints_account!(scope)
+      future = scheduled_order!(scope, account, Date.add(Date.utc_today(), 10))
+      due = scheduled_order!(scope, account, Date.utc_today())
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+
+      assert has_element?(view, "#delete-scheduled-#{future.id}")
+      refute has_element?(view, "#delete-scheduled-#{due.id}")
+    end
+
+    test "reports a failed deletion and keeps the order", %{conn: conn, scope: scope} do
+      account = fints_account!(scope)
+      order = scheduled_order!(scope, account, Date.add(Date.utc_today(), 10))
+
+      {:ok, view, _html} = live(conn, ~p"/payments")
+      view |> element("#delete-scheduled-#{order.id}") |> render_click()
+
+      # Without a stored FinTS state the task fails before reaching a bank.
+      assert eventually(fn -> has_element?(view, "#flash-error") end)
+      assert Repo.get!(PaymentOrder, order.id).status == "accepted"
+      assert has_element?(view, "#delete-scheduled-#{order.id}")
+    end
+  end
+
+  defp eventually(fun, attempts \\ 50) do
+    cond do
+      fun.() -> true
+      attempts == 0 -> false
+      true -> Process.sleep(20) && eventually(fun, attempts - 1)
+    end
+  end
+
   describe "outbox" do
     test "saves a draft without contacting the bank", %{conn: conn, scope: scope} do
       account = payable_account!(scope)

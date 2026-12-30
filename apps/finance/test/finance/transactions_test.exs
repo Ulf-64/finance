@@ -2050,6 +2050,82 @@ defmodule Finance.TransactionsTest do
     end
   end
 
+  describe "reclassify/1 — transfers between own accounts" do
+    setup %{scope: scope} do
+      {:ok, _} = Accounts.create_account(scope, %{name: "Giro", iban: "DE89370400440532013000"})
+
+      {:ok, _} =
+        Accounts.create_account(scope, %{name: "Tagesgeld", iban: "DE02120300000000202051"})
+
+      :ok
+    end
+
+    test "a booking to an own IBAN without a matching rule lands in a transfer category",
+         %{scope: scope} do
+      # Spaces and lower case in the booking's IBAN must not hide the match.
+      tx = transaction_fixture(scope, %{iban: "de02 1203 0000 0000 2020 51", amount: "-500.00"})
+
+      assert :ok = Transactions.reclassify(tx)
+
+      reloaded = Repo.get!(Transaction, tx.id) |> Repo.preload(:group)
+      assert reloaded.group.name == "Umbuchung"
+      assert reloaded.group.transfer
+    end
+
+    test "a matching rule wins over the own-account fallback", %{scope: scope} do
+      etf = group_fixture(scope, "ETF")
+
+      {:ok, _} =
+        Transactions.create_rule(scope, %{
+          name: "Sparplan",
+          expression: "purpose:Sparplan",
+          group_id: etf.id
+        })
+
+      tx =
+        transaction_fixture(scope, %{
+          iban: "DE02120300000000202051",
+          purpose: "Sparplan",
+          amount: "-100.00"
+        })
+
+      assert :ok = Transactions.reclassify(tx)
+      assert Repo.get!(Transaction, tx.id).group_id == etf.id
+    end
+
+    test "an existing Umbuchung category keeps its own settings", %{scope: scope} do
+      existing = group_fixture(scope, "Umbuchung")
+      refute existing.transfer
+
+      tx = transaction_fixture(scope, %{iban: "DE89370400440532013000", amount: "200.00"})
+
+      assert :ok = Transactions.reclassify(tx)
+
+      reloaded = Repo.get!(Transaction, tx.id) |> Repo.preload(:group)
+      assert reloaded.group_id == existing.id
+      refute reloaded.group.transfer
+    end
+
+    test "a foreign IBAN still falls back to Sonstiges", %{scope: scope} do
+      tx = transaction_fixture(scope, %{iban: "DE75512108001245126199", amount: "-30.00"})
+
+      assert :ok = Transactions.reclassify(tx)
+
+      reloaded = Repo.get!(Transaction, tx.id) |> Repo.preload(:group)
+      assert reloaded.group.name == "Sonstiges"
+    end
+
+    test "another user's IBAN is not an own account", %{scope: scope} do
+      other = user_scope_fixture()
+      {:ok, _} = Accounts.create_account(other, %{name: "Fremd", iban: "DE75512108001245126199"})
+
+      tx = transaction_fixture(scope, %{iban: "DE75512108001245126199", amount: "-30.00"})
+
+      assert :ok = Transactions.reclassify(tx)
+      assert (Repo.get!(Transaction, tx.id) |> Repo.preload(:group)).group.name == "Sonstiges"
+    end
+  end
+
   describe "list_transactions/2 keyset pagination" do
     test "before returns the rows after the cursor in list order", %{scope: scope} do
       older = transaction_fixture(scope, %{booking_date: ~D[2026-01-10], purpose: "a"})

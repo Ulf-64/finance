@@ -649,6 +649,32 @@ defmodule Finance.PaymentsFintsTest do
       assert hkcsl_order_id(delete) == "ORDER-RENT"
     end
 
+    test "falls back to the payment data when the bank lists another id", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "SENT-ID"})
+      date = order.requested_execution_date
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("LIST-OTHER", "12.00", date),
+          hicsb("LIST-ID", "850.00", date)
+        ])
+
+      assert {:ok, %{status: "revoked"}} =
+               Payments.delete_scheduled_fints(scope, order.id,
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert_receive {:scheduled, :list, _list}
+      assert_receive {:scheduled, :delete, delete}
+      assert hkcsl_order_id(delete) == "LIST-ID"
+    end
+
     test "leaves the order alone when the bank no longer lists it", %{
       scope: scope,
       account: account,
@@ -659,14 +685,22 @@ defmodule Finance.PaymentsFintsTest do
 
       transport =
         scheduled_transport(scope, connection, [
-          hicsb("ORDER-9", "850.00", order.requested_execution_date)
+          hicsb("ORDER-9", "12.00", order.requested_execution_date)
         ])
 
-      assert {:error, :scheduled_not_found} =
-               Payments.delete_scheduled_fints(scope, order.id,
-                 transport: transport,
-                 on_challenge: fn _challenge -> "123456" end
-               )
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:error, :scheduled_not_found} =
+                   Payments.delete_scheduled_fints(scope, order.id,
+                     transport: transport,
+                     on_challenge: fn _challenge -> "123456" end
+                   )
+        end)
+
+      assert log =~ "not in the bank's list of 1"
+      assert log =~ "amount: false"
+      refute log =~ "850"
+      refute log =~ "DE02120300000000202051"
 
       assert Repo.get!(PaymentOrder, order.id).status == "accepted"
       assert_receive {:scheduled, :list, _list}

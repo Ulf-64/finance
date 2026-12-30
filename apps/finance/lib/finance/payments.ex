@@ -17,6 +17,8 @@ defmodule Finance.Payments do
 
   import Ecto.Query, warn: false
 
+  require Logger
+
   alias Finance.Account
   alias Finance.Accounts.Scope
   alias Finance.Banking.BankConnection
@@ -275,23 +277,60 @@ defmodule Finance.Payments do
   @doc false
   # Picks the bank's entry for `order` from the listed scheduled transfers.
   def select_scheduled(%PaymentOrder{} = order, listed) do
-    listed
-    |> Enum.filter(&scheduled_match?(order, &1))
-    |> case do
-      [entry] -> {:ok, entry}
-      [] -> {:error, :scheduled_not_found}
-      _many -> {:error, :scheduled_ambiguous}
+    # The id from sending is preferred, but banks may list the order under
+    # another id or none, so the payment data is the fallback.
+    by_id =
+      Enum.filter(
+        listed,
+        &(is_binary(order.provider_payment_id) and &1.order_id == order.provider_payment_id)
+      )
+
+    matches = if by_id == [], do: Enum.filter(listed, &same_payment?(order, &1)), else: by_id
+
+    case matches do
+      [entry] ->
+        {:ok, entry}
+
+      [] ->
+        log_scheduled_miss(order, listed)
+        {:error, :scheduled_not_found}
+
+      _many ->
+        {:error, :scheduled_ambiguous}
     end
   end
 
-  defp scheduled_match?(%PaymentOrder{provider_payment_id: id}, entry) when is_binary(id),
-    do: entry.order_id == id
-
-  defp scheduled_match?(order, entry) do
-    normalize_iban(entry.creditor_iban) == normalize_iban(order.creditor_iban) and
-      is_struct(entry.amount, Decimal) and Decimal.equal?(entry.amount, order.amount) and
+  defp same_payment?(order, entry) do
+    same_iban?(order, entry) and same_amount?(order, entry) and
       entry.execution_date == order.requested_execution_date and
       (is_nil(order.end_to_end_id) or entry.end_to_end_id == order.end_to_end_id)
+  end
+
+  defp same_iban?(order, entry),
+    do: normalize_iban(entry.creditor_iban) == normalize_iban(order.creditor_iban)
+
+  defp same_amount?(order, entry),
+    do: is_struct(entry.amount, Decimal) and Decimal.equal?(entry.amount, order.amount)
+
+  # Logs only which fields matched, never payment data.
+  defp log_scheduled_miss(order, listed) do
+    entries =
+      Enum.map(listed, fn entry ->
+        %{
+          order_id?: is_binary(entry.order_id),
+          id:
+            is_binary(order.provider_payment_id) and entry.order_id == order.provider_payment_id,
+          iban: same_iban?(order, entry),
+          amount: same_amount?(order, entry),
+          date: entry.execution_date == order.requested_execution_date,
+          end_to_end_id: is_nil(order.end_to_end_id) or entry.end_to_end_id == order.end_to_end_id
+        }
+      end)
+
+    Logger.warning(
+      "FinTS: scheduled order #{order.id} not in the bank's list of #{length(listed)}: " <>
+        inspect(entries)
+    )
   end
 
   defp normalize_iban(nil), do: nil

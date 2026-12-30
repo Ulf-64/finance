@@ -8,7 +8,8 @@ release is tagged `v<version>`.
 - Payments: a scheduled FinTS transfer that the bank still holds can be
   deleted from the "Gesendet" list ("Löschen", with TAN). The app finds it
   in the bank's list of scheduled transfers, by the order id the bank now
-  returns on sending or, for older orders, by IBAN, amount and date. A
+  returns on sending or, when the bank lists it without that id, by IBAN,
+  amount and date. A
   deleted order shows as "Storniert".
 - Dashboard: new card "Ende des Monats" with the expected balance on the
   last day of the current month, taken from the liquidity forecast. It turns

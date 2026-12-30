@@ -25,4 +25,10 @@ defmodule FinanceWeb.StatementController do
   defp safe_filename(filename) do
     String.replace(filename, ~r/["\r\n]/, "_")
   end
+
+  # The app policy's object-src 'none' keeps browser PDF viewers from
+  # rendering the file in the preview iframe.
+  plug :drop_app_csp
+
+  defp drop_app_csp(conn, _opts), do: delete_resp_header(conn, "content-security-policy")
 end

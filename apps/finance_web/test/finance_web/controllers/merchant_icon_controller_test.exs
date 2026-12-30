@@ -20,6 +20,22 @@ defmodule FinanceWeb.MerchantIconControllerTest do
     assert ["private, max-age=31536000, immutable"] = get_resp_header(conn, "cache-control")
   end
 
+  test "an SVG opened directly cannot run scripts on the app origin", %{
+    conn: conn,
+    scope: scope
+  } do
+    svg = ~s|<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect/></svg>|
+    {:ok, _} = Merchants.store_upload(scope, "AMAZON", svg, "image/svg+xml")
+
+    conn = get(conn, ~p"/merchants/AMAZON/icon")
+
+    assert conn.status == 200
+    assert [csp] = get_resp_header(conn, "content-security-policy")
+    assert csp =~ "sandbox"
+    assert csp =~ "default-src 'none'"
+    assert ["nosniff"] = get_resp_header(conn, "x-content-type-options")
+  end
+
   test "serves logos whose key contains spaces and parentheses", %{conn: conn, scope: scope} do
     # Bank logos are keyed by the bank name, e.g. "bank:deutsche kreditbank (dkb)".
     key = "bank:deutsche kreditbank (dkb)"

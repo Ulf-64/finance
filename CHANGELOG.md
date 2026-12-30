@@ -5,6 +5,10 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Dashboard: new "Vermögensverlauf" chart with the net worth at every month
+  end (accounts and depots, 1 J / 3 J / Max). Other currencies are converted
+  at today's rate; depot values start with the first daily snapshot. The
+  new read-only MCP tool `net_worth` returns the same series.
 - Categories: a booking to or from one of your own accounts' IBANs that no
   rule matches now lands in "Umbuchung" instead of "Sonstiges", so it counts
   as neither income nor expense. Rules still win. If "Umbuchung" doesn't

@@ -6,6 +6,7 @@ Die Startseite zeigt auf einen Blick, wie viel Geld du hast, wie sich dein Konto
 
 - **Gesamtvermögen:** Salden aller offenen Konten plus Wert aller Depots. Darunter getrennt **Konten** und **Depots**.
 - **Kontostand · nächste 90 Tage:** Prognose deines Kontostands. Der markierte Punkt ist der tiefste Stand; ein Klick öffnet die [Liquidität](/liquiditaet).
+- **Vermögensverlauf:** dein Gesamtvermögen am Ende jedes Monats bis heute, aufgeteilt in **Konten** und **Depots**. Mit **1 J**, **3 J** und **Max** wählst du den Zeitraum.
 - **… bisher** (laufender Monat, z. B. „Dezember bisher“): Einnahmen minus Ausgaben seit Monatsbeginn. Der Balken zeigt das Verhältnis von **Einnahmen** zu **Ausgaben**.
 - **Tiefster Stand:** niedrigster prognostizierter Kontostand mit Datum und deiner **Reserve**.
 - **Demnächst:** die nächsten drei erwarteten Buchungen aus der Prognose. Überfällige sind rot markiert.
@@ -26,6 +27,7 @@ Die Startseite zeigt auf einen Blick, wie viel Geld du hast, wie sich dein Konto
 ## Begriffe
 
 - **Gesamtvermögen:** Kontosalden je Währung, ohne Umrechnung. Der Depotwert wird in Euro gerechnet und zum Euro-Betrag addiert; andere Währungen stehen klein darunter.
+- **Vermögensverlauf:** Kontosalden in anderen Währungen werden zum heutigen Kurs in Euro umgerechnet, weil es keine historischen Kurse gibt; darum kann der letzte Wert vom Euro-Betrag des Gesamtvermögens abweichen. Depotwerte gibt es erst ab dem ersten gespeicherten Tageswert, davor zählen Depots mit null. Geschlossene Konten fehlen wie im Gesamtvermögen.
 - **Reserve:** der Mindeststand, den du unter [Benachrichtigungen](/benachrichtigungen) festlegst. Fällt die Prognose darunter, wird der tiefste Stand rot und ein Hinweis erscheint.
 - **Einnahmen und Ausgaben:** Buchungen in Kategorien mit **Umbuchung – weder Einnahme noch Ausgabe** zählen nicht mit. Erstattungen in Kategorien mit **Erstattungen mit Ausgaben verrechnen** mindern die Ausgaben.
 - **Ungewöhnlich hohe Ausgaben:** eine Kategorie hat im letzten vollständigen Monat deutlich mehr gekostet als im Schnitt der drei Monate davor.

@@ -31,6 +31,7 @@ defmodule FinanceWeb.MCP.Server do
   component(FinanceWeb.MCP.Tools.TaxOverview)
   component(FinanceWeb.MCP.Tools.SimulateSale)
   component(FinanceWeb.MCP.Tools.AccountBalanceHistory)
+  component(FinanceWeb.MCP.Tools.NetWorth)
   component(FinanceWeb.MCP.Tools.Anomalies)
   component(FinanceWeb.MCP.Tools.SetCategory)
   component(FinanceWeb.MCP.Tools.CreateRule)

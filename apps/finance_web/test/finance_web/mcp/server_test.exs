@@ -105,7 +105,7 @@ defmodule FinanceWeb.MCP.ServerTest do
   end
 
   @read_tools ~w(account_balance_history anomalies budget_status compare_periods list_accounts
-                 list_categories list_rules list_subscriptions liquidity_forecast
+                 list_categories list_rules list_subscriptions liquidity_forecast net_worth
                  portfolio_performance portfolio_summary search_transactions simulate_sale spending_summary
                  spending_total tax_overview test_rule top_counterparties uncategorized_transactions)
   @write_tools ~w(add_tags create_category create_rule delete_category merge_categories
@@ -436,6 +436,27 @@ defmodule FinanceWeb.MCP.ServerTest do
 
       assert result["depot"] == "Depot B"
     end
+  end
+
+  test "net_worth returns today's value and the month-end series", %{scope: scope, token: token} do
+    {:ok, account} =
+      Accounts.create_account(scope, %{
+        name: "Giro",
+        balance: "500",
+        balance_date: Date.utc_today()
+      })
+
+    transaction_fixture(scope, %{
+      account_id: account.id,
+      amount: "-20.00",
+      booking_date: Date.utc_today()
+    })
+
+    result = token |> call_tool("net_worth", %{}) |> payload()
+
+    assert %{"total" => "500.00", "accounts" => "500.00", "depots" => "0.00"} = result["current"]
+    assert [_ | _] = result["month_end"]
+    assert result["missing_currencies"] == []
   end
 
   test "account_balance_history returns month-end balances", %{scope: scope, token: token} do

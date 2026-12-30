@@ -306,4 +306,61 @@ defmodule FinanceWeb.DashboardLiveTest do
 
     assert has_element?(view, "#dashboard-last-sync[href='/accounts']", "vor 12 Min.")
   end
+
+  describe "net worth history" do
+    test "shows the chart once the history has loaded", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      render_async(view)
+
+      assert has_element?(view, "#net-worth-chart")
+      assert has_element?(view, "#net-worth-range-1y[aria-pressed=true]")
+      refute has_element?(view, "#net-worth-depots-since")
+    end
+
+    test "switches the range", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      render_async(view)
+
+      view |> element("#net-worth-range-max") |> render_click()
+
+      assert has_element?(view, "#net-worth-range-max[aria-pressed=true]")
+      assert has_element?(view, "#net-worth-range-1y[aria-pressed=false]")
+      assert has_element?(view, "#net-worth-chart")
+    end
+
+    test "notes when depot values start after the chart does", %{conn: conn, scope: scope} do
+      depot = Finance.DepotsFixtures.depot_fixture(scope)
+
+      %Finance.DepotValueSnapshot{depot_id: depot.id}
+      |> Finance.DepotValueSnapshot.changeset(%{
+        date: Date.add(Date.utc_today(), -3),
+        value_eur: Decimal.new("500")
+      })
+      |> Finance.Repo.insert!()
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      render_async(view)
+
+      assert has_element?(view, "#net-worth-depots-since")
+    end
+
+    test "names currencies converted at today's rate", %{conn: conn, scope: scope} do
+      {:ok, _} =
+        Accounts.create_account(scope, %{name: "Dollar", balance: "50.00", currency: "USD"})
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard")
+      render_async(view)
+
+      assert view |> element("#net-worth-converted") |> render() =~ "USD"
+    end
+
+    test "explains when there is too little data", %{conn: conn} do
+      user = Finance.AccountsFixtures.user_fixture()
+      {:ok, view, _html} = live(log_in_user(conn, user), ~p"/dashboard")
+      render_async(view)
+
+      assert has_element?(view, "#net-worth-empty")
+      refute has_element?(view, "#net-worth-chart")
+    end
+  end
 end

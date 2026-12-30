@@ -4,6 +4,7 @@ defmodule FinanceWeb.DashboardLive do
   alias Finance.AccountGroups
   alias Finance.Banking
   alias Finance.Dashboard
+  alias Finance.NetWorth
   alias Finance.Transactions
   alias FinanceWeb.MerchantIcon
   alias FinanceWeb.TransactionModal
@@ -11,6 +12,13 @@ defmodule FinanceWeb.DashboardLive do
   # Geometry of the forecast chart (SVG user units).
   @chart_width 600
   @chart_height 150
+
+  # Geometry of the net worth chart (SVG user units).
+  @net_worth_width 600
+  @net_worth_height 160
+
+  # Months shown per range button; nil shows everything.
+  @net_worth_ranges [{"1y", "1 J", 12}, {"3y", "3 J", 36}, {"max", "Max", nil}]
 
   # "vor N Min." would go stale on an open page, so the clock ticks.
   @tick_ms 60_000
@@ -31,7 +39,16 @@ defmodule FinanceWeb.DashboardLive do
      |> assign(:now, DateTime.utc_now())
      |> assign(editing_transaction: nil, transaction_form: nil)
      |> assign(viewing_transaction: nil, viewing_account: nil)
+     |> assign(:net_worth_range, "1y")
+     |> load_net_worth()
      |> load_data()}
+  end
+
+  # The history converts foreign currencies with a live rate, so it loads
+  # in the background instead of holding up the page.
+  defp load_net_worth(socket) do
+    scope = socket.assigns.current_scope
+    assign_async(socket, :net_worth, fn -> {:ok, %{net_worth: NetWorth.history(scope)}} end)
   end
 
   # A click on a recent booking shows its details; editing is one step
@@ -83,6 +100,11 @@ defmodule FinanceWeb.DashboardLive do
      |> assign(:groups, Finance.CategoryGroups.category_options(scope))}
   end
 
+  def handle_event("net_worth_range", %{"range" => range}, socket) do
+    range = if Enum.any?(@net_worth_ranges, &(elem(&1, 0) == range)), do: range, else: "1y"
+    {:noreply, assign(socket, :net_worth_range, range)}
+  end
+
   # Same collapse state as /accounts: it is stored on the group.
   def handle_event("toggle_account_group", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
@@ -112,10 +134,15 @@ defmodule FinanceWeb.DashboardLive do
   end
 
   @impl true
-  def handle_info({:transactions_imported, _count}, socket), do: {:noreply, load_data(socket)}
+  def handle_info({:transactions_imported, _count}, socket),
+    do: {:noreply, socket |> load_net_worth() |> load_data()}
+
   def handle_info({:transactions_bulk_updated, _count}, socket), do: {:noreply, load_data(socket)}
   def handle_info({:transaction_updated, _transaction}, socket), do: {:noreply, load_data(socket)}
-  def handle_info({:banking_synced, _connection_id}, socket), do: {:noreply, load_data(socket)}
+
+  def handle_info({:banking_synced, _connection_id}, socket),
+    do: {:noreply, socket |> load_net_worth() |> load_data()}
+
   def handle_info(:tick, socket), do: {:noreply, assign(socket, :now, DateTime.utc_now())}
   def handle_info(_message, socket), do: {:noreply, socket}
 
@@ -258,6 +285,102 @@ defmodule FinanceWeb.DashboardLive do
             <span>{short_date(@summary.liquidity.end_date)}</span>
           </div>
         </.link>
+      </section>
+
+      <section id="dashboard-net-worth" class="surface-panel p-6 sm:p-8">
+        <div class="flex flex-wrap items-baseline justify-between gap-3">
+          <p class="text-xs font-medium text-muted">Vermögensverlauf</p>
+          <div class="flex gap-1" role="group" aria-label="Zeitraum">
+            <button
+              :for={{key, label, _months} <- net_worth_ranges()}
+              id={"net-worth-range-#{key}"}
+              type="button"
+              phx-click="net_worth_range"
+              phx-value-range={key}
+              aria-pressed={to_string(@net_worth_range == key)}
+              class={[
+                "rounded-full px-2.5 py-0.5 text-xs transition",
+                if(@net_worth_range == key,
+                  do: "bg-[var(--accent-soft)] font-medium text-strong",
+                  else: "text-muted hover:text-strong"
+                )
+              ]}
+            >
+              {label}
+            </button>
+          </div>
+        </div>
+        <.async_result :let={history} assign={@net_worth}>
+          <:loading>
+            <p class="mt-4 text-[13px] text-muted">Verlauf wird geladen …</p>
+          </:loading>
+          <:failed>
+            <p class="mt-4 text-[13px] text-muted">Der Verlauf konnte nicht geladen werden.</p>
+          </:failed>
+          <%= case net_worth_points(history, @net_worth_range) do %>
+            <% points when length(points) < 2 -> %>
+              <p id="net-worth-empty" class="mt-4 text-[13px] text-muted">
+                Für einen Verlauf braucht es Buchungen aus mindestens zwei Monaten.
+              </p>
+            <% points -> %>
+              <% chart = net_worth_chart(points) %>
+              <p class="mt-2 text-sm tabular-nums text-muted">
+                <span class="text-[15px] font-semibold text-strong">
+                  {Format.amount(List.last(points).total)}
+                </span>
+                <span id="net-worth-change">
+                  {Format.signed_amount(
+                    Decimal.sub(List.last(points).total, List.first(points).total)
+                  )} seit {month_year(List.first(points).date)}
+                </span>
+              </p>
+              <svg
+                id="net-worth-chart"
+                viewBox={"0 0 #{chart.width} #{chart.height}"}
+                class="mt-3 h-auto w-full overflow-visible"
+                role="img"
+                aria-label="Verlauf des Gesamtvermögens"
+              >
+                <path d={chart.total_area} fill="var(--text-muted)" fill-opacity="0.18" />
+                <path d={chart.accounts_area} fill="var(--accent)" fill-opacity="0.18" />
+                <path
+                  d={chart.total_line}
+                  fill="none"
+                  stroke="var(--accent)"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <div class="mt-2 flex justify-between text-[11px] text-muted">
+                <span>{month_year(List.first(points).date)}</span>
+                <span>Heute</span>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-muted">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="size-2 rounded-sm bg-[var(--accent)] opacity-60"></span> Konten
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="size-2 rounded-sm bg-[var(--text-muted)] opacity-60"></span> Depots
+                </span>
+                <span
+                  :if={
+                    history.depots_since &&
+                      Date.compare(history.depots_since, List.first(points).date) == :gt
+                  }
+                  id="net-worth-depots-since"
+                >
+                  Depotwerte erst ab {format_date(history.depots_since)}
+                </span>
+                <span :if={history.converted_currencies != []} id="net-worth-converted">
+                  {Enum.join(history.converted_currencies, ", ")} zum heutigen Kurs umgerechnet
+                </span>
+                <span :if={history.missing_currencies != []} id="net-worth-missing">
+                  ohne {Enum.join(history.missing_currencies, ", ")} (kein Kurs)
+                </span>
+              </div>
+          <% end %>
+        </.async_result>
       </section>
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -849,6 +972,61 @@ defmodule FinanceWeb.DashboardLive do
   end
 
   defp round1(number), do: Float.round(number * 1.0, 1)
+
+  defp net_worth_ranges, do: @net_worth_ranges
+
+  # Points of the selected range: the last N month ends plus today.
+  defp net_worth_points(%{points: points}, range) do
+    case List.keyfind(@net_worth_ranges, range, 0) do
+      {_key, _label, nil} -> points
+      {_key, _label, months} -> Enum.take(points, -(months + 1))
+      nil -> points
+    end
+  end
+
+  # Depots stack on top of the accounts; the line is the total. The scale
+  # includes zero so the stacked areas keep their proportions.
+  defp net_worth_chart(points) do
+    accounts = Enum.map(points, &Decimal.to_float(&1.accounts))
+    totals = Enum.map(points, &Decimal.to_float(&1.total))
+    min = Enum.min([0.0 | accounts ++ totals])
+    max = Enum.max([0.0 | accounts ++ totals])
+    span = max(max - min, 1.0)
+    steps = max(length(points) - 1, 1)
+    pad = 8
+
+    xy = fn values ->
+      values
+      |> Enum.with_index()
+      |> Enum.map(fn {value, index} ->
+        {round1(index * @net_worth_width / steps),
+         round1(pad + (@net_worth_height - 2 * pad) * (1 - (value - min) / span))}
+      end)
+    end
+
+    zero_y = round1(pad + (@net_worth_height - 2 * pad) * (1 - (0.0 - min) / span))
+    total_line = svg_path(xy.(totals))
+    accounts_line = svg_path(xy.(accounts))
+
+    %{
+      width: @net_worth_width,
+      height: @net_worth_height,
+      total_line: total_line,
+      total_area: "#{total_line} L#{@net_worth_width},#{zero_y} L0,#{zero_y} Z",
+      accounts_area: "#{accounts_line} L#{@net_worth_width},#{zero_y} L0,#{zero_y} Z"
+    }
+  end
+
+  defp svg_path(points) do
+    points
+    |> Enum.with_index()
+    |> Enum.map_join(" ", fn
+      {{x, y}, 0} -> "M#{x},#{y}"
+      {{x, y}, _} -> "L#{x},#{y}"
+    end)
+  end
+
+  defp month_year(%Date{} = date), do: Calendar.strftime(date, "%m/%Y")
 
   defp time_ago(%DateTime{} = then, %DateTime{} = now) do
     minutes = div(max(DateTime.diff(now, then), 0), 60)

@@ -675,6 +675,32 @@ defmodule Finance.PaymentsFintsTest do
       assert hkcsl_order_id(delete) == "LIST-ID"
     end
 
+    test "accepts the business day the bank moved a weekend date to", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "SENT-ID"})
+      date = order.requested_execution_date
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("LIST-FAR", "850.00", Date.add(date, 30)),
+          hicsb("LIST-MOVED", "850.00", Date.add(date, 1))
+        ])
+
+      assert {:ok, %{status: "revoked"}} =
+               Payments.delete_scheduled_fints(scope, order.id,
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert_receive {:scheduled, :list, _list}
+      assert_receive {:scheduled, :delete, delete}
+      assert hkcsl_order_id(delete) == "LIST-MOVED"
+    end
+
     test "leaves the order alone when the bank no longer lists it", %{
       scope: scope,
       account: account,

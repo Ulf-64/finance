@@ -9,7 +9,8 @@ release is tagged `v<version>`.
   deleted from the "Gesendet" list ("Löschen", with TAN). The app finds it
   in the bank's list of scheduled transfers, by the order id the bank now
   returns on sending or, when the bank lists it without that id, by IBAN,
-  amount and date. A
+  amount and date (a weekend or holiday date the bank moved to a business
+  day still matches). A
   deleted order shows as "Storniert".
 - Dashboard: new card "Ende des Monats" with the expected balance on the
   last day of the current month, taken from the liquidity forecast. It turns

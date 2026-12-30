@@ -1,6 +1,6 @@
 defmodule Finance.Exports.Xlsx do
   @moduledoc """
-  Writes a single-sheet Office Open XML workbook (.xlsx) without external
+  Writes an Office Open XML workbook (.xlsx) without external
   dependencies: the package is assembled from static XML parts and zipped
   with Erlang's `:zip`.
 
@@ -11,7 +11,7 @@ defmodule Finance.Exports.Xlsx do
     * `{:number, number}`  → number in the general format (e.g. share counts)
     * `Date.t()`           → date (serial number with a date format)
 
-  The first row is rendered bold and frozen as the header.
+  The first row of each sheet is rendered bold and frozen as the header.
   """
 
   alias Finance.Exports.Xml
@@ -21,19 +21,9 @@ defmodule Finance.Exports.Xlsx do
   @style_date 2
   @style_header 3
 
-  @content_types """
-  <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-  <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>
-  """
-
   @root_rels """
   <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>
-  """
-
-  @workbook_rels """
-  <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-  <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>
   """
 
   @styles """
@@ -46,26 +36,66 @@ defmodule Finance.Exports.Xlsx do
 
   @doc "Builds an .xlsx binary with one sheet named `sheet_name` holding `[header | rows]`."
   @spec build(String.t(), [String.t()], [[term()]]) :: binary()
-  def build(sheet_name, header, rows) do
-    files = [
-      {~c"[Content_Types].xml", @content_types},
-      {~c"_rels/.rels", @root_rels},
-      {~c"xl/workbook.xml", workbook(sheet_name)},
-      {~c"xl/_rels/workbook.xml.rels", @workbook_rels},
-      {~c"xl/styles.xml", @styles},
-      {~c"xl/worksheets/sheet1.xml", sheet(header, rows)}
-    ]
+  def build(sheet_name, header, rows), do: build_sheets([{sheet_name, header, rows}])
+
+  @doc "Builds an .xlsx binary with one sheet per `{name, header, rows}`, in order."
+  @spec build_sheets([{String.t(), [String.t()], [[term()]]}]) :: binary()
+  def build_sheets([_ | _] = sheets) do
+    numbered = Enum.with_index(sheets, 1)
+
+    files =
+      [
+        {~c"[Content_Types].xml", content_types(numbered)},
+        {~c"_rels/.rels", @root_rels},
+        {~c"xl/workbook.xml", workbook(numbered)},
+        {~c"xl/_rels/workbook.xml.rels", workbook_rels(numbered)},
+        {~c"xl/styles.xml", @styles}
+      ] ++
+        for {{_name, header, rows}, n} <- numbered do
+          {~c"xl/worksheets/sheet#{n}.xml", sheet(header, rows)}
+        end
 
     {:ok, {_name, binary}} = :zip.create(~c"export.xlsx", files, [:memory])
     binary
   end
 
-  defp workbook(sheet_name) do
+  defp content_types(numbered) do
+    IO.iodata_to_binary([
+      ~s|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n|,
+      ~s|<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">|,
+      ~s|<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>|,
+      ~s|<Default Extension="xml" ContentType="application/xml"/>|,
+      ~s|<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>|,
+      for {_sheet, n} <- numbered do
+        ~s|<Override PartName="/xl/worksheets/sheet#{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>|
+      end,
+      ~s|<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>\n|
+    ])
+  end
+
+  # Sheets use relationship ids rId1..rIdN; styles come after them.
+  defp workbook_rels(numbered) do
+    IO.iodata_to_binary([
+      ~s|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n|,
+      ~s|<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">|,
+      for {_sheet, n} <- numbered do
+        ~s|<Relationship Id="rId#{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet#{n}.xml"/>|
+      end,
+      ~s|<Relationship Id="rId#{length(numbered) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>|,
+      "</Relationships>\n"
+    ])
+  end
+
+  defp workbook(numbered) do
     IO.iodata_to_binary([
       ~s|<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n|,
       ~s|<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" |,
       ~s|xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">|,
-      ~s|<sheets><sheet name="#{Xml.escape(sheet_name)}" sheetId="1" r:id="rId1"/></sheets></workbook>|
+      "<sheets>",
+      for {{name, _header, _rows}, n} <- numbered do
+        ~s|<sheet name="#{Xml.escape(name)}" sheetId="#{n}" r:id="rId#{n}"/>|
+      end,
+      "</sheets></workbook>"
     ])
   end
 

@@ -4,13 +4,15 @@ defmodule FinanceWeb.TaxLive do
   dividends, fund distributions and interest per loss pot, Sparer-Pauschbetrag,
   estimated tax, and the sales and incomes of the year.
 
-  Everything comes from `Finance.Tax.year_report/2`. Estimate, not tax advice.
+  Everything comes from `Finance.Tax.year_report/2`, plus the deductible
+  expenses of `Finance.Tax.Deductions.year/2`. Estimate, not tax advice.
   """
 
   use FinanceWeb, :live_view
 
   alias Finance.Depots
   alias Finance.Tax
+  alias Finance.Tax.Deductions
 
   @impl true
   def mount(_params, _session, socket) do
@@ -84,6 +86,7 @@ defmodule FinanceWeb.TaxLive do
      |> assign(:report, report)
      |> assign(:allowance, Tax.allowance_status(socket.assigns.current_scope, year))
      |> assign(:estimate, report.estimate)
+     |> assign(:deductions, Deductions.year(socket.assigns.current_scope, year))
      |> assign(:years, Enum.uniq(Enum.sort([year, today_year() | report.years], :desc)))
      |> assign(:sales_empty?, report.sales == [])
      |> assign(:incomes_empty?, report.incomes == [])
@@ -113,6 +116,20 @@ defmodule FinanceWeb.TaxLive do
           Depots und Konten
         </:subtitle>
         <:actions>
+          <.link
+            href={~p"/depots/steuern/export/xlsx?#{%{jahr: @report.year}}"}
+            id="tax-export-xlsx"
+            class="rounded-md border border-base-300 px-3 py-1.5 text-sm transition-colors hover:bg-base-200"
+          >
+            <.icon name="hero-arrow-down-tray-mini" class="size-4 align-text-bottom" /> XLSX
+          </.link>
+          <.link
+            href={~p"/depots/steuern/export/csv?#{%{jahr: @report.year}}"}
+            id="tax-export-csv"
+            class="rounded-md border border-base-300 px-3 py-1.5 text-sm transition-colors hover:bg-base-200"
+          >
+            CSV
+          </.link>
           <.link
             navigate={~p"/einstellungen/steuern"}
             id="tax-settings-link"
@@ -452,6 +469,70 @@ defmodule FinanceWeb.TaxLive do
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section
+        id="tax-deductions"
+        class="mt-6 overflow-hidden rounded-lg border border-base-300 bg-base-100"
+      >
+        <h2 class="border-b border-base-300 px-4 py-3 text-sm font-medium">
+          Absetzbare Ausgaben {@report.year}
+        </h2>
+
+        <p
+          :if={@deductions.items == []}
+          id="tax-deductions-empty"
+          class="px-4 py-6 text-sm text-base-content/60"
+        >
+          Noch keine Kategorie einem Steuerposten zugeordnet.
+          <.link navigate={~p"/einstellungen/steuern"} class="text-primary hover:underline">
+            Zuordnen
+          </.link>
+        </p>
+
+        <details
+          :for={item <- @deductions.items}
+          id={"tax-item-#{item.key}"}
+          class="border-t border-base-300 first-of-type:border-t-0"
+        >
+          <summary class="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-base-200/50">
+            <span>
+              {item.label}
+              <span class="text-xs text-base-content/60">
+                · {item.reference} · {Enum.join(item.categories, ", ")} · {length(item.bookings)} Buchungen
+              </span>
+            </span>
+            <span class="font-medium tabular-nums">{Format.amount(item.total)}</span>
+          </summary>
+          <table :if={item.bookings != []} class="w-full text-sm">
+            <tbody>
+              <tr
+                :for={b <- item.bookings}
+                id={"tax-booking-#{b.id}"}
+                class="border-t border-base-300"
+              >
+                <td class="px-4 py-2 tabular-nums">
+                  {Calendar.strftime(b.booking_date, "%d.%m.%Y")}
+                </td>
+                <td class="px-4 py-2">
+                  <div>{b.payee || b.payer}</div>
+                  <div class="text-xs text-base-content/60">{b.category} · {b.purpose}</div>
+                </td>
+                <td class="px-4 py-2 text-right tabular-nums">
+                  {Format.amount(Decimal.negate(b.amount))}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </details>
+
+        <p
+          :if={@deductions.items != []}
+          class="border-t border-base-300 px-4 py-3 text-xs text-base-content/60"
+        >
+          Summen der zugeordneten Kategorien, Erstattungen abgezogen. Prüfe sie selbst: Höchstbeträge,
+          der Lohnanteil bei Handwerkerrechnungen und Belege gehören nicht dazu.
+        </p>
       </section>
 
       <p class="mt-6 text-xs text-base-content/50">

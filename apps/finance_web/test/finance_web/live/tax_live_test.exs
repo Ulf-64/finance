@@ -4,7 +4,9 @@ defmodule FinanceWeb.TaxLiveTest do
   import Phoenix.LiveViewTest
 
   alias Finance.DepotsFixtures
+  alias Finance.Tax.Deductions
   alias Finance.Trades
+  alias Finance.TransactionsFixtures
 
   setup :register_and_log_in_user
 
@@ -204,6 +206,38 @@ defmodule FinanceWeb.TaxLiveTest do
 
       assert has_element?(view, "#sale-sim-error")
       refute has_element?(view, "#sale-sim-result")
+    end
+  end
+
+  describe "deductible expenses" do
+    test "lists the items of the year with their bookings and export links", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, group} = Finance.Transactions.find_or_create_group(scope.user.id, "Spenden")
+      :ok = Deductions.put_items(scope, %{group.id => "donations"})
+
+      tx =
+        TransactionsFixtures.transaction_fixture(scope, %{
+          group_id: group.id,
+          booking_date: ~D[2025-03-01],
+          value_date: ~D[2025-03-01],
+          amount: "-25.00",
+          payee: "Tierheim e.V."
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/depots/steuern?jahr=2025")
+
+      assert has_element?(view, "#tax-item-donations", "Spenden und Mitgliedsbeiträge")
+      assert has_element?(view, "#tax-item-donations", "25,00")
+      assert has_element?(view, "#tax-booking-#{tx.id}", "Tierheim e.V.")
+      assert has_element?(view, "#tax-export-xlsx[href='/depots/steuern/export/xlsx?jahr=2025']")
+      assert has_element?(view, "#tax-export-csv[href='/depots/steuern/export/csv?jahr=2025']")
+    end
+
+    test "points to the settings while nothing is mapped", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/depots/steuern")
+      assert has_element?(view, "#tax-deductions-empty")
     end
   end
 end

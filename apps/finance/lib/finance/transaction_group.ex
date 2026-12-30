@@ -31,6 +31,8 @@ defmodule Finance.TransactionGroup do
     field :show_in_diagrams, :boolean, default: true
     field :transfer, :boolean, default: false
     field :net_refunds, :boolean, default: false
+    # Set by Finance.Tax.Deductions.put_items/2, never cast from the category form.
+    field :tax_item, :string
 
     # Budgets and category reports are formed in this currency only
     # (SPECIFICATION.md §6.11.5); bookings in other currencies never mix in.

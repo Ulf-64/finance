@@ -27,6 +27,7 @@ Grundlage der Steuerschätzung für deine [Depots](/depots) – eine Schätzung,
 
 - **Veranlagung:** **Zusammenveranlagt** (Sparer-Pauschbetrag 2.000 € statt 1.000 €) und **Kirchensteuer** (keine, 8 % oder 9 %).
 - **Freistellungsaufträge:** wie viel vom Sparer-Pauschbetrag du welchem Depot freigegeben hast. Übersteigt die Summe den Pauschbetrag, erscheint eine Warnung.
+- **Absetzbare Ausgaben:** ordne Kategorien einem Steuerposten zu, z. B. „Spenden“ den **Spenden und Mitgliedsbeiträgen**, und speichere mit **Steuerposten speichern**. Die Jahressummen und den Export findest du unter [Steuern](/depots/steuern).
 - **Fondsklassen:** bestimmen die Teilfreistellung je Fonds oder ETF – Aktienfonds 30 %, Mischfonds 15 %, sonstige Fonds keine. Ohne Angabe gilt ein Fonds als Aktienfonds.
 
 ## Benachrichtigungen

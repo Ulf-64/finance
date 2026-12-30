@@ -502,4 +502,198 @@ defmodule Finance.PaymentsFintsTest do
       refute Map.has_key?(raw, "reconciled_transaction_id")
     end
   end
+
+  describe "delete_scheduled_fints/3" do
+    defp scheduled_order!(scope, account, connection, overrides) do
+      date = Date.add(Date.utc_today(), 10)
+
+      {:ok, draft} =
+        Payments.create_draft(scope, attrs(account, %{"requested_execution_date" => date}))
+
+      draft
+      |> PaymentOrder.provider_changeset(
+        Map.merge(
+          %{
+            provider: "fints",
+            bank_connection_id: connection.id,
+            status: "accepted",
+            final_status: false,
+            sent_at: DateTime.utc_now() |> DateTime.truncate(:second)
+          },
+          overrides
+        )
+      )
+      |> Repo.update!()
+    end
+
+    # Login, then HKCSB answered with `listed`, then HKCSL answered with 0020.
+    defp scheduled_transport(scope, connection, listed) do
+      login = stubbed_fints(scope, connection)
+      parent = self()
+
+      fn url, body, opts ->
+        request = Wire.decode!(body)
+        types = request |> inner_segments() |> Enum.map(&segment_type/1)
+
+        cond do
+          "HKCSB" in types ->
+            send(parent, {:scheduled, :list, request})
+            {:ok, scheduled_envelope(listed)}
+
+          "HKCSL" in types ->
+            send(parent, {:scheduled, :delete, request})
+            {:ok, scheduled_envelope([[["HIRMS", "3", "2", "3"], ["0020", "", "Geloescht."]]])}
+
+          true ->
+            login.(url, body, opts)
+        end
+      end
+    end
+
+    defp hicsb(order_id, amount, date) do
+      xml = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+        <CstmrCdtTrfInitn><PmtInf>
+          <ReqdExctnDt><Dt>#{Date.to_iso8601(date)}</Dt></ReqdExctnDt>
+          <CdtTrfTxInf>
+            <PmtId><EndToEndId>NOTPROVIDED</EndToEndId></PmtId>
+            <Amt><InstdAmt Ccy="EUR">#{amount}</InstdAmt></Amt>
+            <Cdtr><Nm>Vermieter GmbH</Nm></Cdtr>
+            <CdtrAcct><Id><IBAN>DE02120300000000202051</IBAN></Id></CdtrAcct>
+          </CdtTrfTxInf>
+        </PmtInf></CstmrCdtTrfInitn>
+      </Document>
+      """
+
+      [
+        ["HICSB", "4", "1", "3"],
+        ["XX99999999999999999999"],
+        "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09",
+        {:binary, xml},
+        order_id
+      ]
+    end
+
+    defp scheduled_envelope(segments) do
+      {:ok, binary} =
+        FinTS.Envelope.encode(%FinTS.Envelope{
+          dialog_id: "DIALOG",
+          message_number: 2,
+          security: nil,
+          segments: [[["HIRMG", "2", "2"], ["0010", "", "ok"]] | segments]
+        })
+
+      binary
+    end
+
+    defp hkcsl_order_id(request) do
+      hkcsl = request |> inner_segments() |> Enum.find(&(segment_type(&1) == "HKCSL"))
+      {:ok, hkcsl} = Segments.decode(hkcsl)
+      hkcsl.fields.order_id
+    end
+
+    test "deletes the order with the id the bank returned on sending", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "ORDER-1"})
+      date = order.requested_execution_date
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("ORDER-9", "850.00", date),
+          hicsb("ORDER-1", "850.00", date)
+        ])
+
+      assert {:ok, revoked} =
+               Payments.delete_scheduled_fints(scope, order.id,
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert revoked.status == "revoked"
+      assert revoked.final_status
+      refute Payments.scheduled_deletable?(revoked)
+
+      assert_receive {:scheduled, :list, _list}
+      assert_receive {:scheduled, :delete, delete}
+      assert hkcsl_order_id(delete) == "ORDER-1"
+    end
+
+    test "finds an order sent without a stored id by its payment data", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{})
+      date = order.requested_execution_date
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("ORDER-OTHER", "12.00", date),
+          hicsb("ORDER-RENT", "850.00", date)
+        ])
+
+      assert {:ok, %{status: "revoked"}} =
+               Payments.delete_scheduled_fints(scope, order.id,
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert_receive {:scheduled, :list, _list}
+      assert_receive {:scheduled, :delete, delete}
+      assert hkcsl_order_id(delete) == "ORDER-RENT"
+    end
+
+    test "leaves the order alone when the bank no longer lists it", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      account = fints_account!(account)
+      order = scheduled_order!(scope, account, connection, %{provider_payment_id: "ORDER-1"})
+
+      transport =
+        scheduled_transport(scope, connection, [
+          hicsb("ORDER-9", "850.00", order.requested_execution_date)
+        ])
+
+      assert {:error, :scheduled_not_found} =
+               Payments.delete_scheduled_fints(scope, order.id,
+                 transport: transport,
+                 on_challenge: fn _challenge -> "123456" end
+               )
+
+      assert Repo.get!(PaymentOrder, order.id).status == "accepted"
+      assert_receive {:scheduled, :list, _list}
+      refute_receive {:scheduled, :delete, _delete}, 50
+    end
+
+    test "refuses orders that are due, final or not FinTS", %{
+      scope: scope,
+      account: account,
+      connection: connection
+    } do
+      due =
+        scheduled_order!(scope, account, connection, %{})
+        |> Ecto.Changeset.change(requested_execution_date: Date.utc_today())
+        |> Repo.update!()
+
+      final =
+        scheduled_order!(scope, account, connection, %{status: "revoked", final_status: true})
+
+      psd2 = scheduled_order!(scope, account, connection, %{provider: "enable_banking"})
+
+      for order <- [due, final, psd2] do
+        refute Payments.scheduled_deletable?(order)
+        assert {:error, :not_deletable} = Payments.delete_scheduled_fints(scope, order.id)
+      end
+
+      assert Payments.scheduled_deletable?(scheduled_order!(scope, account, connection, %{}))
+    end
+  end
 end

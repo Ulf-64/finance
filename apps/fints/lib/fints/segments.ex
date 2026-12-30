@@ -541,6 +541,28 @@ defmodule FinTS.Segments do
      ]}
   end
 
+  def definition("HKCSB", 1) do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:supported_sepa_messages, {:group, [{:sepa_descriptor, :an, []}]}, []},
+       {:from_date, :dat, optional: true},
+       {:to_date, :dat, optional: true},
+       {:max_number_responses, :num, optional: true},
+       {:touchdown_point, :an, optional: true}
+     ]}
+  end
+
+  def definition("HKCSL", 1) do
+    {:ok,
+     [
+       {:account, {:group, kti1_fields()}, []},
+       {:sepa_descriptor, :an, optional: true},
+       {:sepa_pain_message, :bin, optional: true},
+       {:order_id, :an, []}
+     ]}
+  end
+
   def definition(_type, _version), do: :error
 
   defp kti1_fields do

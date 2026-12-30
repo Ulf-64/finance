@@ -3,6 +3,17 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## Unreleased
+
+- `FinTS.Transfers.execute/3` returns the order id from `HICSE` as
+  `"bank_reference"` for a scheduled transfer (it was always `nil`). Banks
+  may leave it out.
+- New `FinTS.ScheduledTransfers`: `list/3` reads the scheduled SEPA
+  transfers of an account (`HKCSB` v1/`HICSB`, paged by touchdown point) with
+  order id, payment, execution date and the "deletable"/"changeable" flags;
+  `delete/3` deletes a listed order (`HKCSL` v1) with its order id and the
+  pain message from the list, with TAN.
+
 ## 0.4.0
 
 - `FinTS.Transfers.execute/3` sends a transfer with

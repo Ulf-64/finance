@@ -352,6 +352,14 @@ defmodule FinanceWeb.PaymentsLive do
     {:noreply, load(socket)}
   end
 
+  def handle_event("delete-scheduled", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    start_fints_task(socket, :fints_delete_result, fn opts ->
+      Payments.delete_scheduled_fints(scope, id, on_challenge: opts[:on_challenge])
+    end)
+  end
+
   def handle_event("submit-tan", %{"tan" => secret}, socket) do
     if socket.assigns.tan_task do
       send(socket.assigns.tan_task, {:tan_response, secret})
@@ -401,6 +409,24 @@ defmodule FinanceWeb.PaymentsLive do
       |> close_form()
       |> load()
       |> apply_fints_result(result)
+
+    {:noreply, socket}
+  end
+
+  def handle_info({:fints_delete_result, _task_pid, result}, socket) do
+    socket =
+      socket
+      |> assign(tan: nil, tan_task: nil, vop: nil, vop_task: nil, sending: false)
+      |> load()
+
+    socket =
+      case result do
+        {:ok, _order} ->
+          put_flash(socket, :info, "Terminüberweisung bei der Bank gelöscht.")
+
+        {:error, reason} ->
+          put_flash(socket, :error, error_message(reason))
+      end
 
     {:noreply, socket}
   end
@@ -457,43 +483,29 @@ defmodule FinanceWeb.PaymentsLive do
     Payments.account_provider(scope, draft.account_id)
   end
 
-  defp start_fints_send(%{assigns: %{sending: true}} = socket, _ids) do
+  defp start_fints_send(socket, ids) do
+    scope = socket.assigns.current_scope
+
+    start_fints_task(socket, :fints_result, fn opts ->
+      Payments.send_orders_fints(scope, ids, opts)
+    end)
+  end
+
+  # Runs one bank job in a task. TAN and VoP prompts come back to this
+  # LiveView as messages; the task waits for the answer. The result arrives
+  # as `{result_tag, task_pid, result}`.
+  defp start_fints_task(%{assigns: %{sending: true}} = socket, _result_tag, _work) do
     {:noreply, put_flash(socket, :error, "Es läuft bereits eine Freigabe.")}
   end
 
-  defp start_fints_send(socket, ids) do
-    scope = socket.assigns.current_scope
+  defp start_fints_task(socket, result_tag, work) do
     live_view = self()
 
     case Task.Supervisor.start_child(Finance.TaskSupervisor, fn ->
-           on_challenge = fn challenge ->
-             send(live_view, {:tan_challenge, self(), challenge})
-
-             receive do
-               {:tan_response, secret} when is_binary(secret) -> secret
-               {:tan_response, {:error, reason}} -> {:error, reason}
-             after
-               300_000 -> {:error, :tan_timeout}
-             end
-           end
-
-           on_vop = fn challenge ->
-             send(live_view, {:vop_challenge, self(), challenge})
-
-             receive do
-               {:vop_response, decision} when decision in [:accept, :reject] -> decision
-             after
-               300_000 -> :reject
-             end
-           end
-
-           result =
-             Payments.send_orders_fints(scope, ids,
-               on_challenge: on_challenge,
-               on_vop: on_vop
-             )
-
-           send(live_view, {:fints_result, self(), result})
+           on_challenge = tan_prompt(live_view)
+           on_vop = vop_prompt(live_view)
+           result = work.(on_challenge: on_challenge, on_vop: on_vop)
+           send(live_view, {result_tag, self(), result})
          end) do
       {:ok, pid} ->
         Process.monitor(pid)
@@ -508,6 +520,33 @@ defmodule FinanceWeb.PaymentsLive do
          socket
          |> put_flash(:error, "FinTS-Prozess konnte nicht gestartet werden: #{inspect(reason)}")
          |> load()}
+    end
+  end
+
+  # Callbacks for the bank job: they ask this LiveView and wait up to five
+  # minutes for the answer.
+  defp tan_prompt(live_view) do
+    fn challenge ->
+      send(live_view, {:tan_challenge, self(), challenge})
+
+      receive do
+        {:tan_response, secret} when is_binary(secret) -> secret
+        {:tan_response, {:error, reason}} -> {:error, reason}
+      after
+        300_000 -> {:error, :tan_timeout}
+      end
+    end
+  end
+
+  defp vop_prompt(live_view) do
+    fn challenge ->
+      send(live_view, {:vop_challenge, self(), challenge})
+
+      receive do
+        {:vop_response, decision} when decision in [:accept, :reject] -> decision
+      after
+        300_000 -> :reject
+      end
     end
   end
 
@@ -636,6 +675,25 @@ defmodule FinanceWeb.PaymentsLive do
 
   defp error_message(:unknown_state),
     do: "Die Zahlung ist unbekannt oder abgelaufen."
+
+  defp error_message(:not_deletable),
+    do: "Dieser Auftrag liegt nicht mehr als Terminüberweisung bei der Bank."
+
+  defp error_message(:scheduled_not_found),
+    do:
+      "Die Bank führt diese Terminüberweisung nicht mehr. " <>
+        "Vielleicht wurde sie schon ausgeführt oder im Online-Banking gelöscht."
+
+  defp error_message(:scheduled_ambiguous),
+    do:
+      "Bei der Bank liegen mehrere gleiche Terminüberweisungen. " <>
+        "Bitte lösche die richtige im Online-Banking."
+
+  defp error_message(:not_supported),
+    do: "Deine Bank bietet das Löschen von Terminüberweisungen per FinTS nicht an."
+
+  defp error_message({:tan_required, _challenge}),
+    do: "Die Freigabe wurde nicht abgeschlossen."
 
   defp error_message(reason), do: "Zahlung fehlgeschlagen: #{inspect(reason)}"
 
@@ -1127,6 +1185,18 @@ defmodule FinanceWeb.PaymentsLive do
                 class="rounded-md border border-base-300 px-2 py-1 text-xs text-error hover:bg-error/10"
               >
                 Stornieren
+              </button>
+              <button
+                :if={Payments.scheduled_deletable?(o)}
+                id={"delete-scheduled-#{o.id}"}
+                type="button"
+                phx-click="delete-scheduled"
+                phx-value-id={o.id}
+                disabled={@sending}
+                data-confirm="Terminüberweisung bei der Bank löschen? Dafür ist eine TAN-Freigabe nötig."
+                class="rounded-md border border-base-300 px-2 py-1 text-xs text-error hover:bg-error/10 disabled:opacity-50"
+              >
+                Löschen
               </button>
             </span>
           </div>

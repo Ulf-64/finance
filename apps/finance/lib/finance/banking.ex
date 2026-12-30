@@ -375,6 +375,11 @@ defmodule Finance.Banking do
     FinTSClient.transfer(scope, profile, params, opts)
   end
 
+  @doc "Deletes one scheduled FinTS transfer, see `FinTSClient.delete_scheduled_transfer/5`."
+  def delete_scheduled_fints(%Scope{} = scope, profile, account_iban, select, opts \\ []) do
+    FinTSClient.delete_scheduled_transfer(scope, profile, account_iban, select, opts)
+  end
+
   @doc """
   Creates a new native FinTS profile and imports its accounts.
 

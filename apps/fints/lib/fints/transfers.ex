@@ -13,7 +13,7 @@ defmodule FinTS.Transfers do
   gets the TAN challenge for it.
   """
 
-  alias FinTS.{Dialog, Params, Quirks, Sepa, VoP}
+  alias FinTS.{Dialog, Params, Quirks, Segments, Sepa, VoP}
 
   @default_report "sepade.pain.002.001.10.xsd"
 
@@ -248,13 +248,24 @@ defmodule FinTS.Transfers do
          %{
            "ok" => true,
            "status" => "accepted",
-           "bank_reference" => nil,
+           "bank_reference" => order_id(segments),
            "status_reason" => nil,
            "vop" => details && details.result,
            "vop_name" => details && details.name,
            "responses" => responses
          }, session}
     end
+  end
+
+  # HICSE carries the bank's id of a scheduled transfer, which deleting or
+  # changing it needs later. Banks may leave it out.
+  defp order_id(segments) do
+    Enum.find_value(segments, fn segment ->
+      case Segments.decode_raw(segment) do
+        {:ok, %{type: "HICSE", elements: [id | _rest]}} when is_binary(id) and id != "" -> id
+        _other -> nil
+      end
+    end)
   end
 
   ## Payment

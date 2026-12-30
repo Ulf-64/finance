@@ -230,6 +230,85 @@ defmodule Finance.Payments do
   end
 
   @doc """
+  True when `order` is a scheduled FinTS transfer that the bank still holds:
+  sent, not final, and due after today (Europe/Berlin).
+  """
+  def scheduled_deletable?(%PaymentOrder{} = order) do
+    order.provider == "fints" and not order.final_status and
+      order.status in ~w(accepted sent pending) and
+      match?(%Date{}, order.requested_execution_date) and
+      Date.after?(order.requested_execution_date, berlin_today())
+  end
+
+  @doc """
+  Deletes a scheduled FinTS transfer at the bank and marks the order as
+  revoked.
+
+  The bank's list of scheduled transfers is searched for the order: by the
+  order id the bank returned on sending, or, for orders sent before that id
+  was stored, by creditor IBAN, amount, execution date and end-to-end id.
+  `opts[:on_challenge]` answers PIN/TAN requests.
+  """
+  def delete_scheduled_fints(%Scope{} = scope, id, opts \\ []) do
+    order = get_order!(scope, id)
+
+    with :ok <- ensure_scheduled_deletable(order),
+         %BankConnection{} = connection <-
+           order_connection(order) || {:error, :no_bank_connection},
+         {:ok, profile} <- fints_profile(connection),
+         {:ok, _code} <-
+           Finance.Banking.delete_scheduled_fints(
+             scope,
+             profile,
+             order.account.iban,
+             &select_scheduled(order, &1),
+             opts
+           ) do
+      {:ok, mark_revoked(order)}
+    end
+  end
+
+  defp ensure_scheduled_deletable(order) do
+    if scheduled_deletable?(order), do: :ok, else: {:error, :not_deletable}
+  end
+
+  @doc false
+  # Picks the bank's entry for `order` from the listed scheduled transfers.
+  def select_scheduled(%PaymentOrder{} = order, listed) do
+    listed
+    |> Enum.filter(&scheduled_match?(order, &1))
+    |> case do
+      [entry] -> {:ok, entry}
+      [] -> {:error, :scheduled_not_found}
+      _many -> {:error, :scheduled_ambiguous}
+    end
+  end
+
+  defp scheduled_match?(%PaymentOrder{provider_payment_id: id}, entry) when is_binary(id),
+    do: entry.order_id == id
+
+  defp scheduled_match?(order, entry) do
+    normalize_iban(entry.creditor_iban) == normalize_iban(order.creditor_iban) and
+      is_struct(entry.amount, Decimal) and Decimal.equal?(entry.amount, order.amount) and
+      entry.execution_date == order.requested_execution_date and
+      (is_nil(order.end_to_end_id) or entry.end_to_end_id == order.end_to_end_id)
+  end
+
+  defp normalize_iban(nil), do: nil
+  defp normalize_iban(iban), do: iban |> String.replace(~r/\s/, "") |> String.upcase()
+
+  defp mark_revoked(order) do
+    order
+    |> PaymentOrder.provider_changeset(%{
+      status: "revoked",
+      status_reason: "Bei der Bank gelöscht",
+      final_status: true
+    })
+    |> Repo.update!()
+    |> Repo.preload([:account, :target_account])
+  end
+
+  @doc """
   Reconciles a sent FinTS order with a booked transaction.
 
   Runs a fresh sync for the connection's profile and looks for an outgoing
@@ -577,9 +656,11 @@ defmodule Finance.Payments do
   defp fints_execution_date(nil), do: nil
 
   defp fints_execution_date(date) do
-    today = "Europe/Berlin" |> DateTime.now!(Tzdata.TimeZoneDatabase) |> DateTime.to_date()
-    if Date.after?(date, today), do: date
+    if Date.after?(date, berlin_today()), do: date
   end
+
+  defp berlin_today,
+    do: "Europe/Berlin" |> DateTime.now!(Tzdata.TimeZoneDatabase) |> DateTime.to_date()
 
   defp schedule_fints_sync(scope, profile) do
     %{"user_id" => scope.user.id, "profile" => profile}

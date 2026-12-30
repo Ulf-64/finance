@@ -231,6 +231,30 @@ defmodule FinTS.TransfersTest do
     assert hktan.fields.segment_type == "HKCSE"
   end
 
+  test "returns the order id the bank assigns to a scheduled transfer", %{
+    session: session,
+    params: params
+  } do
+    confirm =
+      envelope([
+        [["HIRMS", "4", "2", "3"], ["0020", "", "Auftrag ausgeführt."]],
+        [["HICSE", "5", "1", "3"], "ORDER-77"]
+      ])
+
+    transport = fn _url, body, _opts ->
+      types = body |> Wire.decode!() |> inner_segments() |> Enum.map(&segment_type/1)
+      {:ok, if("HKVPA" in types, do: confirm, else: File.read!(@vop))}
+    end
+
+    params = Map.put(params, :requested_execution_date, ~D[2027-01-15])
+
+    assert {:ok, %{"bank_reference" => "ORDER-77"}, _session} =
+             Transfers.execute(%{session | transport: transport}, params,
+               on_challenge: fn _challenge -> "987654" end,
+               bics: %{"20041111" => "COBADEHDXXX"}
+             )
+  end
+
   test "rejects an instant transfer with an execution date", %{
     session: session,
     params: params

@@ -3,7 +3,7 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
-## Unreleased
+## 0.6.0
 
 - `FinTS.ScheduledTransfers.change/4` changes a listed scheduled transfer
   (`HKCSA` v1): amount, execution date and remittance information, with
@@ -13,6 +13,9 @@ from the Finance app.
 - `FinTS.Transfers.execute/3` sends `HKCSA` when `:order_id` is given and
   accepts `:sepa_descriptor` to keep the bank's schema. `"bank_reference"`
   is also read from `HICSA`.
+- Tested against DKB: changing works with VoP and TAN. A scheduled
+  transfer appears in the `HKCSB` list only a few minutes after `HKCSE`
+  returned 0010, so it cannot be changed or deleted right after sending.
 
 ## 0.5.0
 

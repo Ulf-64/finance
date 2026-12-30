@@ -115,7 +115,7 @@ defmodule FinTS.Wire do
   defp take_length(_rest, _length), do: {:error, "invalid binary length"}
 
   defp take_bytes(data, length) when byte_size(data) >= length do
-    <<payload::binary-size(length), rest::binary>> = data
+    <<payload::binary-size(^length), rest::binary>> = data
     {:ok, payload, rest}
   end
 

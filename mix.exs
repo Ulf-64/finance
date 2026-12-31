@@ -4,7 +4,7 @@ defmodule Finance.Umbrella.MixProject do
   def project do
     [
       apps_path: "apps",
-      version: "0.3.25",
+      version: "0.3.26",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       aliases: aliases(),

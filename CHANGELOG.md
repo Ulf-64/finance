@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.26
 
 - Contracts: a term end, notice period (to the end of the term or to any
   month end) and auto-renewal can be entered per contract. /contracts shows
@@ -25,8 +25,7 @@ release is tagged `v<version>`.
   in the bank's list of scheduled transfers, by the order id the bank now
   returns on sending or, when the bank lists it without that id, by IBAN,
   amount and date (a weekend or holiday date the bank moved to a business
-  day still matches). A
-  deleted order shows as "Storniert".
+  day still matches). A deleted order shows as "Storniert".
 - Payments: a scheduled FinTS transfer can also be changed from the
   "Gesendet" list ("Ändern"): amount, execution date and remittance
   information, with payee check and TAN. The payee stays.

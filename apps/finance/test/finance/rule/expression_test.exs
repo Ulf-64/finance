@@ -97,6 +97,23 @@ defmodule Finance.Rule.ExpressionTest do
       refute Expression.matches?(ast, tx(account: nil))
     end
 
+    test "local_account: also matches the own account's name" do
+      account = %Account{iban: "DE16200411110123456703", name: "Tagesgeld DKB"}
+
+      for source <- [
+            "local_account:*Tagesgeld*",
+            "local_account:tagesgelddkb",
+            ~s(local_account:"Tagesgeld DKB")
+          ] do
+        {:ok, ast} = Expression.parse(source)
+        assert Expression.matches?(ast, tx(account: account)), source
+      end
+
+      {:ok, ast} = Expression.parse("local_account:Tagesgeld")
+      refute Expression.matches?(ast, tx(account: account))
+      refute Expression.matches?(ast, tx(account: %Account{iban: "DE00", name: "Girokonto"}))
+    end
+
     test "a quoted value after a key" do
       assert hits?(~s(name:"Bahn AG"), payee: "Bahn AG")
       refute hits?(~s(name:"Bahn AG"), purpose: "Bahn AG")

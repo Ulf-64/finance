@@ -29,7 +29,8 @@ Regeln ordnen Buchungen automatisch einer Kategorie zu und können Tags ergänze
 - **Beispiel:** `"EC-Karte" AND (NOT "Barauszahlung")`
 - **Felder:** Ein Schlüssel grenzt die Suche ein, direkt gefolgt vom Begriff, ohne Leerzeichen nach dem Doppelpunkt, z. B. `name:Rewe` oder `purpose:"AMZN Mktp"`.
 - **Verfügbare Schlüssel:** `name:` (Empfänger und Zahler), `payee:`, `payer:`, `purpose:`, `comment:`, `booking_text:`, `reference:`, `mandate:`, `creditor_id:`, `currency:`, `remote_account:`, `local_account:`.
-- **Ganze Werte:** `remote_account:`, `local_account:`, `creditor_id:` und `currency:` vergleichen den kompletten Wert, Leerzeichen werden ignoriert, z. B. `currency:USD`.
+- **Ganze Werte:** `remote_account:`, `local_account:`, `creditor_id:` und `currency:` vergleichen den kompletten Wert, Leerzeichen werden ignoriert, z. B. `currency:USD`. Für Teile des Werts nimmst du `*`, z. B. `remote_account:DE89370400*`.
+- **Eigenes Konto:** `local_account:` passt auf die IBAN oder den Namen des Kontos, auf dem die Buchung liegt, z. B. `local_account:*2051` oder `local_account:*Tagesgeld*`.
 - **Betrag:** `amount` mit `=`, `!=`, `<`, `>`, `<=` oder `>=`, Komma oder Punkt als Dezimalzeichen, z. B. `amount<-50` oder `amount>0,00`. Ausgaben sind negativ.
 - **Reguläre Ausdrücke:** zwischen Schrägstrichen, ohne Groß-/Kleinschreibung, z. B. `/GA NR[0-9]{8}/`.
 - **Satzzeichen:** Ein Begriff mit Satzzeichen wie `EC-Karte` wird mit den durch Leerzeichen getrennten Wörtern verglichen.

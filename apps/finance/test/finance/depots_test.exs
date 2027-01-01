@@ -3,6 +3,7 @@ defmodule Finance.DepotsTest do
 
   alias Finance.Depots
   alias Finance.DepotsFixtures
+  alias Finance.FirstSeenPosition
   alias Finance.Holding
 
   describe "depot CRUD" do
@@ -117,6 +118,25 @@ defmodule Finance.DepotsTest do
                Depots.create_holding(depot, %{name: "X", type: "Anleihe", nominal: "-1"})
 
       assert %{nominal: [_msg]} = errors_on(changeset)
+    end
+
+    test "remembers the first day a depot held an ISIN across replaced holdings", %{
+      scope: scope
+    } do
+      depot = DepotsFixtures.depot_fixture(scope)
+      attrs = %{name: "World ETF", type: "ETF", isin: "IE00B4L5Y983", quantity: "1"}
+
+      {:ok, holding} = Depots.create_holding(depot, attrs)
+      assert [%FirstSeenPosition{first_seen_on: first}] = Repo.all(FirstSeenPosition)
+      assert first == Date.utc_today()
+
+      # A sync deletes and recreates the holding; the earlier day stays.
+      Repo.update_all(FirstSeenPosition, set: [first_seen_on: ~D[2025-03-01]])
+      {:ok, _} = Depots.delete_holding(holding)
+      {:ok, _} = Depots.create_holding(depot, attrs)
+      {:ok, _} = Depots.create_holding(depot, %{name: "No ISIN", type: "Aktie", quantity: "1"})
+
+      assert [%FirstSeenPosition{first_seen_on: ~D[2025-03-01]}] = Repo.all(FirstSeenPosition)
     end
   end
 

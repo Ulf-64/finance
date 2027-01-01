@@ -15,6 +15,9 @@ release is tagged `v<version>`.
   per full month before a purchase, and it reduces the gain when the units
   are sold later. The year-end prices it needs are fetched daily by ISIN
   from Yahoo; missing or wrong ones can be entered under tax settings.
+  Units without trade history count from the day the depot first held the
+  position (remembered across syncs); positions already there at the
+  depot's first sync count from the start of that year.
 
 ## 0.3.27
 

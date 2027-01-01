@@ -3,7 +3,7 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
-## Unreleased
+## 0.6.1
 
 - `FinTS.Mt940.parse/2` takes the year of a booking's entry date from its
   value date instead of the statement's or the current year, so bookings

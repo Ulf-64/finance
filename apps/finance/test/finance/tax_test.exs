@@ -201,7 +201,7 @@ defmodule Finance.TaxTest do
     end
   end
 
-  describe "simulate_sale/4" do
+  describe "simulate_sale/5" do
     alias Finance.DepotsFixtures
     alias Finance.Trades
 
@@ -280,6 +280,77 @@ defmodule Finance.TaxTest do
       # 4 × (150 − 80)
       assert Decimal.equal?(sim.sale.gain_eur, "280")
       assert sim.sale.status == :estimated
+    end
+
+    test "entered fees reduce the proceeds and the gain", %{
+      scope: scope,
+      depot: depot,
+      holding: holding
+    } do
+      buy(depot)
+
+      assert {:ok, sim} =
+               Tax.simulate_sale(scope, holding, Decimal.new(4), nil, Decimal.new("9.90"))
+
+      # 4 × 150 − 9.90 proceeds, 4 × 100 cost.
+      assert Decimal.equal?(sim.sale.proceeds_eur, "590.10")
+      assert Decimal.equal?(sim.sale.gain_eur, "190.10")
+      assert Decimal.equal?(sim.fees, "9.90")
+      assert sim.fees_source == :entered
+    end
+
+    test "without fees it takes those of the depot's latest sale", %{
+      scope: scope,
+      depot: depot,
+      holding: holding
+    } do
+      assert {:ok, %{fees_source: :none} = sim} =
+               Tax.simulate_sale(scope, holding, Decimal.new(1))
+
+      assert Decimal.equal?(sim.fees, "0")
+
+      sold_at = DateTime.utc_now() |> DateTime.add(-2, :hour) |> DateTime.truncate(:second)
+
+      {:ok, 2} =
+        Trades.upsert_trades(depot, [
+          %{
+            isin: "DE0007164600",
+            name: "SAP SE",
+            asset_class: "share",
+            side: "sell",
+            quantity: "1",
+            price: "120",
+            currency: "EUR",
+            fees: "4.90",
+            fx_rate_eur: "1",
+            source: "comdirect",
+            external_id: "s-old",
+            executed_at: DateTime.add(sold_at, -30, :day)
+          },
+          %{
+            isin: "DE0007164600",
+            name: "SAP SE",
+            asset_class: "share",
+            side: "sell",
+            quantity: "1",
+            price: "120",
+            currency: "EUR",
+            fees: "7.50",
+            fx_rate_eur: "1",
+            source: "comdirect",
+            external_id: "s-new",
+            executed_at: sold_at
+          }
+        ])
+
+      assert {:ok, sim} = Tax.simulate_sale(scope, holding, Decimal.new(1))
+      assert Decimal.equal?(sim.fees, "7.50")
+      assert sim.fees_source == :last_sale
+    end
+
+    test "rejects negative fees", %{scope: scope, holding: holding} do
+      assert {:error, :invalid_fees} =
+               Tax.simulate_sale(scope, holding, Decimal.new(1), nil, Decimal.new("-1"))
     end
 
     test "rejects invalid quantities", %{scope: scope, holding: holding} do

@@ -225,6 +225,31 @@ defmodule FinanceWeb.TaxLiveTest do
       assert has_element?(view, "#sale-sim-lots tr")
     end
 
+    test "entered fees reduce the gain", %{conn: conn, holding: holding} do
+      {:ok, view, _html} = live(conn, ~p"/depots/steuern")
+
+      view
+      |> form("#sale-sim-form", %{
+        "sim" => %{"holding_id" => holding.id, "quantity" => "5", "fees" => "10"}
+      })
+      |> render_submit()
+
+      assert view |> element("#sale-sim-gain") |> render() =~ "990,00"
+      assert has_element?(view, "#sale-sim-fees", "(eingegeben)")
+    end
+
+    test "rejects negative fees", %{conn: conn, holding: holding} do
+      {:ok, view, _html} = live(conn, ~p"/depots/steuern")
+
+      view
+      |> form("#sale-sim-form", %{
+        "sim" => %{"holding_id" => holding.id, "quantity" => "5", "fees" => "-1"}
+      })
+      |> render_submit()
+
+      assert has_element?(view, "#sale-sim-error", "Gebühren können nicht negativ sein")
+    end
+
     test "rejects more units than held", %{conn: conn, holding: holding} do
       {:ok, view, _html} = live(conn, ~p"/depots/steuern")
 

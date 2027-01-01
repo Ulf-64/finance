@@ -3,19 +3,19 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.27
 
-- FinTS: the PIN dialog shows the FinTS login (read-only) above the PIN
-  field, so it's clear which bank asks, and password managers that ignore
-  hidden fields still match the saved PIN.
+- FinTS: the PIN prompt works with password managers. The PIN field is
+  marked as the current password (TAN fields stay one-time codes), and the
+  dialog shows the FinTS login read-only above it, so it's clear which bank
+  asks and the manager offers the PIN saved for that login. Nothing changes
+  on the server: the PIN is still kept in memory only.
 - Rules: `local_account:` also matches the own account's name, not only its
   IBAN, e.g. `local_account:*Tagesgeld*`. Like the IBAN, the name is
   compared as a whole value, ignoring spaces and case.
-- FinTS: the PIN prompt works with password managers. The PIN field is
-  marked as the current password (TAN fields stay one-time codes), and a
-  hidden username field carries the FinTS login, so the manager offers the
-  PIN saved for that bank. Nothing changes on the server: the PIN is still
-  kept in memory only.
+- Bank sync: bookings around the year end get the right booking date. The
+  MT940 parser (fints 0.6.1) takes the year of the entry date from the
+  booking's value date instead of the statement's or the current year.
 - Logging: successful requests to /mcp are no longer logged, so polling MCP
   clients don't flood the log. Failed MCP responses (status 400 and above)
   are still logged.

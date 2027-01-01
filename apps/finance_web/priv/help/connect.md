@@ -23,6 +23,7 @@ Hier verbindest du Schritt für Schritt eine Bank mit der App oder legst ein Off
 - Ganz ohne Bank geht es mit **Offline-Konto ohne Bank anlegen** im ersten Schritt.
 - Bei FinTS fragt die Bank PIN und TAN in einem Fenster ab. Bei einer Freigabe in der Banking-App bestätigst du dort und klickst dann hier auf **Bestätigen**; das Feld kann leer bleiben.
 - PIN und TAN werden nur an die Bank übergeben und nicht dauerhaft gespeichert.
+- Die PIN kannst du in deinem Passwort-Manager speichern: Das PIN-Feld ist als Passwort zu deinem FinTS-Anmeldenamen gekennzeichnet, so schlägt der Passwort-Manager die PIN der richtigen Bank vor.
 - Bei comdirect gibst du als **Bankleitzahl** die Haupt-BLZ aus dem Kundenbereich an, nicht die BLZ des einzelnen Kontos.
 - Findest du deine Bank in der **Dienstliste** nicht, grenze die Suche ein oder nutze **Bankleitzahl oder IBAN**.
 - Umsätze eines Offline-Kontos holst du über den [Datei-Import](/transactions/import) oder legst sie in den [Transaktionen](/transactions) von Hand an.

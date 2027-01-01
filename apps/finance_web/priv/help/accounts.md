@@ -29,7 +29,7 @@ Hier verwaltest du deine Bankkonten, ordnest sie in Gruppen und steuerst die Ban
 - **Aktueller Saldo:** Saldo zum Stichtag plus alle Buchungen nach dem Stichtag. Ohne Stichtag zählen alle Buchungen. So kannst du einen Kontostand jederzeit von Hand auf den neuesten Stand bringen.
 - **FinTS:** das deutsche Online-Banking-Verfahren, über das die App direkt mit deiner Bank spricht.
 - **Einwilligung:** bei PSD2-Verbindungen gibst du der App für eine begrenzte Zeit Zugriff. Danach musst du sie erneuern.
-- **PIN vergessen:** die FinTS-PIN wird bis zu 24 Stunden im Arbeitsspeicher gehalten, damit du sie nicht bei jedem Abruf neu eingeben musst. Der Knopf löscht sie sofort.
+- **PIN vergessen:** die FinTS-PIN wird bis zu 24 Stunden im Arbeitsspeicher gehalten, damit du sie nicht bei jedem Abruf neu eingeben musst. Der Knopf löscht sie sofort. Nach einem Neustart fragt die App wieder; speicherst du die PIN in deinem Passwort-Manager, füllt er das Feld aus – er erkennt die Bank am FinTS-Anmeldenamen.
 
 ## Tipps
 

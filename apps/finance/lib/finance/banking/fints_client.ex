@@ -43,7 +43,7 @@ defmodule Finance.Banking.FinTSClient do
 
     with :ok <- ensure_product_id(),
          {:ok, connection, state} <- load_connection(scope, profile),
-         {:ok, pin} <- pin(key, opts) do
+         {:ok, pin} <- pin(key, state, opts) do
       result = run_sync(scope, connection, state, pin, opts)
       finish(result, key, pin)
     end
@@ -81,7 +81,7 @@ defmodule Finance.Banking.FinTSClient do
 
     with :ok <- ensure_product_id(),
          {:ok, connection, state} <- load_connection(scope, profile),
-         {:ok, pin} <- pin(key, opts) do
+         {:ok, pin} <- pin(key, state, opts) do
       result = run_transfer(connection, state, pin, params, opts)
       finish(result, key, pin)
     end
@@ -141,7 +141,7 @@ defmodule Finance.Banking.FinTSClient do
 
     with :ok <- ensure_product_id(),
          {:ok, connection, state} <- load_connection(scope, profile),
-         {:ok, pin} <- pin(key, opts) do
+         {:ok, pin} <- pin(key, state, opts) do
       result = run_scheduled_job(connection, state, pin, account_iban, select, opts, job)
       finish(result, key, pin)
     end
@@ -185,7 +185,7 @@ defmodule Finance.Banking.FinTSClient do
          {:ok, profile} <- connection_profile(connection),
          key = pin_key(scope, profile),
          {:ok, state} <- connection_state(connection),
-         {:ok, pin} <- pin(key, opts) do
+         {:ok, pin} <- pin(key, state, opts) do
       result = run_statements(connection, state, account, pin, opts)
       finish(result, key, pin)
     end
@@ -223,7 +223,7 @@ defmodule Finance.Banking.FinTSClient do
 
     with :ok <- ensure_product_id(),
          {:ok, connection, state} <- load_connection(scope, profile),
-         {:ok, pin} <- pin(key, opts) do
+         {:ok, pin} <- pin(key, state, opts) do
       result = run_depots(scope, connection, state, pin, opts)
       finish(result, key, pin)
     end
@@ -383,7 +383,7 @@ defmodule Finance.Banking.FinTSClient do
   defp setup_pin(params, opts) do
     case params[:pin] do
       pin when is_binary(pin) and pin != "" -> {:ok, pin}
-      _other -> request_secret(password_challenge(), opts)
+      _other -> request_secret(password_challenge(params.login), opts)
     end
   end
 
@@ -660,18 +660,21 @@ defmodule Finance.Banking.FinTSClient do
 
   ## PIN/TAN
 
-  defp pin(key, opts) do
+  defp pin(key, state, opts) do
     case PinCache.fetch(key) do
       pin when is_binary(pin) -> {:ok, pin}
-      nil -> request_secret(password_challenge(), opts)
+      nil -> request_secret(password_challenge(state.user_id), opts)
     end
   end
 
-  defp password_challenge do
+  # `username` is the FinTS login. The PIN dialog puts it into a hidden
+  # username field, so password managers can fill the PIN of the right bank.
+  defp password_challenge(login) do
     %{
       "type" => "password",
       "title" => "FinTS",
-      "text" => "Bitte die PIN eingeben."
+      "text" => "Bitte die PIN eingeben.",
+      "username" => login
     }
   end
 

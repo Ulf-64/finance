@@ -202,6 +202,18 @@ defmodule FinanceWeb.PaymentsLiveTest do
     refute has_element?(view, "#vop-dialog")
   end
 
+  test "offers the PIN prompt to password managers", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/payments")
+
+    send(
+      view.pid,
+      {:tan_challenge, self(), %{"type" => "password", "username" => "kunde42"}}
+    )
+
+    assert has_element?(view, ~s(#tan-username[autocomplete="username"][value="kunde42"]))
+    assert has_element?(view, ~s(#tan-secret[autocomplete="current-password"]))
+  end
+
   test "can cancel a VoP challenge", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/payments")
 

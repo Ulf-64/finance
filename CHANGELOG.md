@@ -5,6 +5,11 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- FinTS: the PIN prompt works with password managers. The PIN field is
+  marked as the current password (TAN fields stay one-time codes), and a
+  hidden username field carries the FinTS login, so the manager offers the
+  PIN saved for that bank. Nothing changes on the server: the PIN is still
+  kept in memory only.
 - Logging: successful requests to /mcp are no longer logged, so polling MCP
   clients don't flood the log. Failed MCP responses (status 400 and above)
   are still logged.

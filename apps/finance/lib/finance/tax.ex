@@ -10,6 +10,7 @@ defmodule Finance.Tax do
   alias Finance.Accounts.Scope
   alias Finance.CapitalIncomes
   alias Finance.Depot
+  alias Finance.FirstSeenPosition
   alias Finance.FundClass
   alias Finance.FundYearPrice
   alias Finance.Holding
@@ -221,14 +222,23 @@ defmodule Finance.Tax do
   end
 
   # Vorabpauschalen of all completed years. Units from before the broker
-  # history count from the holding's purchase date or else from the start of
-  # the year the position first shows up (first trade or first sync).
+  # history count from the holding's purchase date, else from the day the
+  # depot first held the ISIN (see `since/4`).
   defp vorabpauschale(scope, trades, incomes) do
     depots =
       from(d in Depot, where: d.user_id == ^scope.user.id) |> Repo.all() |> Map.new(&{&1.id, &1})
 
     first_trade =
       trades |> Enum.group_by(&{&1.depot_id, &1.isin}) |> Map.new(fn {k, [t | _]} -> {k, t} end)
+
+    first_seen =
+      from(f in FirstSeenPosition,
+        join: d in assoc(f, :depot),
+        where: d.user_id == ^scope.user.id,
+        select: {{f.depot_id, f.isin}, f.first_seen_on}
+      )
+      |> Repo.all()
+      |> Map.new()
 
     positions =
       from(h in Holding,
@@ -241,8 +251,15 @@ defmodule Finance.Tax do
       |> Map.new(fn {key, [first | _] = holdings} ->
         quantity = holdings |> Enum.map(& &1.quantity) |> Enum.reduce(&Decimal.add/2)
 
-        {key,
-         %{quantity: quantity, name: first.name, since: since(first, Map.get(first_trade, key))}}
+        since =
+          since(
+            first,
+            Map.get(first_seen, key),
+            Map.fetch!(depots, first.depot_id),
+            Map.get(first_trade, key)
+          )
+
+        {key, %{quantity: quantity, name: first.name, since: since}}
       end)
 
     result =
@@ -260,16 +277,23 @@ defmodule Finance.Tax do
     }
   end
 
-  defp since(%Holding{purchase_date: %Date{} = date}, _first_trade), do: date
+  # A position that shows up after the depot's first sync was bought about
+  # then: syncs run twice a day. One that was there from the start, or that
+  # has trades from before, was bought earlier on an unknown day, so it counts
+  # from the start of that year.
+  defp since(%Holding{purchase_date: %Date{} = date}, _first_seen, _depot, _first_trade),
+    do: date
 
-  defp since(%Holding{inserted_at: inserted_at}, first_trade) do
-    year =
-      case first_trade do
-        %Trade{executed_at: executed_at} -> min(executed_at.year, inserted_at.year)
-        nil -> inserted_at.year
-      end
+  defp since(%Holding{} = holding, first_seen, %Depot{} = depot, first_trade) do
+    seen = first_seen || NaiveDateTime.to_date(holding.inserted_at)
+    traded_on = first_trade && DateTime.to_date(first_trade.executed_at)
 
-    Date.new!(year, 1, 1)
+    if Date.after?(seen, NaiveDateTime.to_date(depot.inserted_at)) and
+         (is_nil(traded_on) or not Date.before?(traded_on, seen)) do
+      seen
+    else
+      Date.new!(min(seen.year, (traded_on || seen).year), 1, 1)
+    end
   end
 
   @doc """

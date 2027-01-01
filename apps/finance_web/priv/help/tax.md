@@ -37,5 +37,5 @@ Hier siehst du eine Schätzung der Abgeltungsteuer eines Jahres auf realisierte 
 - Zinsen, Dividenden und Ausschüttungen auf Konten werden beim Abruf erkannt, am Buchungstext oder an einem per Regel gesetzten Tag wie `steuer:zinsen`, `steuer:dividende` oder `steuer:ausschuettung`.
 - Verluste aus früheren Jahren fließen automatisch als Vortrag in spätere Jahre ein.
 - Für die Vorabpauschale braucht finance je Fonds den Kurs zum Jahresende. Fehlt einer, weist ein Hinweis darauf hin; du trägst ihn in den [Steuereinstellungen](/einstellungen/steuern) unter **Fondskurse zum Jahresende** ein.
-- Stücke aus der Zeit vor der Broker-Historie zählen ab dem Kaufdatum der Position, sonst ab Anfang des Jahres, in dem finance sie zuerst gesehen hat. Ihre Vorabpauschale ist dann als **geschätzt** markiert.
+- Stücke aus der Zeit vor der Broker-Historie zählen ab dem Kaufdatum der Position. Fehlt es, merkt sich finance den Tag, an dem die Position zum ersten Mal im Depot auftaucht. Kommt sie erst nach dem ersten Abruf des Depots hinzu, gilt dieser Tag als Kaufdatum. War sie schon beim ersten Abruf da, zählt sie ab Anfang jenes Jahres; ihre Vorabpauschale ist dann als **geschätzt** markiert.
 - Die absetzbaren Ausgaben sind einfache Summen deiner Buchungen. Höchstbeträge, bei Handwerkerrechnungen nur der Lohnanteil und die nötigen Belege prüfst du selbst.

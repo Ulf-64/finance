@@ -513,4 +513,48 @@ defmodule Finance.TaxTest do
       assert {:error, :not_found} = YearEndPrice.fetch(@isin, 2025)
     end
   end
+
+  describe "Vorabpauschale of positions without purchase date" do
+    alias Finance.Depot
+    alias Finance.DepotsFixtures
+    alias Finance.FirstSeenPosition
+    alias Finance.Repo
+
+    @isin "IE00B4L5Y983"
+
+    setup %{scope: scope} do
+      depot = DepotsFixtures.depot_fixture(scope)
+
+      DepotsFixtures.holding_fixture(depot, %{
+        name: "World ETF",
+        type: "ETF",
+        isin: @isin,
+        symbol: nil,
+        quantity: "10"
+      })
+
+      Repo.update_all(Depot, set: [inserted_at: ~N[2026-03-10 08:00:00]])
+
+      for {year, price} <- [{2025, "100"}, {2026, "110"}],
+          do: {:ok, _} = Tax.put_fund_price(scope, @isin, year, price)
+
+      :ok
+    end
+
+    test "held since the depot's first sync: the whole year, estimated", %{scope: scope} do
+      Repo.update_all(FirstSeenPosition, set: [first_seen_on: ~D[2026-03-10]])
+
+      assert [income] = Tax.year_report(scope, 2027).incomes
+      assert Decimal.equal?(income.gross_eur, "22.40")
+      assert income.estimated?
+    end
+
+    test "shows up later: counts from the month it was first seen", %{scope: scope} do
+      Repo.update_all(FirstSeenPosition, set: [first_seen_on: ~D[2026-07-20]])
+
+      # Six full months before July: 22.40 × 6/12.
+      assert [income] = Tax.year_report(scope, 2027).incomes
+      assert Decimal.equal?(income.gross_eur, "11.20")
+    end
+  end
 end

@@ -26,6 +26,7 @@ defmodule Finance.Depots do
   alias Finance.CapitalIncomes
   alias Finance.Depot
   alias Finance.DepotValueSnapshot
+  alias Finance.FirstSeenPosition
   alias Finance.Depots.BrokerageSource
   alias Finance.Depots.Fx
   alias Finance.Depots.PriceSource
@@ -90,9 +91,32 @@ defmodule Finance.Depots do
       |> Holding.changeset(attrs)
       |> Repo.insert()
 
+    record_first_seen(result)
     record_snapshot_after(result, depot_id)
     result
   end
+
+  # Keeps the first day a depot held an ISIN; later inserts change nothing.
+  defp record_first_seen({:ok, %Holding{isin: isin, depot_id: depot_id}}) when is_binary(isin) do
+    now = NaiveDateTime.utc_now(:second)
+
+    Repo.insert_all(
+      FirstSeenPosition,
+      [
+        %{
+          depot_id: depot_id,
+          isin: isin,
+          first_seen_on: Date.utc_today(),
+          inserted_at: now,
+          updated_at: now
+        }
+      ],
+      on_conflict: :nothing,
+      conflict_target: [:depot_id, :isin]
+    )
+  end
+
+  defp record_first_seen(_result), do: :ok
 
   def update_holding(%Holding{} = holding, attrs) do
     result =

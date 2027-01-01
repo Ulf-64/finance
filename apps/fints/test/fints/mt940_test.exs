@@ -53,6 +53,16 @@ defmodule FinTS.Mt940Test do
     assert String.starts_with?(pending.external_id, "mt940:")
   end
 
+  test "takes the entry date's year from the value date across the year end" do
+    assert {:ok, [forward, backward]} =
+             Mt940.parse(":61:2612310102DR1,00NTRFNONREF\n:61:2701021231DR2,00NTRFNONREF\n")
+
+    assert forward.value_date == ~D[2026-12-31]
+    assert forward.booking_date == ~D[2027-01-02]
+    assert backward.value_date == ~D[2027-01-02]
+    assert backward.booking_date == ~D[2026-12-31]
+  end
+
   test "keeps a missing currency and year usable" do
     assert {:ok, [transaction]} =
              Mt940.parse(":61:2611061106CR1,00NTRFNONREF\n")

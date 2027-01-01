@@ -113,4 +113,79 @@ defmodule FinanceWeb.SettingsTaxLiveTest do
 
     assert Tax.fund_classes(scope) == %{"IE00B4L5Y983" => "mixed"}
   end
+
+  describe "fund prices at year end" do
+    @isin "IE00B4L5Y983"
+
+    setup %{scope: scope} do
+      depot = DepotsFixtures.depot_fixture(scope)
+
+      DepotsFixtures.holding_fixture(depot, %{
+        name: "World ETF",
+        type: "ETF",
+        isin: @isin,
+        symbol: nil,
+        purchase_date: ~D[2026-03-01]
+      })
+
+      :ok
+    end
+
+    test "saves, keeps and deletes prices", %{conn: conn, scope: scope} do
+      {:ok, _} = Tax.put_fund_price(scope, @isin, 2026, "110", "yahoo")
+      {:ok, view, _html} = live(conn, ~p"/einstellungen/steuern")
+
+      assert has_element?(view, "#tax-fund-prices label", "World ETF (#{@isin}) · 31.12.2025")
+      assert has_element?(view, "#tax-fund-prices label", "31.12.2026 · Yahoo")
+      assert has_element?(view, "#fetch-fund-prices")
+
+      view
+      |> form("#fund-price-form", %{
+        "fund_price" => %{"#{@isin}_2025" => "100,5", "#{@isin}_2026" => "110"}
+      })
+      |> render_submit()
+
+      assert has_element?(view, "#flash-info", "Fondskurse gespeichert")
+      assert Decimal.equal?(Tax.fund_prices(scope)[{@isin, 2025}], "100.5")
+      # The unchanged fetched price keeps its source.
+      assert Enum.find(Tax.list_fund_prices(scope), &(&1.year == 2026)).source == "yahoo"
+      refute has_element?(view, "#fetch-fund-prices")
+
+      view
+      |> form("#fund-price-form", %{"fund_price" => %{"#{@isin}_2025" => ""}})
+      |> render_submit()
+
+      assert Map.keys(Tax.fund_prices(scope)) == [{@isin, 2026}]
+    end
+
+    test "rejects a price that is not positive", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, ~p"/einstellungen/steuern")
+
+      view
+      |> form("#fund-price-form", %{"fund_price" => %{"#{@isin}_2025" => "-1"}})
+      |> render_submit()
+
+      assert has_element?(view, "#flash-error", "Bitte Kurse größer als 0 eingeben")
+      assert Tax.fund_prices(scope) == %{}
+    end
+
+    test "fetches missing prices", %{conn: conn, scope: scope} do
+      Application.put_env(:finance, :price_stub_search, %{@isin => ["EUNL.DE"]})
+
+      Application.put_env(:finance, :price_stub_history, %{
+        "EUNL.DE" => %{currency: "EUR", closes: [{~D[2026-12-30], Decimal.new("110")}]}
+      })
+
+      on_exit(fn ->
+        Application.delete_env(:finance, :price_stub_search)
+        Application.delete_env(:finance, :price_stub_history)
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/einstellungen/steuern")
+      view |> element("#fetch-fund-prices") |> render_click()
+
+      assert has_element?(view, "#flash-info", "1 Fondskurse abgerufen, 1 nicht gefunden")
+      assert Map.keys(Tax.fund_prices(scope)) == [{@isin, 2026}]
+    end
+  end
 end

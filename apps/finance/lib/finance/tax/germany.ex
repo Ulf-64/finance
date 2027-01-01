@@ -10,9 +10,9 @@ defmodule Finance.Tax.Germany do
       `k × tax`, `k` being 0.08 or 0.09 (§ 32d Abs. 1 EStG).
     * Two loss pots: losses from shares offset only gains from shares; all
       other losses offset any capital income (§ 20 Abs. 6 EStG). Interest,
-      dividends and fund distributions go into the general pot.
-    * Teilfreistellung for funds: 30 % equity fund, 15 % mixed fund, on gains
-      and losses alike (§ 20 InvStG). Fund results then go into the general pot.
+      dividends, fund distributions and Vorabpauschalen go into the general pot.
+    * Teilfreistellung for funds: 30 % equity fund, 15 % mixed fund, on gains,
+      losses, distributions and Vorabpauschalen alike (§ 20 InvStG). Fund results then go into the general pot.
     * Sparer-Pauschbetrag 1,000 EUR, 2,000 EUR jointly assessed (§ 20 Abs. 9 EStG).
 
   Sources:
@@ -42,7 +42,7 @@ defmodule Finance.Tax.Germany do
   @doc """
   Estimates the tax of `year` from FIFO `sales` and capital `incomes` (all
   years; only those of `year` count). An income is a map with `received_on`,
-  `kind` (`"interest"`, `"dividend"`, `"distribution"`), `isin`, `gross_eur`
+  `kind` (`"interest"`, `"dividend"`, `"distribution"`, `"vorabpauschale"`), `isin`, `gross_eur`
   and `tax_withheld_eur` (may be `nil`), like `Finance.CapitalIncome`.
 
   `settings`:
@@ -157,8 +157,10 @@ defmodule Finance.Tax.Germany do
 
   defp after_exemption(%{gain_eur: gain}, _classes), do: {gain, zero()}
 
-  # Fund distributions are reduced by their Teilfreistellung like fund gains.
-  defp income_after_exemption(%{kind: "distribution", isin: isin, gross_eur: gross}, classes) do
+  # Fund distributions and Vorabpauschalen are reduced by their
+  # Teilfreistellung like fund gains.
+  defp income_after_exemption(%{kind: kind, isin: isin, gross_eur: gross}, classes)
+       when kind in ["distribution", "vorabpauschale"] do
     exempt = Decimal.mult(gross, exemption_rate(Map.get(classes, isin)))
     {Decimal.sub(gross, exempt), exempt}
   end

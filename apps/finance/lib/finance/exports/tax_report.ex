@@ -114,6 +114,7 @@ defmodule Finance.Exports.TaxReport do
   defp kind("interest"), do: "Zinsen"
   defp kind("dividend"), do: "Dividende"
   defp kind("distribution"), do: "Ausschüttung"
+  defp kind("vorabpauschale"), do: "Vorabpauschale"
   defp kind(other), do: other
 
   defp describe(category, payee, purpose),

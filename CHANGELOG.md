@@ -3,6 +3,16 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Taxes: the estimate includes the Vorabpauschale of accumulating and
+  low-distributing funds (Basiszins up to 2026: 3.20 %). It counts in the
+  year it is received (first working day of the following year) with the
+  fund's Teilfreistellung, reduced by the year's distributions and by 1/12
+  per full month before a purchase, and it reduces the gain when the units
+  are sold later. The year-end prices it needs are fetched daily by ISIN
+  from Yahoo; missing or wrong ones can be entered under tax settings.
+
 ## 0.3.27
 
 - FinTS: the PIN prompt works with password managers. The PIN field is

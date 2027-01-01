@@ -406,6 +406,17 @@ defmodule FinanceWeb.MCP.ServerTest do
       assert result["extra_tax"] == "844.00"
     end
 
+    test "fees reduce the proceeds and the gain", %{token: token} do
+      result =
+        token
+        |> call_tool("simulate_sale", %{security: "DE000SYM9999", quantity: 10, fees: 10})
+        |> payload()
+
+      assert result["fees"] == "10.00"
+      assert result["fees_source"] == "entered"
+      assert result["proceeds_eur"] == "990.00"
+    end
+
     test "finds the position by WKN or part of its name", %{token: token} do
       for security <- ["sym999", "symrise"] do
         result = token |> call_tool("simulate_sale", %{security: security}) |> payload()

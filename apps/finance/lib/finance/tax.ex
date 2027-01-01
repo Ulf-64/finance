@@ -363,28 +363,60 @@ defmodule Finance.Tax do
   end
 
   @doc """
-  Simulates selling `quantity` units of a holding today, at `price` (in the
-  holding's currency; default its current price). Nothing is stored.
+  Simulates selling `quantity` units of a holding today, at `price` and with
+  `fees` (both in the holding's currency). Nothing is stored. `price`
+  defaults to the current price; `fees` to those of the depot's latest sale
+  in the same currency, else 0. The fees reduce the proceeds like in a real
+  sale.
 
-  Returns `{:ok, %{sale:, tax_before:, tax_after:, extra_tax:}}` where `sale`
-  is the FIFO sale (lots, gain, status) and the taxes are this year's
+  Returns `{:ok, %{sale:, fees:, fees_source:, tax_before:, tax_after:, extra_tax:}}`
+  where `sale` is the FIFO sale (lots, gain, status), `fees_source` is
+  `:entered`, `:last_sale` or `:none`, and the taxes are this year's
   estimated totals without and with the sale; or `{:error, reason}` with
-  reason `:invalid_quantity`, `:quantity_exceeds_position`, `:no_price` or
-  `:no_isin`.
+  reason `:invalid_quantity`, `:quantity_exceeds_position`, `:no_price`,
+  `:invalid_fees` or `:no_isin`.
   """
-  def simulate_sale(%Scope{} = scope, %Holding{} = holding, quantity, price \\ nil) do
+  def simulate_sale(%Scope{} = scope, %Holding{} = holding, quantity, price \\ nil, fees \\ nil) do
     price = price || holding.current_price
 
     cond do
-      is_nil(holding.isin) -> {:error, :no_isin}
-      is_nil(quantity) or not Decimal.gt?(quantity, 0) -> {:error, :invalid_quantity}
-      Decimal.gt?(quantity, holding.quantity) -> {:error, :quantity_exceeds_position}
-      is_nil(price) -> {:error, :no_price}
-      true -> {:ok, run_simulation(scope, holding, quantity, price)}
+      is_nil(holding.isin) ->
+        {:error, :no_isin}
+
+      is_nil(quantity) or not Decimal.gt?(quantity, 0) ->
+        {:error, :invalid_quantity}
+
+      Decimal.gt?(quantity, holding.quantity) ->
+        {:error, :quantity_exceeds_position}
+
+      is_nil(price) ->
+        {:error, :no_price}
+
+      negative?(fees) ->
+        {:error, :invalid_fees}
+
+      true ->
+        {:ok, run_simulation(scope, holding, quantity, price, sale_fees(scope, holding, fees))}
     end
   end
 
-  defp run_simulation(scope, holding, quantity, price) do
+  defp negative?(%Decimal{} = value), do: Decimal.lt?(value, 0)
+  defp negative?(nil), do: false
+
+  defp sale_fees(_scope, _holding, %Decimal{} = fees), do: {fees, :entered}
+
+  defp sale_fees(scope, holding, nil) do
+    scope
+    |> Trades.list_trades(depot_id: holding.depot_id)
+    |> Enum.filter(&(&1.side == "sell" and &1.currency == holding.currency))
+    |> List.last()
+    |> case do
+      %Trade{fees: fees} -> {fees, :last_sale}
+      nil -> {Decimal.new(0), :none}
+    end
+  end
+
+  defp run_simulation(scope, holding, quantity, price, {fees, fees_source}) do
     now = DateTime.utc_now(:second)
     key = {holding.depot_id, holding.isin}
 
@@ -397,7 +429,7 @@ defmodule Finance.Tax do
       quantity: quantity,
       price: price,
       currency: holding.currency,
-      fees: Decimal.new(0),
+      fees: fees,
       fx_rate_eur: if(holding.currency == "EUR", do: Decimal.new(1), else: holding.fx_rate_eur),
       executed_at: now
     }
@@ -419,6 +451,8 @@ defmodule Finance.Tax do
 
     %{
       sale: Enum.find(sales_after, &(&1.trade == sell)),
+      fees: fees,
+      fees_source: fees_source,
       tax_before: tax_before,
       tax_after: tax_after,
       extra_tax: Decimal.sub(tax_after, tax_before)

@@ -15,7 +15,7 @@ Hier siehst du eine Schätzung der Abgeltungsteuer eines Jahres auf realisierte 
 
 ## So geht's
 
-- **Verkauf simulieren:** Unter **Verkauf simulieren** **Position** und **Stück** wählen, optional einen **Kurs**, dann **Berechnen**. Du siehst den **Gewinn nach FIFO**, die **Zusätzliche Steuer** für das laufende Jahr, den **Erlös nach Steuer** und welche Kauflose verkauft würden. Gespeichert wird nichts; Gebühren sind nicht berücksichtigt.
+- **Verkauf simulieren:** Unter **Verkauf simulieren** **Position** und **Stück** wählen, optional einen **Kurs** und **Gebühren** (in der Währung der Position), dann **Berechnen**. Ohne Angabe gelten die Gebühren des letzten Verkaufs in diesem Depot, sonst keine. Die Gebühren mindern den Erlös und damit den Gewinn. Du siehst den **Gewinn nach FIFO**, die **Zusätzliche Steuer** für das laufende Jahr, den **Erlös nach Steuer**, die angesetzten Gebühren und welche Kauflose verkauft würden. Gespeichert wird nichts.
 - **Jahr exportieren:** **XLSX** lädt eine Arbeitsmappe mit den Blättern **Übersicht**, **Kapitalerträge** und **Absetzbare Ausgaben**, **CSV** dieselben Zeilen in einer Tabelle. Exportiert wird das gewählte Jahr.
 - **Kategorien Steuerposten zuordnen:** In den [Steuereinstellungen](/einstellungen/steuern) unter **Absetzbare Ausgaben** wählst du für jede Kategorie einen Posten.
 - **Einstellungen ändern:** **Einstellungen** führt zu den [Steuereinstellungen](/einstellungen/steuern). Dort legst du Zusammenveranlagung, Kirchensteuer, Freistellungsaufträge und die Fondsart fest.

@@ -40,7 +40,8 @@ defmodule FinanceWeb.TaxLive do
         scope,
         holding,
         parse_decimal(params["quantity"]),
-        parse_decimal(params["price"])
+        parse_decimal(params["price"]),
+        parse_decimal(params["fees"])
       )
 
     socket = assign(socket, :sim_form, to_form(params, as: :sim))
@@ -67,6 +68,7 @@ defmodule FinanceWeb.TaxLive do
   defp sim_error(:invalid_quantity), do: "Bitte eine Stückzahl größer als 0 eingeben."
   defp sim_error(:quantity_exceeds_position), do: "Mehr Stücke als im Bestand."
   defp sim_error(:no_price), do: "Für diese Position gibt es keinen Kurs; bitte einen eingeben."
+  defp sim_error(:invalid_fees), do: "Gebühren können nicht negativ sein."
   defp sim_error(:no_isin), do: "Diese Position hat keine ISIN."
 
   defp holding_options(holdings) do
@@ -301,7 +303,7 @@ defmodule FinanceWeb.TaxLive do
         <h2 class="mb-1 text-sm font-medium">Verkauf simulieren</h2>
         <p class="mb-3 text-xs text-base-content/60">
           Was ein Verkauf heute nach FIFO an Steuer kosten würde, mit den Verkäufen dieses Jahres.
-          Gebühren sind nicht berücksichtigt.
+          Ohne Angabe gelten die Gebühren des letzten Verkaufs in diesem Depot.
         </p>
 
         <p :if={@sim_holdings == []} class="text-sm text-base-content/60">
@@ -313,7 +315,7 @@ defmodule FinanceWeb.TaxLive do
           for={@sim_form}
           id="sale-sim-form"
           phx-submit="simulate"
-          class="grid gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+          class="grid gap-x-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
         >
           <.input
             field={@sim_form[:holding_id]}
@@ -328,6 +330,13 @@ defmodule FinanceWeb.TaxLive do
             label="Kurs (optional)"
             inputmode="decimal"
             placeholder="aktueller Kurs"
+          />
+          <.input
+            field={@sim_form[:fees]}
+            type="text"
+            label="Gebühren (optional)"
+            inputmode="decimal"
+            placeholder="wie zuletzt"
           />
           <div class="mb-2">
             <button
@@ -356,6 +365,11 @@ defmodule FinanceWeb.TaxLive do
               )}
             </.stat>
           </div>
+
+          <p id="sale-sim-fees" class="text-xs text-base-content/60">
+            Gebühren: {Format.amount(@sim_result.fees, @sim_result.holding.currency)}
+            {fees_source_label(@sim_result.fees_source)}
+          </p>
 
           <p :if={@sim_result.sale.status != :exact} class="text-xs text-warning">
             {status_label(@sim_result.sale.status)}: Teile des Einstands stammen aus der Zeit vor
@@ -637,6 +651,10 @@ defmodule FinanceWeb.TaxLive do
   defp owner_name(%{depot: %{name: name}}), do: name
   defp owner_name(%{account: %{name: name}}), do: name
   defp owner_name(_income), do: "—"
+
+  defp fees_source_label(:entered), do: "(eingegeben)"
+  defp fees_source_label(:last_sale), do: "(wie beim letzten Verkauf in diesem Depot)"
+  defp fees_source_label(:none), do: "(kein früherer Verkauf in diesem Depot)"
 
   defp status_label(:estimated), do: "geschätzt"
   defp status_label(:unknown), do: "unbekannt"

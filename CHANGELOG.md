@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Taxes: the sale simulation includes fees. Enter them, or it takes those
+  of the depot's latest sale in the same currency; they reduce the
+  proceeds and the gain. The MCP tool `simulate_sale` accepts `fees` too.
 - Taxes: the estimate includes the Vorabpauschale of accumulating and
   low-distributing funds (Basiszins up to 2026: 3.20 %). It counts in the
   year it is received (first working day of the following year) with the

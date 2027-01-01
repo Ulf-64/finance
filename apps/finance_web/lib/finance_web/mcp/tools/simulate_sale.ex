@@ -31,6 +31,11 @@ defmodule FinanceWeb.MCP.Tools.SimulateSale do
       description: "Sale price per unit in the position's currency (default the current price)"
     )
 
+    field(:fees, {:either, {:integer, :float}},
+      description:
+        "Fees of the sale in the position's currency (default those of the depot's latest sale, else 0)"
+    )
+
     field(:depot_id, :integer, description: "Depot, needed when several depots hold the security")
   end
 
@@ -41,7 +46,13 @@ defmodule FinanceWeb.MCP.Tools.SimulateSale do
     with {:ok, depot, holding} <- find_holding(scope, params[:security], params[:depot_id]),
          quantity = Helpers.decimal(params[:quantity]) || holding.quantity,
          {:ok, sim} <-
-           Tax.simulate_sale(scope, holding, quantity, Helpers.decimal(params[:price])) do
+           Tax.simulate_sale(
+             scope,
+             holding,
+             quantity,
+             Helpers.decimal(params[:price]),
+             Helpers.decimal(params[:fees])
+           ) do
       %{
         depot: depot.name,
         name: holding.name,
@@ -49,6 +60,8 @@ defmodule FinanceWeb.MCP.Tools.SimulateSale do
         quantity: quantity,
         price: sim.sale.trade.price,
         currency: holding.currency,
+        fees: sim.fees,
+        fees_source: sim.fees_source,
         proceeds_eur: sim.sale.proceeds_eur,
         cost_eur: sim.sale.cost_eur,
         gain_eur: sim.sale.gain_eur,
@@ -111,6 +124,7 @@ defmodule FinanceWeb.MCP.Tools.SimulateSale do
   defp message(:invalid_quantity), do: "quantity must be greater than 0"
   defp message(:quantity_exceeds_position), do: "quantity exceeds the position"
   defp message(:no_price), do: "the position has no current price; pass price"
+  defp message(:invalid_fees), do: "fees must not be negative"
   defp message(:no_isin), do: "the position has no ISIN"
   defp message(message) when is_binary(message), do: message
 end

@@ -58,5 +58,13 @@ defmodule FinanceWeb.Endpoint do
   # The root page is polled about once a minute; logging every hit only adds noise.
   @doc false
   def log_level(%Plug.Conn{method: "GET", request_path: "/"}), do: false
+
+  # MCP clients poll /mcp every few seconds. Only failed calls are logged: the
+  # request line has no status yet and is skipped, a failed response (such as
+  # a rejected token) still shows up with its "Sent" line.
+  def log_level(%Plug.Conn{request_path: "/mcp" <> _, status: status})
+      when is_nil(status) or status < 400,
+      do: false
+
   def log_level(_conn), do: :info
 end

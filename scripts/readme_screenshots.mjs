@@ -14,9 +14,16 @@ import { fileURLToPath } from "node:url";
 const base = process.env.BASE_URL || "http://localhost:4100";
 const out = process.env.OUT_DIR || fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
 
+// Early in a month the current one has only a few bookings; the transaction
+// list shows the previous full month instead.
+const monthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const prevMonth = `?from=${isoDate(monthStart)}&to=${isoDate(monthEnd)}`;
+
 const SHOTS = [
   { path: "/dashboard", name: "dashboard-dark", dark: true },
-  { path: "/transactions", name: "transactions" },
+  { path: "/transactions" + prevMonth, name: "transactions" },
   // December has no income yet in the demo data; show November.
   { path: "/reports", name: "reports", act: (p) => p.click("#period-prev") },
   { path: "/liquiditaet", name: "liquidity" },

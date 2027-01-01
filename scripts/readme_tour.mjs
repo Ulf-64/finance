@@ -53,6 +53,13 @@ async function click(page, sel) {
   await page.mouse.up();
 }
 
+// Early in a month the current one has only a few bookings; the transaction
+// list shows the previous full month instead.
+const monthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const prevMonth = `?from=${isoDate(monthStart)}&to=${isoDate(monthEnd)}`;
+
 async function nav(page, href) {
   await click(page, `#app-sidebar a[href="${href}"]`);
   await page.waitForURL((u) => u.pathname === href);
@@ -89,7 +96,12 @@ await page.waitForTimeout(2500);
 await scroll(page, 700); await page.waitForTimeout(1500);
 await scroll(page, -700, 15); await page.waitForTimeout(500);
 
-await nav(page, "/transactions"); await page.waitForTimeout(2500);
+// Point the sidebar link at the previous month, so the live navigation opens it.
+await page.evaluate((q) => document.querySelector('#app-sidebar a[href="/transactions"]').setAttribute("href", "/transactions" + q), prevMonth);
+await click(page, `#app-sidebar a[href="/transactions${prevMonth}"]`);
+await page.waitForURL((u) => u.pathname === "/transactions");
+await page.waitForLoadState("networkidle"); await page.mouse.move(pos.x, pos.y);
+await page.waitForTimeout(2500);
 await scroll(page, 500); await page.waitForTimeout(1200);
 
 await nav(page, "/reports"); await page.waitForTimeout(1500);

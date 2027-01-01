@@ -1380,11 +1380,25 @@ defmodule FinanceWeb.AccountLive do
             <label class="block text-xs text-base-content/60" for="tan-secret">
               {if @tan["type"] == "password", do: "PIN", else: "TAN"}
             </label>
+            <%!-- Lets password managers pick the PIN saved for this FinTS login. --%>
+            <input
+              :if={@tan["type"] == "password" and @tan["username"]}
+              id="tan-username"
+              type="text"
+              value={@tan["username"]}
+              autocomplete="username"
+              readonly
+              tabindex="-1"
+              aria-hidden="true"
+              class="sr-only"
+            />
             <input
               id="tan-secret"
               name="tan"
               type="password"
-              autocomplete="one-time-code"
+              autocomplete={
+                if @tan["type"] == "password", do: "current-password", else: "one-time-code"
+              }
               required={@tan["type"] == "password" or not decoupled_tan?(@tan)}
               class={input_class()}
               autofocus

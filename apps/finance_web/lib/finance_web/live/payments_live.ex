@@ -1383,11 +1383,25 @@ defmodule FinanceWeb.PaymentsLive do
 
           <form id="tan-form" phx-submit="submit-tan" class="mt-4 space-y-3">
             <label class="block text-xs text-base-content/60" for="tan-secret">PIN/TAN</label>
+            <%!-- Lets password managers pick the PIN saved for this FinTS login. --%>
+            <input
+              :if={@tan["type"] == "password" and @tan["username"]}
+              id="tan-username"
+              type="text"
+              value={@tan["username"]}
+              autocomplete="username"
+              readonly
+              tabindex="-1"
+              aria-hidden="true"
+              class="sr-only"
+            />
             <input
               id="tan-secret"
               name="tan"
               type="password"
-              autocomplete="one-time-code"
+              autocomplete={
+                if @tan["type"] == "password", do: "current-password", else: "one-time-code"
+              }
               class={input_class()}
               autofocus
             />

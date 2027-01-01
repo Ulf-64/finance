@@ -47,6 +47,23 @@ defmodule FinanceWeb.AccountBankingTest do
              view |> element("#open-connect-wizard") |> render_click()
   end
 
+  test "offers the PIN prompt to password managers", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/accounts")
+
+    send(
+      view.pid,
+      {:tan_challenge, self(), %{"type" => "password", "username" => "kunde42"}}
+    )
+
+    assert has_element?(view, ~s(#tan-username[autocomplete="username"][value="kunde42"]))
+    assert has_element?(view, ~s(#tan-secret[autocomplete="current-password"]))
+
+    send(view.pid, {:tan_challenge, self(), %{"type" => "tan", "text" => "TAN eingeben"}})
+
+    refute has_element?(view, "#tan-username")
+    assert has_element?(view, ~s(#tan-secret[autocomplete="one-time-code"]))
+  end
+
   test "shows the connection status and queues a sync", %{conn: conn, scope: scope} do
     connection = connect!(scope)
     before = all_enqueued(worker: SyncWorker) |> length()

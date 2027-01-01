@@ -53,9 +53,14 @@ defmodule Finance.Banking.FinTSClientTest do
     assert {:ok, summary} =
              FinTSClient.sync(scope, "native",
                transport: transport,
-               on_challenge: fn _challenge -> "12345" end
+               on_challenge: fn challenge ->
+                 send(parent, {:challenge, challenge})
+                 "12345"
+               end
              )
 
+    # The PIN prompt names the FinTS login for password managers.
+    assert_received {:challenge, %{"type" => "password", "username" => "99999999"}}
     assert summary.accounts >= 1
     assert summary.inserted >= 1
 

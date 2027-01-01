@@ -3,6 +3,12 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Logging: successful requests to /mcp are no longer logged, so polling MCP
+  clients don't flood the log. Failed MCP responses (status 400 and above)
+  are still logged.
+
 ## 0.3.26
 
 - Contracts: a term end, notice period (to the end of the term or to any

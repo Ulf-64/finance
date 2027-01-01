@@ -220,7 +220,9 @@ defmodule Finance.TaxTest do
     end
 
     defp buy(depot) do
-      {:ok, bought_at} = DateTime.new(Date.new!(Date.utc_today().year, 1, 1), ~T[10:00:00])
+      # An hour ago, so the lot already exists and the sale stays in this
+      # year; a fixed time on 1 January lies in the future that morning.
+      bought_at = DateTime.utc_now() |> DateTime.add(-1, :hour) |> DateTime.truncate(:second)
 
       {:ok, 1} =
         Trades.upsert_trades(depot, [

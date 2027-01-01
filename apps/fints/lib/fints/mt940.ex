@@ -96,9 +96,11 @@ defmodule FinTS.Mt940 do
   end
 
   defp build_record(value_date, entry_date, credit_debit, amount, rest, year, currency) do
+    value_date = parse_mt_date(value_date, year)
+
     %{
-      value_date: parse_mt_date(value_date, year),
-      booking_date: parse_mt_date(entry_date, year),
+      value_date: value_date,
+      booking_date: parse_entry_date(entry_date, value_date, year),
       sign: if(credit_debit in ["D", "RC"], do: -1, else: 1),
       amount: amount,
       rest: rest,
@@ -106,6 +108,19 @@ defmodule FinTS.Mt940 do
       detail: []
     }
   end
+
+  # The entry date has no year. It lies close to the value date, so take the
+  # year that puts it nearest (31.12. value, 02.01. entry -> next year).
+  defp parse_entry_date(entry_date, %Date{} = value_date, _year) do
+    candidates =
+      for year <- (value_date.year - 1)..(value_date.year + 1),
+          date = parse_mt_date(entry_date, year),
+          do: date
+
+    Enum.min_by(candidates, &abs(Date.diff(&1, value_date)), fn -> nil end)
+  end
+
+  defp parse_entry_date(entry_date, nil, year), do: parse_mt_date(entry_date, year)
 
   defp parse_mt_date(nil, _year), do: nil
 

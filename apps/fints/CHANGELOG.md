@@ -3,6 +3,13 @@
 Releases of the `fints` package are tagged `fints-v<version>`, separately
 from the Finance app.
 
+## Unreleased
+
+- `FinTS.Mt940.parse/2` takes the year of a booking's entry date from its
+  value date instead of the statement's or the current year, so bookings
+  around the year end get the right booking date, also for statements
+  without an opening balance line.
+
 ## 0.6.0
 
 - `FinTS.ScheduledTransfers.change/4` changes a listed scheduled transfer

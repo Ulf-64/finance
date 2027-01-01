@@ -56,6 +56,8 @@ defmodule FinanceWeb.AccountBankingTest do
     )
 
     assert has_element?(view, ~s(#tan-username[autocomplete="username"][value="kunde42"]))
+    assert has_element?(view, ~s(label[for="tan-username"]), "Anmeldename")
+    refute has_element?(view, "#tan-username.sr-only")
     assert has_element?(view, ~s(#tan-secret[autocomplete="current-password"]))
 
     send(view.pid, {:tan_challenge, self(), %{"type" => "tan", "text" => "TAN eingeben"}})

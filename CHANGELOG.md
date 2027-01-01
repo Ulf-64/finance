@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- FinTS: the PIN dialog shows the FinTS login (read-only) above the PIN
+  field, so it's clear which bank asks, and password managers that ignore
+  hidden fields still match the saved PIN.
 - Rules: `local_account:` also matches the own account's name, not only its
   IBAN, e.g. `local_account:*Tagesgeld*`. Like the IBAN, the name is
   compared as a whole value, ignoring spaces and case.

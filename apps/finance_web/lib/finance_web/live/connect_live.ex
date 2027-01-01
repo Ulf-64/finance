@@ -1731,21 +1731,23 @@ defmodule FinanceWeb.ConnectLive do
           </p>
 
           <form id="fints-tan-form" phx-submit="submit_fints_tan" class="mt-4 space-y-3">
+            <%!-- The FinTS login, readonly: shows which bank the PIN is for and lets
+                 password managers pick the PIN saved for it. --%>
+            <div :if={@tan["type"] == "password" and @tan["username"]}>
+              <label class="block text-xs text-base-content/60" for="fints-tan-username">Anmeldename</label>
+              <input
+                id="fints-tan-username"
+                type="text"
+                value={@tan["username"]}
+                autocomplete="username"
+                readonly
+                tabindex="-1"
+                class={[input_class(), "cursor-default"]}
+              />
+            </div>
             <label class="block text-xs text-base-content/60" for="fints-tan-secret">
               {if @tan["type"] == "password", do: "PIN", else: "TAN"}
             </label>
-            <%!-- Lets password managers pick the PIN saved for this FinTS login. --%>
-            <input
-              :if={@tan["type"] == "password" and @tan["username"]}
-              id="fints-tan-username"
-              type="text"
-              value={@tan["username"]}
-              autocomplete="username"
-              readonly
-              tabindex="-1"
-              aria-hidden="true"
-              class="sr-only"
-            />
             <input
               id="fints-tan-secret"
               name="tan"

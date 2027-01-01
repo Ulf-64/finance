@@ -17,7 +17,8 @@ defmodule Finance.Rule.Expression do
       `mandate:`, `creditor_id:`, `currency:`, `remote_account:`,
       `local_account:`. Without a key, payee, payer and purpose are searched.
       Account-like keys (`remote_account:`, `local_account:`, `creditor_id:`,
-      `currency:`) compare the whole value, ignoring spaces.
+      `currency:`) compare the whole value, ignoring spaces. `local_account:`
+      matches the own account's IBAN or its name.
     * `amount` with `=`, `==`, `!=`, `<`, `>`, `<=`, `>=` and a number with
       decimal comma or dot: `amount>0,00`, `amount < -50`.
     * `AND`, `OR`, `NOT` (uppercase) and brackets. `NOT` binds tightest, then
@@ -304,7 +305,11 @@ defmodule Finance.Rule.Expression do
   defp fields("creditor_id", tx), do: [tx.creditor_id]
   defp fields("currency", tx), do: [tx.currency]
   defp fields("remote_account", tx), do: [tx.iban]
-  defp fields("local_account", %{account: %Finance.Account{iban: iban}}), do: [iban]
+  # The own account by IBAN or by name, so `local_account:*Tagesgeld*` works
+  # too; a name practically never looks like an IBAN.
+  defp fields("local_account", %{account: %Finance.Account{iban: iban, name: name}}),
+    do: [iban, name]
+
   defp fields("local_account", %{account: nil}), do: []
 
   defp fields("local_account", _tx),

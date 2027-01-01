@@ -5,6 +5,9 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Rules: `local_account:` also matches the own account's name, not only its
+  IBAN, e.g. `local_account:*Tagesgeld*`. Like the IBAN, the name is
+  compared as a whole value, ignoring spaces and case.
 - FinTS: the PIN prompt works with password managers. The PIN field is
   marked as the current password (TAN fields stay one-time codes), and a
   hidden username field carries the FinTS login, so the manager offers the

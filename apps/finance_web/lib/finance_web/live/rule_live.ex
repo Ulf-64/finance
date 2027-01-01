@@ -371,7 +371,8 @@ defmodule FinanceWeb.RuleLive do
                 <li>
                   Felder: <code>name:</code>
                   (Empfänger und Zahler), <code>payee:</code>, <code>payer:</code>, <code>purpose:</code>, <code>comment:</code>, <code>booking_text:</code>, <code>reference:</code>, <code>mandate:</code>, <code>creditor_id:</code>, <code>currency:</code>, <code>remote_account:</code>,
-                  <code>local_account:</code> — ohne Leerzeichen nach dem Doppelpunkt
+                  <code>local_account:</code>
+                  (IBAN oder Name des eigenen Kontos, z. B. <code>local_account:*Tagesgeld*</code>) — ohne Leerzeichen nach dem Doppelpunkt
                 </li>
                 <li>
                   Betrag: <code>amount&lt;-50</code>, <code>amount&gt;0,00</code>,

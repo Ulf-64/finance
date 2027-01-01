@@ -77,6 +77,7 @@ defmodule FinanceWeb.SettingsLive do
     |> assign(:exemption_form, to_form(exemption_params, as: :exemption))
     |> assign(:funds, funds)
     |> assign(:fund_form, to_form(fund_params, as: :fund_class))
+    |> assign_fund_prices()
     |> assign_tax_items()
   end
 
@@ -107,6 +108,55 @@ defmodule FinanceWeb.SettingsLive do
     socket
     |> assign(:tab, tab)
     |> assign(:form, to_form(Settings.change_settings(settings)))
+  end
+
+  defp assign_fund_prices(socket) do
+    prices = Tax.list_fund_prices(socket.assigns.current_scope)
+    params = Map.new(prices, &{fund_price_key(&1), &1.price_eur && to_string(&1.price_eur)})
+
+    socket
+    |> assign(:fund_prices, prices)
+    |> assign(:fund_price_form, to_form(params, as: :fund_price))
+  end
+
+  defp fund_price_key(%{isin: isin, year: year}), do: "#{isin}_#{year}"
+
+  defp fund_price_label(price) do
+    source = if price.source == "yahoo", do: " · Yahoo", else: ""
+    "#{price.name} (#{price.isin}) · 31.12.#{price.year}#{source}"
+  end
+
+  # Writes only changed prices, so a fetched one keeps its source; a blank
+  # field deletes the price. Returns :ok or :error (a value is not a price).
+  defp save_fund_prices(scope, prices, params) do
+    Enum.reduce(prices, :ok, fn price, result ->
+      value =
+        params |> Map.get(fund_price_key(price), "") |> String.trim() |> String.replace(",", ".")
+
+      if save_fund_price(scope, price, value) == :ok, do: result, else: :error
+    end)
+  end
+
+  defp save_fund_price(scope, price, "") do
+    if price.price_eur, do: Tax.delete_fund_price(scope, price.isin, price.year)
+    :ok
+  end
+
+  defp save_fund_price(scope, price, value) do
+    cond do
+      same_price?(value, price.price_eur) -> :ok
+      match?({:ok, _}, Tax.put_fund_price(scope, price.isin, price.year, value)) -> :ok
+      true -> :error
+    end
+  end
+
+  defp same_price?(_value, nil), do: false
+
+  defp same_price?(value, price) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> Decimal.equal?(decimal, price)
+      _ -> false
+    end
   end
 
   defp assign_tax_items(socket) do
@@ -217,6 +267,29 @@ defmodule FinanceWeb.SettingsLive do
       end
 
     {:noreply, assign_tax_items(socket)}
+  end
+
+  def handle_event("save_fund_prices", %{"fund_price" => params}, socket) do
+    scope = socket.assigns.current_scope
+
+    socket =
+      case save_fund_prices(scope, socket.assigns.fund_prices, params) do
+        :ok -> put_flash(socket, :info, "Fondskurse gespeichert.")
+        :error -> put_flash(socket, :error, "Bitte Kurse größer als 0 eingeben.")
+      end
+
+    {:noreply, assign_fund_prices(socket)}
+  end
+
+  def handle_event("fetch_fund_prices", _params, socket) do
+    %{fetched: fetched, missing: missing} = Tax.fetch_fund_prices(socket.assigns.current_scope)
+
+    message =
+      if missing == 0,
+        do: "#{fetched} Fondskurse abgerufen.",
+        else: "#{fetched} Fondskurse abgerufen, #{missing} nicht gefunden."
+
+    {:noreply, socket |> assign_fund_prices() |> put_flash(:info, message)}
   end
 
   def handle_event("save_fund_classes", %{"fund_class" => params}, socket) do
@@ -711,6 +784,57 @@ defmodule FinanceWeb.SettingsLive do
                   class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content transition hover:opacity-90"
                 >
                   Fondsklassen speichern
+                </button>
+              </.form>
+            </section>
+
+            <section
+              id="tax-fund-prices"
+              class="mt-6 rounded-lg border border-base-300 bg-base-100 p-4"
+            >
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-medium">Fondskurse zum Jahresende</h2>
+                <button
+                  :if={Enum.any?(@fund_prices, &is_nil(&1.price_eur))}
+                  type="button"
+                  id="fetch-fund-prices"
+                  phx-click="fetch_fund_prices"
+                  phx-disable-with="Rufe ab …"
+                  class="rounded-md border border-base-300 px-3 py-1.5 text-sm transition-colors hover:bg-base-200"
+                >
+                  Fehlende Kurse abrufen
+                </button>
+              </div>
+              <p class="mb-3 text-xs text-base-content/60">
+                Für die Vorabpauschale: Kurs eines Anteils in Euro am letzten Handelstag des
+                Jahres. Fehlende Kurse werden täglich bei Yahoo gesucht; ein eigener Wert ersetzt
+                den abgerufenen.
+              </p>
+
+              <p :if={@fund_prices == []} class="text-sm text-base-content/60">
+                Keine Fonds, für die eine Vorabpauschale anfällt.
+              </p>
+
+              <.form
+                :if={@fund_prices != []}
+                for={@fund_price_form}
+                id="fund-price-form"
+                phx-submit="save_fund_prices"
+              >
+                <.input
+                  :for={price <- @fund_prices}
+                  field={@fund_price_form[fund_price_key(price)]}
+                  type="text"
+                  inputmode="decimal"
+                  label={fund_price_label(price)}
+                  placeholder="fehlt"
+                />
+
+                <button
+                  type="submit"
+                  class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-content transition hover:opacity-90"
+                >
+                  Fondskurse speichern
                 </button>
               </.form>
             </section>

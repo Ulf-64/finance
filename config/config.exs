@@ -108,6 +108,8 @@ config :finance, Oban,
        {"0 8 * * *", Finance.Banking.ConsentWorker},
        # Cancellation deadline reminders; a deadline approaches without imports.
        {"30 8 * * *", Finance.Contracts.DeadlineWorker},
+       # Year-end fund prices for the Vorabpauschale; only missing ones are fetched.
+       {"45 6 * * *", Finance.Tax.FundPriceWorker},
        # Payment statuses only settle after the customer approved at the bank.
        {"*/10 * * * *", Finance.Payments.RefreshWorker},
        # Due standing orders become drafts in the outbox.

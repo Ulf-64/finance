@@ -290,4 +290,156 @@ defmodule Finance.TaxTest do
       assert {:error, :invalid_quantity} = Tax.simulate_sale(scope, holding, nil)
     end
   end
+
+  describe "Vorabpauschale" do
+    alias Finance.DepotsFixtures
+    alias Finance.Holding
+    alias Finance.Repo
+    alias Finance.Tax.YearEndPrice
+    alias Finance.Trades
+
+    @isin "IE00B4L5Y983"
+
+    setup %{scope: scope} do
+      depot = DepotsFixtures.depot_fixture(scope, %{name: "Broker"})
+
+      # Bought before the broker history; the purchase date is known.
+      holding =
+        DepotsFixtures.holding_fixture(depot, %{
+          name: "World ETF",
+          type: "ETF",
+          isin: @isin,
+          symbol: nil,
+          quantity: "10",
+          purchase_date: ~D[2025-01-15],
+          current_price: "120"
+        })
+
+      %{depot: depot, holding: holding}
+    end
+
+    test "lists the year-end prices it needs and stores and deletes them", %{scope: scope} do
+      assert Enum.map(Tax.list_fund_prices(scope), &{&1.year, &1.price_eur}) == [
+               {2024, nil},
+               {2025, nil},
+               {2026, nil}
+             ]
+
+      assert {:ok, _} = Tax.put_fund_price(scope, @isin, 2025, "100")
+      assert {:ok, _} = Tax.put_fund_price(scope, @isin, 2025, "101.5")
+      assert Decimal.equal?(Tax.fund_prices(scope)[{@isin, 2025}], "101.5")
+      assert Enum.find(Tax.list_fund_prices(scope), &(&1.year == 2025)).source == "manual"
+
+      assert :ok = Tax.delete_fund_price(scope, @isin, 2025)
+      assert Tax.fund_prices(scope) == %{}
+    end
+
+    test "rejects a price that is not positive", %{scope: scope} do
+      assert {:error, changeset} = Tax.put_fund_price(scope, @isin, 2025, "0")
+      assert "must be greater than 0" in errors_on(changeset).price_eur
+    end
+
+    test "counts in the year it is received and reduces a later sale", %{
+      scope: scope,
+      depot: depot
+    } do
+      for {year, price} <- [{2024, "90"}, {2025, "100"}, {2026, "110"}],
+          do: {:ok, _} = Tax.put_fund_price(scope, @isin, year, price)
+
+      report = Tax.year_report(scope, 2027)
+
+      # 2026: 10 × 100 × 0.7 × 0.032 = 22.40, received on 4 January 2027.
+      assert [income] = report.incomes
+      assert income.kind == "vorabpauschale"
+      assert income.received_on == ~D[2027-01-04]
+      assert income.depot.name == "Broker"
+      assert Decimal.equal?(income.gross_eur, "22.40")
+      # Teilfreistellung of an equity fund: 30 % of 22.40.
+      assert Decimal.equal?(report.estimate.income, "15.68")
+      assert report.missing_fund_prices == []
+
+      # 2025: bought in January, no full month before it: 10 × 90 × 0.7 × 0.0253.
+      assert [income_2025] = Tax.year_report(scope, 2026).incomes
+      assert Decimal.equal?(income_2025.gross_eur, "15.94")
+
+      {:ok, 1} =
+        Trades.upsert_trades(depot, [
+          %{
+            isin: @isin,
+            name: "World ETF",
+            asset_class: "fund",
+            side: "sell",
+            quantity: "10",
+            price: "120",
+            currency: "EUR",
+            fees: "0",
+            fx_rate_eur: "1",
+            source: "comdirect",
+            external_id: "s1",
+            executed_at: ~U[2027-02-01 10:00:00Z]
+          }
+        ])
+
+      Repo.update_all(Holding, set: [quantity: Decimal.new(0)])
+
+      assert [sale] = Tax.year_report(scope, 2027).sales
+      assert Decimal.equal?(sale.vorabpauschale_eur, Decimal.add("15.94", "22.40"))
+    end
+
+    test "names the funds whose prices are missing", %{scope: scope} do
+      {:ok, _} = Tax.put_fund_price(scope, @isin, 2026, "110")
+
+      assert Tax.year_report(scope, 2027).missing_fund_prices == [@isin]
+      assert Tax.year_report(scope, 2027).incomes == []
+    end
+
+    test "fetches missing prices from the price source", %{scope: scope} do
+      Application.put_env(:finance, :price_stub_search, %{@isin => ["IWDA.AS", "EUNL.DE"]})
+
+      Application.put_env(:finance, :price_stub_history, %{
+        "IWDA.AS" => %{currency: "USD", closes: [{~D[2026-12-30], Decimal.new("120")}]},
+        "EUNL.DE" => %{
+          currency: "EUR",
+          closes: [
+            {~D[2024-12-30], Decimal.new("90")},
+            {~D[2025-12-30], Decimal.new("100")},
+            {~D[2026-12-29], Decimal.new("109")},
+            {~D[2026-12-30], Decimal.new("110")}
+          ]
+        }
+      })
+
+      on_exit(fn ->
+        Application.delete_env(:finance, :price_stub_search)
+        Application.delete_env(:finance, :price_stub_history)
+      end)
+
+      assert Tax.fetch_fund_prices(scope) == %{fetched: 3, missing: 0}
+
+      prices = Tax.fund_prices(scope)
+      # The EUR listing wins over the first (USD) one.
+      assert Decimal.equal?(prices[{@isin, 2026}], "110")
+      assert Decimal.equal?(prices[{@isin, 2024}], "90")
+      assert Enum.all?(Tax.list_fund_prices(scope), &(&1.source == "yahoo"))
+      assert Tax.fetch_fund_prices(scope) == %{fetched: 0, missing: 0}
+    end
+
+    test "converts a listing in another currency with the rate of the day" do
+      Application.put_env(:finance, :price_stub_search, %{@isin => ["IWDA.L"]})
+
+      Application.put_env(:finance, :price_stub_history, %{
+        "IWDA.L" => %{currency: "USD", closes: [{~D[2026-12-30], Decimal.new("100")}]},
+        "USDEUR=X" => %{currency: "EUR", closes: [{~D[2026-12-30], Decimal.new("0.9")}]}
+      })
+
+      on_exit(fn ->
+        Application.delete_env(:finance, :price_stub_search)
+        Application.delete_env(:finance, :price_stub_history)
+      end)
+
+      assert {:ok, price} = YearEndPrice.fetch(@isin, 2026)
+      assert Decimal.equal?(price, "90.0")
+      assert {:error, :not_found} = YearEndPrice.fetch(@isin, 2025)
+    end
+  end
 end

@@ -11,11 +11,14 @@ defmodule Finance.Tax do
   alias Finance.CapitalIncomes
   alias Finance.Depot
   alias Finance.FundClass
+  alias Finance.FundYearPrice
   alias Finance.Holding
   alias Finance.Repo
   alias Finance.Settings
   alias Finance.Tax.Fifo
   alias Finance.Tax.Germany
+  alias Finance.Tax.Vorabpauschale
+  alias Finance.Tax.YearEndPrice
   alias Finance.Trade
   alias Finance.Trades
 
@@ -109,28 +112,180 @@ defmodule Finance.Tax do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
+  ## Fund prices for the Vorabpauschale
+
+  @doc "The user's fund prices at year end as `%{{isin, year} => price_eur}`."
+  def fund_prices(%Scope{} = scope) do
+    from(p in FundYearPrice,
+      where: p.user_id == ^scope.user.id,
+      select: {{p.isin, p.year}, p.price_eur}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  The year-end prices the Vorabpauschale needs, as
+  `[%{isin:, year:, name:, price_eur:, source:}]` sorted by name and year;
+  `price_eur` and `source` are `nil` when the price is missing.
+  """
+  def list_fund_prices(%Scope{} = scope) do
+    %{vorabpauschale: %{required: required}} = realized(scope)
+    names = Map.new(list_funds(scope), &{&1.isin, &1.name})
+
+    stored =
+      from(p in FundYearPrice, where: p.user_id == ^scope.user.id)
+      |> Repo.all()
+      |> Map.new(&{{&1.isin, &1.year}, &1})
+
+    required
+    |> Enum.map(fn {isin, year} = key ->
+      price = Map.get(stored, key)
+
+      %{
+        isin: isin,
+        year: year,
+        name: Map.get(names, isin, isin),
+        price_eur: price && price.price_eur,
+        source: price && price.source
+      }
+    end)
+    |> Enum.sort_by(&{String.downcase(&1.name), &1.isin, &1.year})
+  end
+
+  @doc """
+  Stores the year-end price of `isin`, replacing an earlier one. `source` is
+  `"manual"` (entered by the user) or `"yahoo"`.
+  """
+  def put_fund_price(%Scope{} = scope, isin, year, price_eur, source \\ "manual") do
+    %FundYearPrice{user_id: scope.user.id}
+    |> FundYearPrice.changeset(%{isin: isin, year: year, price_eur: price_eur, source: source})
+    |> Repo.insert(
+      on_conflict: {:replace, [:price_eur, :source, :updated_at]},
+      conflict_target: [:user_id, :isin, :year]
+    )
+  end
+
+  @doc "Deletes the year-end price of `isin`, so the next fetch looks it up again."
+  def delete_fund_price(%Scope{} = scope, isin, year) do
+    from(p in FundYearPrice,
+      where: p.user_id == ^scope.user.id and p.isin == ^isin and p.year == ^year
+    )
+    |> Repo.delete_all()
+
+    :ok
+  end
+
+  @doc """
+  Fetches the missing year-end prices from the price source (see
+  `Finance.Tax.YearEndPrice`) and stores them. Returns
+  `%{fetched: count, missing: count}`, `missing` being those still unknown.
+  """
+  def fetch_fund_prices(%Scope{} = scope) do
+    %{vorabpauschale: %{missing: missing}} = realized(scope)
+
+    fetched =
+      Enum.count(missing, fn {isin, year} ->
+        with {:ok, price} <- YearEndPrice.fetch(isin, year),
+             {:ok, _} <- put_fund_price(scope, isin, year, price, "yahoo") do
+          true
+        else
+          _ -> false
+        end
+      end)
+
+    %{fetched: fetched, missing: MapSet.size(missing) - fetched}
+  end
+
   ## Estimate
 
   @doc """
-  FIFO result over all of the user's trades (see `Finance.Tax.Fifo`), with the
-  current holdings as opening positions for history the broker did not deliver.
+  FIFO sales over all of the user's trades (see `Finance.Tax.Fifo`), with the
+  current holdings as opening positions for history the broker did not deliver,
+  their gains reduced by the Vorabpauschalen of the sold units; and the
+  capital incomes including the Vorabpauschalen (`Finance.Tax.Vorabpauschale`):
+
+      %{sales:, incomes:, vorabpauschale:}
   """
-  def realized(%Scope{} = scope) do
-    Fifo.match(Trades.list_trades(scope), positions: positions(scope))
+  def realized(%Scope{} = scope, extra_trades \\ [], positions \\ nil) do
+    trades = Trades.list_trades(scope)
+    incomes = incomes(scope)
+    vorabpauschale = vorabpauschale(scope, trades, incomes)
+    %{sales: sales} = Fifo.match(trades ++ extra_trades, positions: positions || positions(scope))
+
+    %{
+      sales: Vorabpauschale.apply_to_sales(sales, vorabpauschale.per_unit),
+      incomes: Enum.sort_by(incomes ++ vorabpauschale.incomes, & &1.received_on, Date),
+      vorabpauschale: vorabpauschale
+    }
+  end
+
+  # Vorabpauschalen of all completed years. Units from before the broker
+  # history count from the holding's purchase date or else from the start of
+  # the year the position first shows up (first trade or first sync).
+  defp vorabpauschale(scope, trades, incomes) do
+    depots =
+      from(d in Depot, where: d.user_id == ^scope.user.id) |> Repo.all() |> Map.new(&{&1.id, &1})
+
+    first_trade =
+      trades |> Enum.group_by(&{&1.depot_id, &1.isin}) |> Map.new(fn {k, [t | _]} -> {k, t} end)
+
+    positions =
+      from(h in Holding,
+        join: d in assoc(h, :depot),
+        where: d.user_id == ^scope.user.id and h.type in @fund_holding_types,
+        where: not is_nil(h.isin)
+      )
+      |> Repo.all()
+      |> Enum.group_by(&{&1.depot_id, &1.isin})
+      |> Map.new(fn {key, [first | _] = holdings} ->
+        quantity = holdings |> Enum.map(& &1.quantity) |> Enum.reduce(&Decimal.add/2)
+
+        {key,
+         %{quantity: quantity, name: first.name, since: since(first, Map.get(first_trade, key))}}
+      end)
+
+    result =
+      Vorabpauschale.compute(
+        trades,
+        positions,
+        fund_prices(scope),
+        incomes,
+        2018..(Date.utc_today().year - 1)//1
+      )
+
+    %{
+      result
+      | incomes: Enum.map(result.incomes, &Map.put(&1, :depot, Map.get(depots, &1.depot_id)))
+    }
+  end
+
+  defp since(%Holding{purchase_date: %Date{} = date}, _first_trade), do: date
+
+  defp since(%Holding{inserted_at: inserted_at}, first_trade) do
+    year =
+      case first_trade do
+        %Trade{executed_at: executed_at} -> min(executed_at.year, inserted_at.year)
+        nil -> inserted_at.year
+      end
+
+    Date.new!(year, 1, 1)
   end
 
   @doc """
   The tax estimate of `year` plus its sales and capital incomes, newest first:
 
-      %{year:, years:, estimate:, sales:, incomes:}
+      %{year:, years:, estimate:, sales:, incomes:, missing_fund_prices:}
 
-  `years` are all years with sales or incomes (for the year selector). Losses
+  `years` are all years with sales or incomes (for the year selector).
+  `incomes` include the Vorabpauschalen received in `year`;
+  `missing_fund_prices` are the ISINs whose Vorabpauschale for the year
+  before lacks a year-end price. Losses
   carried forward are chained from the first of these years, so an earlier
   year's losses reduce this year's gains.
   """
   def year_report(%Scope{} = scope, year) do
-    %{sales: sales} = realized(scope)
-    incomes = incomes(scope)
+    %{sales: sales, incomes: incomes, vorabpauschale: vorabpauschale} = realized(scope)
     settings = settings(scope)
     years = years(sales, incomes)
 
@@ -139,8 +294,18 @@ defmodule Finance.Tax do
       years: Enum.sort(years, :desc),
       estimate: estimate_with_carry(year, sales, settings, years, incomes),
       sales: sales |> Enum.filter(&(&1.trade.executed_at.year == year)) |> Enum.reverse(),
-      incomes: incomes |> Enum.filter(&(&1.received_on.year == year)) |> Enum.reverse()
+      incomes: incomes |> Enum.filter(&(&1.received_on.year == year)) |> Enum.reverse(),
+      missing_fund_prices: missing_for(vorabpauschale.missing, year - 1)
     }
+  end
+
+  # Funds whose Vorabpauschale of `vp_year` lacks a year-end price.
+  defp missing_for(missing, vp_year) do
+    missing
+    |> Enum.filter(fn {_isin, year} -> year in [vp_year - 1, vp_year] end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp years(sales, incomes) do
@@ -159,8 +324,7 @@ defmodule Finance.Tax do
   Only depots with income or a Freistellungsauftrag are listed.
   """
   def allowance_status(%Scope{} = scope, year \\ Date.utc_today().year) do
-    %{sales: sales} = realized(scope)
-    incomes = incomes(scope)
+    %{sales: sales, incomes: incomes} = realized(scope)
     settings = settings(scope)
     estimate = estimate_with_carry(year, sales, settings, years(sales, incomes), incomes)
     sales_by_depot = Enum.group_by(sales, & &1.trade.depot_id)
@@ -238,7 +402,6 @@ defmodule Finance.Tax do
       executed_at: now
     }
 
-    trades = Trades.list_trades(scope)
     # The position after the simulated sale, so the opening lot is not inflated by it.
     positions =
       Map.update(
@@ -249,9 +412,8 @@ defmodule Finance.Tax do
       )
 
     settings = settings(scope)
-    incomes = incomes(scope)
-    %{sales: sales_before} = Fifo.match(trades, positions: positions(scope))
-    %{sales: sales_after} = Fifo.match(trades ++ [sell], positions: positions)
+    %{sales: sales_before, incomes: incomes} = realized(scope)
+    %{sales: sales_after} = realized(scope, [sell], positions)
     tax_before = year_estimate(now.year, sales_before, settings, incomes).tax.total
     tax_after = year_estimate(now.year, sales_after, settings, incomes).tax.total
 

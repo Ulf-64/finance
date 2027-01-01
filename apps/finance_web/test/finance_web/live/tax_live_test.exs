@@ -113,6 +113,34 @@ defmodule FinanceWeb.TaxLiveTest do
     assert has_element?(view, "#tax-incomes-empty")
   end
 
+  test "lists the Vorabpauschale in the year it is received", %{
+    conn: conn,
+    depot: depot,
+    scope: scope
+  } do
+    isin = "IE00B4L5Y983"
+
+    DepotsFixtures.holding_fixture(depot, %{
+      name: "World ETF",
+      type: "ETF",
+      isin: isin,
+      symbol: nil,
+      purchase_date: ~D[2025-01-15]
+    })
+
+    {:ok, _} = Finance.Tax.put_fund_price(scope, isin, 2026, "110")
+
+    {:ok, view, _html} = live(conn, ~p"/depots/steuern?jahr=2027")
+    assert has_element?(view, "#tax-vp-missing-warning", "Vorabpauschale für 2026")
+
+    {:ok, _} = Finance.Tax.put_fund_price(scope, isin, 2025, "100")
+
+    {:ok, view, _html} = live(conn, ~p"/depots/steuern?jahr=2027")
+    refute has_element?(view, "#tax-vp-missing-warning")
+    assert has_element?(view, "#income-vp-#{depot.id}-#{isin}-2026", "Vorabpauschale")
+    assert text(view, "#income-vp-#{depot.id}-#{isin}-2026") =~ "22,40"
+  end
+
   test "lists account incomes with the account name and counts them", %{
     conn: conn,
     scope: scope

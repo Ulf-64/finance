@@ -29,6 +29,7 @@ Grundlage der Steuerschätzung für deine [Depots](/depots) – eine Schätzung,
 - **Freistellungsaufträge:** wie viel vom Sparer-Pauschbetrag du welchem Depot freigegeben hast. Übersteigt die Summe den Pauschbetrag, erscheint eine Warnung.
 - **Absetzbare Ausgaben:** ordne Kategorien einem Steuerposten zu, z. B. „Spenden“ den **Spenden und Mitgliedsbeiträgen**, und speichere mit **Steuerposten speichern**. Die Jahressummen und den Export findest du unter [Steuern](/depots/steuern).
 - **Fondsklassen:** bestimmen die Teilfreistellung je Fonds oder ETF – Aktienfonds 30 %, Mischfonds 15 %, sonstige Fonds keine. Ohne Angabe gilt ein Fonds als Aktienfonds.
+- **Fondskurse zum Jahresende:** die Kurse je Fonds am letzten Handelstag eines Jahres, die die Vorabpauschale braucht. Fehlende Kurse sucht finance täglich bei Yahoo über die ISIN; **Fehlende Kurse abrufen** sucht sofort. Ein eigener Wert ersetzt den abgerufenen, ein leeres Feld löscht den Kurs.
 
 ## Benachrichtigungen
 

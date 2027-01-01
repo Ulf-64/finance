@@ -159,6 +159,15 @@ defmodule Finance.Tax.GermanyTest do
       assert_dec(result.income, "850")
     end
 
+    test "a Vorabpauschale gets the Teilfreistellung like a distribution" do
+      incomes = [income("vorabpauschale", "100", isin: "IE00B4L5Y983")]
+
+      result = Germany.estimate(2026, [], %{}, incomes)
+
+      assert_dec(result.other.exempt, "30")
+      assert_dec(result.income, "70")
+    end
+
     test "only incomes of the year count" do
       incomes = [income("interest", "50"), income("interest", "70", on: ~D[2025-12-31])]
 

@@ -166,6 +166,16 @@ defmodule FinanceWeb.TaxLive do
         {@estimate.unknown_sales} Verkäufe ohne bekannten Einstand oder Wechselkurs sind nicht enthalten.
       </div>
       <div
+        :if={@report.missing_fund_prices != []}
+        id="tax-vp-missing-warning"
+        class="mb-4 rounded-md bg-warning/15 px-3 py-2 text-sm"
+      >
+        Für {length(@report.missing_fund_prices)} Fonds fehlt ein Kurs zum Jahresende; ihre
+        Vorabpauschale für {@report.year - 1} ist nicht enthalten. Kurse in den
+        <.link navigate={~p"/einstellungen/steuern"} class="underline">Steuereinstellungen</.link>
+        eintragen.
+      </div>
+      <div
         :if={@estimate.estimated?}
         id="tax-estimated-note"
         class="mb-4 rounded-md bg-base-200 px-3 py-2 text-sm text-base-content/70"
@@ -416,6 +426,12 @@ defmodule FinanceWeb.TaxLive do
                   >
                     {status_label(sale.status)}
                   </span>
+                  <div
+                    :if={Decimal.gt?(sale.vorabpauschale_eur, 0)}
+                    class="text-xs text-base-content/60"
+                  >
+                    abzgl. Vorabpauschale {Format.amount(sale.vorabpauschale_eur)}
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -425,7 +441,7 @@ defmodule FinanceWeb.TaxLive do
 
       <section class="mt-6 rounded-lg border border-base-300 bg-base-100">
         <h2 class="border-b border-base-300 px-4 py-3 text-sm font-medium">
-          Zinsen, Dividenden und Ausschüttungen {@report.year}
+          Zinsen, Dividenden, Ausschüttungen und Vorabpauschalen {@report.year}
         </h2>
 
         <p
@@ -457,7 +473,15 @@ defmodule FinanceWeb.TaxLive do
                   {Calendar.strftime(income.received_on, "%d.%m.%Y")}
                 </td>
                 <td class="px-4 py-2">
-                  <div>{kind_label(income.kind)}</div>
+                  <div>
+                    {kind_label(income.kind)}
+                    <span
+                      :if={Map.get(income, :estimated?)}
+                      class="ml-1 rounded bg-base-200 px-1.5 py-0.5 text-xs text-base-content/70"
+                    >
+                      geschätzt
+                    </span>
+                  </div>
                   <div :if={income.isin} class="text-xs text-base-content/60">{income.isin}</div>
                 </td>
                 <td class="px-4 py-2">{owner_name(income)}</td>
@@ -608,6 +632,7 @@ defmodule FinanceWeb.TaxLive do
   defp kind_label("interest"), do: "Zinsen"
   defp kind_label("dividend"), do: "Dividende"
   defp kind_label("distribution"), do: "Ausschüttung"
+  defp kind_label("vorabpauschale"), do: "Vorabpauschale"
 
   defp owner_name(%{depot: %{name: name}}), do: name
   defp owner_name(%{account: %{name: name}}), do: name

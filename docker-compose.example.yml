@@ -7,7 +7,7 @@ services:
   finance:
     container_name: finance_web
     # Either a released image or one you built: docker build -t finance .
-    image: registry.gitlab.com/elixir7442752/finance:0.3.27
+    image: registry.gitlab.com/elixir7442752/finance:0.3.28
     restart: unless-stopped
     env_file:
       - path: .env

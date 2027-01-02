@@ -1,15 +1,21 @@
-# Example compose file. Copy it to docker-compose.yml and adjust it.
-# Secrets (SECRET_KEY_BASE, FINTS_PRODUCT_ID, TELEGRAM_BOT_TOKEN, ...) belong
-# in .env next to this file, never in Git. All variables: see the Dockerfile.
+# Example compose file. Copy it to docker-compose.yml; it runs as is on
+# http://localhost:4000. Secrets (FINTS_PRODUCT_ID, TELEGRAM_BOT_TOKEN, ...)
+# belong in an optional .env next to this file, never in Git. Without
+# SECRET_KEY_BASE the app generates one in ./data. All variables: see the
+# Dockerfile.
 services:
   finance:
     container_name: finance_web
     # Either a released image or one you built: docker build -t finance .
-    image: registry.gitlab.com/elixir7442752/finance:<version>
+    image: registry.gitlab.com/elixir7442752/finance:0.3.27
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
-      PHX_HOST: finance.example.com   # hostname you open the app under
+      # Hostname you open the app under, e.g. finance.example.com on a server.
+      # A mismatch leaves the pages without live updates; the log names the fix.
+      PHX_HOST: localhost
       PORT: "4000"
       # Behind a TLS reverse proxy:
       # PHX_SCHEME: https
@@ -18,4 +24,6 @@ services:
     ports:
       - "127.0.0.1:4000:4000"
     volumes:
-      - ./data:/app/data             # SQLite database, statements, logs, backups
+      # SQLite database, statements, logs, backups. The app runs as uid 1000,
+      # so create the directory first: mkdir data && sudo chown 1000:1000 data
+      - ./data:/app/data

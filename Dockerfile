@@ -152,12 +152,12 @@ COPY --from=builder --chown=app:app /app/_build/prod/rel/finance_app ./
 EXPOSE 4000
 
 # Required at runtime (see config/runtime.exs):
-#   SECRET_KEY_BASE=<generate via `mix phx.gen.secret`>
 #   PHX_HOST=<hostname the app is browsed under> (LiveView checks the origin)
 # Mount a volume on /app/data — the SQLite DB (DATABASE_PATH), the statement
 # PDFs (STATEMENTS_DIR) and the logs live there. The nightly backup mirrors
 # STATEMENTS_DIR into <backup dir>/statements on the same volume.
 # Optional:
+#   SECRET_KEY_BASE=<mix phx.gen.secret>      else generated once in <db dir>/secret_key_base
 #   POOL_SIZE, PORT, COMDIRECT_*, TELEGRAM_*, ENABLE_BANKING_*, STRIKE_*, WISE_*
 #   PSD2_ENABLED=true                         offers PSD2 via Enable Banking
 #   FINTS_PRODUCT_ID                          registered FinTS product id
@@ -168,8 +168,7 @@ EXPOSE 4000
 #   SESSION_LOCK_TIMEOUT_MINUTES=<minutes>     default inactivity lock, 15
 #   LOG_FILE=<path on the volume>              defaults to <db dir>/logs/finance.log
 #   GITLAB_TOKEN + GITLAB_PROJECT_ID           enable ErrorHealer (GitLab diagnosis issues)
-#   DEMO_MODE=true                             demo with sample data, no outside access;
-#                                              SECRET_KEY_BASE becomes optional
+#   DEMO_MODE=true                             demo with sample data, no outside access
 # Full list with defaults: README, section "Environment variables".
 #
 # Migrations run on every start, before the server boots, on a temporary copy.

@@ -845,6 +845,32 @@
       "owner": "maintainers",
       "reason": "Findings present when Sobelow was introduced; review each before expiry",
       "rule_id": "SBLW009"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-12-31",
+      "file": "apps/finance_web/lib/finance_web/endpoint.ex",
+      "id": "v2:7a805e3698befec713de0ce884dbce0094e9f762cf94d02565f731982b4171d5",
+      "owner": "maintainers",
+      "reason": "check_origin is FinanceWeb.OriginCheck.allowed?/2, the same host rule as check_origin: true plus a log hint",
+      "rule_id": "SBLW006"
+    },
+    {
+      "evidence": {
+        "basis": "configuration",
+        "confidence": "low",
+        "path_digest": null
+      },
+      "expires": "2027-12-31",
+      "file": "apps/finance_web/lib/finance_web/endpoint.ex",
+      "id": "v2:8bbe954d0b2215944016a7eb55d11090031448556d4cebc08a73652c7c7fc0fb",
+      "owner": "maintainers",
+      "reason": "check_origin is FinanceWeb.OriginCheck.allowed?/2, the same host rule as check_origin: true plus a log hint",
+      "rule_id": "SBLW006"
     }
   ]
 }

@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.29
 
 - Setup: the first start of a new database no longer logs a harmless
   "database is locked" error while the migrations run.

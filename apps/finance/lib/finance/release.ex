@@ -110,7 +110,11 @@ defmodule Finance.Release do
     Application.put_env(@finance_app, repo, Keyword.put(original, :database, database))
 
     try do
-      {:ok, _, _} = Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :up, all: true))
+      # One connection: with the default two, both switch a new file to WAL
+      # at once and one of them logs "database is locked" on the first start.
+      {:ok, _, _} =
+        Ecto.Migrator.with_repo(repo, &Ecto.Migrator.run(&1, :up, all: true), pool_size: 1)
+
       :ok
     rescue
       error ->

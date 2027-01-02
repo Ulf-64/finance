@@ -3,6 +3,11 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
+## Unreleased
+
+- Setup: the first start of a new database no longer logs a harmless
+  "database is locked" error while the migrations run.
+
 ## 0.3.28
 
 - Setup: `SECRET_KEY_BASE` is optional. Without it the app generates one on

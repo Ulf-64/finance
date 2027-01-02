@@ -3,7 +3,7 @@
 Notable changes per release. Versions follow the `version` in `mix.exs`; each
 release is tagged `v<version>`.
 
-## Unreleased
+## 0.3.28
 
 - Setup: `SECRET_KEY_BASE` is optional. Without it the app generates one on
   first start and keeps it next to the database. The compose example runs

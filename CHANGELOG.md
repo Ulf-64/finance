@@ -5,6 +5,11 @@ release is tagged `v<version>`.
 
 ## Unreleased
 
+- Setup: `SECRET_KEY_BASE` is optional. Without it the app generates one on
+  first start and keeps it next to the database. The compose example runs
+  without changes on http://localhost:4000, and the Docker quick start uses
+  the released image. When a page is opened under a host other than
+  `PHX_HOST`, the log names the `PHX_HOST` that fixes it.
 - Taxes: the sale simulation includes fees. Enter them, or it takes those
   of the depot's latest sale in the same currency; they reduce the
   proceeds and the gain. The MCP tool `simulate_sale` accepts `fees` too.

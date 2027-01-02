@@ -97,19 +97,38 @@ if config_env() == :prod do
 
   config :finance_web, :session_lock_timeout_minutes, session_lock_timeout
 
-  # The secret key base is used to sign/encrypt cookies and other secrets.
-  # A default value is used in config/dev.exs and config/test.exs but you
-  # want to use a different value for prod and you most likely don't want
-  # to check this value into version control, so we use an environment
-  # variable instead.
+  # The secret key base signs and encrypts cookies. SECRET_KEY_BASE wins;
+  # without it the secret is generated once and kept next to the database, so
+  # a fresh install needs no .env and sessions survive restarts.
   # A throwaway demo needs no stable secret: sessions just end on restart.
   secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
-      (demo_mode? && Base.encode64(:crypto.strong_rand_bytes(48))) ||
-      raise """
-      environment variable SECRET_KEY_BASE is missing.
-      You can generate one by calling: mix phx.gen.secret
-      """
+    cond do
+      secret = System.get_env("SECRET_KEY_BASE") ->
+        secret
+
+      demo_mode? ->
+        Base.encode64(:crypto.strong_rand_bytes(48))
+
+      true ->
+        secret_file = Path.join(Path.dirname(database_path), "secret_key_base")
+
+        with {:error, :enoent} <- File.read(secret_file),
+             secret = Base.encode64(:crypto.strong_rand_bytes(48)),
+             :ok <- File.write(secret_file, secret),
+             :ok <- File.chmod(secret_file, 0o600) do
+          secret
+        else
+          {:ok, secret} ->
+            String.trim(secret)
+
+          {:error, reason} ->
+            raise """
+            SECRET_KEY_BASE is not set and #{secret_file} could not be read or
+            created (#{:file.format_error(reason)}). Make the database directory
+            writable for the app or set SECRET_KEY_BASE.
+            """
+        end
+    end
 
   # Host the endpoint is reached under. check_origin (true by default in prod)
   # validates socket origins against this, so it must match how you browse to
@@ -141,6 +160,8 @@ if config_env() == :prod do
   config :finance_web, FinanceWeb.Endpoint,
     server: true,
     url: [scheme: url_scheme, host: host, port: url_port],
+    # Same rule as check_origin: true, plus a log hint naming the right PHX_HOST.
+    check_origin: {FinanceWeb.OriginCheck, :allowed?, []},
     http: [
       # Set FINANCE_BIND_IP=127.0.0.1 for a local-only instance.
       ip: bind_ip,

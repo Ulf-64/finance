@@ -88,16 +88,27 @@ Register a user at `/users/register`. The demo script prints its login.
 ### Docker
 
 ```bash
-docker build --platform linux/amd64 -t finance .
-cp docker-compose.example.yml docker-compose.yml   # adjust PHX_HOST etc.
-echo "SECRET_KEY_BASE=$(mix phx.gen.secret)" > .env
+mkdir finance && cd finance
+curl -fsSL -o docker-compose.yml \
+  https://gitlab.com/elixir7442752/finance/-/raw/main/docker-compose.example.yml
+mkdir data && sudo chown 1000:1000 data   # the app runs as uid 1000
 docker compose up -d
 ```
 
+Open http://localhost:4000 and register; the first user owns the instance.
+No `.env` is needed: on first start the app generates `SECRET_KEY_BASE` and
+keeps it in `data/secret_key_base`. Setting `SECRET_KEY_BASE` yourself
+overrides the file.
+
+On a server, set `PHX_HOST` in `docker-compose.yml` to the hostname you open
+the app under. If it does not match, pages load but never update live, and the
+log (`docker compose logs finance`) names the `PHX_HOST` that fixes it.
+
 The SQLite database lives in `./data` (mounted to `/app/data`); migrations run
 on every start. Released images are published as
-`registry.gitlab.com/elixir7442752/finance:<version>`. All environment
-variables are listed at the end of the [Dockerfile](Dockerfile).
+`registry.gitlab.com/elixir7442752/finance:<version>`; to build your own, run
+`docker build --platform linux/amd64 -t finance .` and set `image: finance`.
+All environment variables are listed at the end of the [Dockerfile](Dockerfile).
 
 ## FinTS product ID
 
@@ -339,10 +350,10 @@ restart the container after a change.
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | **Required** | | |
-| `SECRET_KEY_BASE` | signs and encrypts cookies, generate with `mix phx.gen.secret` | – (optional with `DEMO_MODE`) |
 | `PHX_HOST` | hostname the app is opened under; LiveView checks the origin | `localhost` |
 | `DATABASE_PATH` | SQLite database on the mounted volume | `/app/data/finance.db` (image) |
 | **Web server** | | |
+| `SECRET_KEY_BASE` | signs and encrypts cookies, generate with `mix phx.gen.secret` | generated once in `<db dir>/secret_key_base` |
 | `PORT` | port the app listens on | `4000` |
 | `PHX_SCHEME` | scheme of generated URLs, `https` behind a TLS proxy | `http` |
 | `PHX_URL_PORT` | port of generated URLs, `443` behind a TLS proxy | `PORT` |

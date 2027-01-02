@@ -91,16 +91,28 @@ Zugangsdaten aus.
 ### Docker
 
 ```bash
-docker build --platform linux/amd64 -t finance .
-cp docker-compose.example.yml docker-compose.yml   # PHX_HOST usw. anpassen
-echo "SECRET_KEY_BASE=$(mix phx.gen.secret)" > .env
+mkdir finance && cd finance
+curl -fsSL -o docker-compose.yml \
+  https://gitlab.com/elixir7442752/finance/-/raw/main/docker-compose.example.yml
+mkdir data && sudo chown 1000:1000 data   # die App läuft als uid 1000
 docker compose up -d
 ```
 
+http://localhost:4000 öffnen und registrieren; der erste Benutzer verwaltet
+die Instanz. Eine `.env` ist nicht nötig: Beim ersten Start erzeugt die App
+`SECRET_KEY_BASE` und legt es in `data/secret_key_base` ab. Ein selbst
+gesetztes `SECRET_KEY_BASE` hat Vorrang vor der Datei.
+
+Auf einem Server `PHX_HOST` in `docker-compose.yml` auf den Hostnamen setzen,
+unter dem die App aufgerufen wird. Passt er nicht, laden die Seiten, werden
+aber nie live aktualisiert; das Log (`docker compose logs finance`) nennt den
+passenden `PHX_HOST`.
+
 Die SQLite-Datenbank liegt in `./data` (gemountet nach `/app/data`); die
 Migrationen laufen bei jedem Start. Veröffentlichte Images liegen unter
-`registry.gitlab.com/elixir7442752/finance:<version>`. Alle
-Umgebungsvariablen stehen am Ende des [Dockerfile](Dockerfile).
+`registry.gitlab.com/elixir7442752/finance:<version>`; ein eigenes Image baut
+`docker build --platform linux/amd64 -t finance .`, dann `image: finance`
+setzen. Alle Umgebungsvariablen stehen am Ende des [Dockerfile](Dockerfile).
 
 ## FinTS-Produkt-ID beantragen
 
@@ -350,10 +362,10 @@ Secrets gehören in `.env`, alles andere in `.env` oder unter `environment:` in
 | Variable | Zweck | Standard |
 | --- | --- | --- |
 | **Pflicht** | | |
-| `SECRET_KEY_BASE` | signiert und verschlüsselt Cookies, erzeugen mit `mix phx.gen.secret` | – (optional mit `DEMO_MODE`) |
 | `PHX_HOST` | Hostname, unter dem die App aufgerufen wird; LiveView prüft den Origin | `localhost` |
 | `DATABASE_PATH` | SQLite-Datenbank auf dem gemounteten Volume | `/app/data/finance.db` (Image) |
 | **Webserver** | | |
+| `SECRET_KEY_BASE` | signiert und verschlüsselt Cookies, erzeugen mit `mix phx.gen.secret` | einmalig erzeugt in `<DB-Verzeichnis>/secret_key_base` |
 | `PORT` | Port, auf dem die App lauscht | `4000` |
 | `PHX_SCHEME` | Schema erzeugter URLs, `https` hinter einem TLS-Proxy | `http` |
 | `PHX_URL_PORT` | Port erzeugter URLs, `443` hinter einem TLS-Proxy | `PORT` |
